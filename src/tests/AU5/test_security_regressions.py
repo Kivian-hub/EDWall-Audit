@@ -22,8 +22,16 @@ from tectum.audit.standard_rules import StandardRuleError, evaluate_standard
 from tectum.audit.templates import TemplateError, TemplateRegistry
 from tectum.audit import ps01_profile
 
-INPUT = (Path(__file__).resolve().parents[3] / "legacy" / "impact-1.2" / "Tectum-Impact-1.2"
-         / "contracts" / "input" / "data")
+@pytest.fixture
+def ps01_inputs(tmp_path):
+    work = tmp_path / "work.csv"
+    work.write_text("work_id,cost,currency\nW-1,125,USD\n", encoding="utf-8")
+    assignments = tmp_path / "assignments.csv"
+    assignments.write_text(
+        "assignment_id,work_id,contractor\nA-1,W-1,CONTRACTOR-1\n",
+        encoding="utf-8",
+    )
+    return work, assignments
 
 
 def _row(status, decision_id=None):
@@ -45,11 +53,11 @@ def _row(status, decision_id=None):
     }
 
 
-def test_au_c1_unit_conflict_sets_approval_blocked():
-    profile = ps01_profile(INPUT / "work.csv", INPUT / "assignments.csv")
-    source = load_csv(INPUT / "work.csv")
-    right = [load_csv(INPUT / "assignments.csv")]
-    unit = source.rows[0].cells[profile["unitColumn"]].value if "unitColumn" in profile else "kW"
+def test_au_c1_unit_conflict_sets_approval_blocked(ps01_inputs):
+    work, assignments = ps01_inputs
+    profile = ps01_profile(work, assignments)
+    source = load_csv(work)
+    right = [load_csv(assignments)]
     report = calculate_report(
         profile,
         source,
@@ -58,7 +66,7 @@ def test_au_c1_unit_conflict_sets_approval_blocked():
         as_of="2026-12-25T00:00:00Z",
         options={
             "conversion": {
-                "target": unit + "-OTHER",
+                "target": "EUR",
                 "effectiveOn": date(2026, 12, 25).isoformat(),
                 "version": "v1",
                 "rates": [],
@@ -70,12 +78,13 @@ def test_au_c1_unit_conflict_sets_approval_blocked():
     assert report["calculation"]["approvalBlocked"] is True
 
 
-def test_au_c1_review_rejects_approval_blocked_when_not_hard_blocked(tmp_path):
+def test_au_c1_review_rejects_approval_blocked_when_not_hard_blocked(tmp_path, ps01_inputs):
+    work, assignments = ps01_inputs
     server = AuditServer(tmp_path / "audit.sqlite3")
-    profile = ps01_profile(INPUT / "work.csv", INPUT / "assignments.csv")
+    profile = ps01_profile(work, assignments)
     saved = server.register(profile, expected=0, actor="author")
     job_id = server.enqueue(
-        saved["id"], saved["revision"], INPUT / "work.csv", [INPUT / "assignments.csv"],
+        saved["id"], saved["revision"], work, [assignments],
         actor="author", scope="S", as_of="2026-12-25T00:00:00Z",
     )
     report_bytes = json.dumps({

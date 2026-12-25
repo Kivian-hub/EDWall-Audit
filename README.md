@@ -39,9 +39,9 @@ The account command prompts twice for a password (12–256 characters). Open `ht
 
 ## CI and reproducibility
 
-The GitHub workflow has `contents: read` only, uses pinned action revisions, and contains no publish, deploy, release-upload or Pages job. Its local equivalent is `python -B tools/ci_check.py`: it syntax-checks `src/tectum` without writing bytecode and runs the self-contained `tests/EW07` smoke tests. The clean-copy verification is stored outside Git under `.local/checks/` as release evidence.
+The GitHub workflow has `contents: read` only, uses pinned action revisions, and contains no publish, deploy, release-upload or Pages job. Its local equivalent is `python -B tools/ci_check.py`: it syntax-checks `src/tectum` and runs the `tests/EW07` smoke tests and focused regression tests for approval, the Contracts bridge, and E02/E31 intake. The approval tests generate synthetic CSV inputs in a temporary directory. The clean-copy verification is stored outside Git under `.local/checks/` as release evidence.
 
-The full working-copy test suite also uses local synthetic fixtures under `legacy/` and `.local/` that are intentionally excluded from the repository. It is therefore not claimed as a clone-only test run. Public CI runs only the self-contained smoke tests above until a distributable fixture policy exists.
+The full working-copy test suite uses separately provisioned synthetic fixtures under `legacy/`, `verification/`, and `.local/`. Use `tools/ci_check.py` for the checks supported by a clean clone.
 
 ## Scope and known limitations
 
@@ -61,4 +61,4 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). This license ch
 
 EDWall Audit — модуль сверки: профили, ключи и источники, вклады и итоги, отчётность, Portable и локальный Server. Это **локальный кандидат подготовки к GitHub `0.1.0-ew08-rc.3`** на базе принятого training-structural `0.1.0-ew06`, не публикация и не продуктовая приёмка; remote не настроен.
 
-Для локальной проверки: `python -B tools/ci_check.py` и `python -B tools/scan_secrets.py --tracked`. Полный набор тестов рабочей копии требует локальных синтетических фикстур `legacy/`/`.local/`, которые намеренно не входят в репозиторий; публичный CI проверяет только самодостаточные smoke-тесты. Server слушает только loopback с локальными SQLite-учётными записями; TLS/SSO/LAN нет. Подробности и ограничения — в [CHANGELOG.md](CHANGELOG.md). Лицензия — Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
+Для локальной проверки: `python -B tools/ci_check.py` и `python -B tools/scan_secrets.py --tracked`. В чистом клоне CI запускает самодостаточные smoke-тесты и целевые регрессии. Полный набор рабочей копии требует отдельно подготовленных синтетических фикстур. Server слушает только loopback и использует локальные SQLite-учётные записи. Подробности и ограничения — в [CHANGELOG.md](CHANGELOG.md). Лицензия — Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
