@@ -37,6 +37,16 @@ To start the local loopback Server from the tracked source:
 
 The account command prompts twice for a password (12–256 characters). Open `http://127.0.0.1:8766` in desktop Chrome or Edge. The Server binds loopback only; it is not an internet-facing service.
 
+### Review and export E16 for Handover
+
+Add the pinned `Contracts/src` directory to `PYTHONPATH` for the Audit Server and keep `Audit/src` available on the same path. Create separate `author` and `reviewer` accounts with the workspace scope. For explicitly synthetic inputs, start the server with `--training-e16` before `serve`.
+
+1. Sign in as the author and open **E16 review and export**. Submit the matching E04 and E11 envelope JSON files. Each envelope holds the base64 manifest in `manifest` and the named base64 bytes in `files`.
+2. Sign in as the reviewer. Open the revision, inspect the pinned standard and source, and use the original-file links to inspect evidence. Select the checked values and links to publish, enter the review reason, and choose **Approve and publish E16**. Use **Request changes** to close the review and request a new source revision.
+3. Download the immutable E16 ZIP. It contains `manifest.json`, `files/data/payload.json` and `files/data/review.json`. Send it with the exact E04 and E11 parents to Handover. Repeated downloads return the archived bytes.
+
+This workspace accepts complete E04 and E11 envelopes for one project and scope. E11 must reference the submitted E04. Each typed value or link observation must identify an original attachment by its exact SHA‑256 and a locator of the form `data/file.csv#row=2`. The register accepts up to 2,000 observations per revision. Disputed, duplicate and unchecked observations are ineligible for publication. A decision closes the revision and a correction requires a new one. The E16 publication contains the selected agreements. Handover evaluates completeness against the delivery profile separately.
+
 ## CI and reproducibility
 
 The GitHub workflow has `contents: read` only, uses pinned action revisions, and contains no publish, deploy, release-upload or Pages job. Its local equivalent is `python -B tools/ci_check.py`: it syntax-checks `src/tectum` and runs the `tests/EW07` smoke tests and focused regression tests for approval, the Contracts bridge, and E02/E31 intake. The approval tests generate synthetic CSV inputs in a temporary directory. The clean-copy verification is stored outside Git under `.local/checks/` as release evidence.

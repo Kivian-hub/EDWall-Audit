@@ -19,6 +19,7 @@ from threading import Lock
 from time import monotonic
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from .e16_review import E16Register
 from .server import ARTIFACTS, AuditServer, encode
 from .source_adapters import SourceAdapters
 from .sources import SourceRegistry, descriptor
@@ -43,8 +44,9 @@ class Refused(Exception):
 
 
 class Workspace:
-    def __init__(self, database, project, scope):
+    def __init__(self, database, project, scope, *, training_e16=False):
         self.store = AuditServer(database)
+        self.e16 = E16Register(self.store, project, scope, training=training_e16)
         self.sources = SourceRegistry(database)
         self.templates = TemplateRegistry(database, project=project, scope=scope)
         self.adapters = SourceAdapters()
@@ -302,6 +304,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(403, "ACCESS_DENIED")
         route = self.path
         assets = {"/": ("index.html", "text/html"), "/preview": ("preview.html", "text/html"),
+                  "/e16": ("e16.html", "text/html"), "/e16.js": ("e16.js", "text/javascript"),
                   "/preview.html": ("preview.html", "text/html"),
                   "/app.js": ("app.js", "text/javascript"),
                   "/preview.js": ("preview.js", "text/javascript"),
@@ -341,6 +344,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.dispatch_templates(workspace, account, post)
         if account["role"] == "operator":
             raise Refused(403, "ACCESS_DENIED")
+        if route == "/api/e16" or route.startswith("/api/e16/"):
+            return self.dispatch_e16(workspace, account, post)
         if not post and route == "/api/jobs":
             return self.reply(workspace.jobs())
         if post and route == "/api/profiles":
@@ -387,6 +392,34 @@ class Handler(BaseHTTPRequestHandler):
                 job_id, expected=body["expected"], report_sha=body["reportSha"],
                 decision=body["decision"], reason=body["reason"], actor=account["name"],
                 idempotency_key=idempotency))
+        raise Refused(404, "NOT_FOUND")
+
+    def dispatch_e16(self, workspace, account, post):
+        route = self.path
+        registry = workspace.e16
+        role, name = account["role"], account["name"]
+        if route == "/api/e16":
+            if not post:
+                return self.reply(registry.list())
+            if role != "author":
+                raise Refused(403, "ACCESS_DENIED")
+            return self.reply(registry.submit(self.payload(), name), 201)
+        match = re.fullmatch(r"/api/e16/([0-9a-f]{64})(?:/(review|archive|original/\d{1,4}))?", route)
+        if not match:
+            raise Refused(404, "NOT_FOUND")
+        key, action = match.groups()
+        if post and action == "review":
+            if role != "reviewer":
+                raise Refused(403, "ACCESS_DENIED")
+            return self.reply(registry.review(key, self.payload(), name))
+        if not post and action is None:
+            return self.reply(registry.get(key))
+        if not post and action == "archive":
+            raw = registry.archive(key)
+            return self.send(200, raw, "application/zip", Content_Disposition=f'attachment; filename="E16-{key[:12]}.zip"')
+        if not post and action and action.startswith("original/"):
+            raw = registry.original(key, int(action.split("/")[1]))
+            return self.send(200, raw, "application/octet-stream", Content_Disposition='attachment; filename="original"')
         raise Refused(404, "NOT_FOUND")
 
     def dispatch_sources(self, workspace, account, post):
@@ -461,12 +494,24 @@ class Handler(BaseHTTPRequestHandler):
             self.dispatch(post)
         except Refused as exc:
             self.reply({"error": exc.code}, exc.status)
+        except PermissionError as exc:
+            if str(exc) == "E16_SELF_REVIEW":
+                self.reply({"error": str(exc)}, 403)
+            else:
+                self.reply({"error": "REQUEST_FAILED"}, 500)
+        except ModuleNotFoundError as exc:
+            if exc.name == "edwall_contracts":
+                self.reply({"error": "E16_CONTRACTS_REQUIRED"}, 503)
+            else:
+                self.reply({"error": "REQUEST_FAILED"}, 500)
         except (ValueError, TypeError, KeyError) as exc:
             message = str(exc)
             status = 409 if message.startswith(
                 ("STALE_", "PROFILE_VERSION_CONFLICT", "JOB_ALREADY_FINISHED", "WORKER_ACTIVE", "JOB_NOT_RUNNING",
-                 "IDEMPOTENCY_CONFLICT", "JOB_NOT_CANCELLED", "UNDO_CANCEL_UNSUPPORTED")
+                 "IDEMPOTENCY_CONFLICT", "JOB_NOT_CANCELLED", "UNDO_CANCEL_UNSUPPORTED", "E16_REVISION_CONFLICT")
             ) else 400
+            if message == "E16_REVIEW_NOT_FOUND":
+                status = 404
             self.reply({"error": message}, status)
         except (OSError, AttributeError, sqlite3.Error):
             self.reply({"error": "REQUEST_FAILED"}, 500)
@@ -483,6 +528,7 @@ def main():
     parser.add_argument("--db", type=Path, required=True)
     parser.add_argument("--project", required=True)
     parser.add_argument("--scope", required=True)
+    parser.add_argument("--training-e16", action="store_true", help="Permit explicitly synthetic E16 inputs")
     commands = parser.add_subparsers(dest="command", required=True)
     account = commands.add_parser("account")
     account.add_argument("name")
@@ -495,7 +541,7 @@ def main():
     serve.add_argument("--source-root", action="append", default=[], metavar="ALIAS=PATH")
     serve.add_argument("--source-sqlite", action="append", default=[], metavar="ALIAS=CONFIG")
     args = parser.parse_args()
-    workspace = Workspace(args.db, args.project, args.scope)
+    workspace = Workspace(args.db, args.project, args.scope, training_e16=args.training_e16)
     try:
         if args.command == "account":
             password = getpass("Password: ")

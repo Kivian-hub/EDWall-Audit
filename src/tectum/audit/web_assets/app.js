@@ -33,6 +33,7 @@ const ru = {
     "No deliveries": "Поставок нет", "Select an adapter": "Выберите адаптер",
     "Previous": "Предшественник", "Full basis": "Полная основа", "Chain head": "Последняя ревизия",
     "Extraction preview": "Предпросмотр извлечения",
+    "E16 review and export": "Согласование и экспорт E16",
     "Search jobs and report keys": "Поиск заданий и ключей отчёта", Search: "Найти",
     "Search results": "Результаты поиска", "No matches": "Ничего не найдено",
     "Undo cancel": "Вернуть в очередь", cancel_undone: "Отмена отменена",
