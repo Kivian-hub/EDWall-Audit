@@ -12,6 +12,21 @@ import pytest
 from tectum.audit.standard_rules import StandardRuleError, evaluate_standard
 
 
+def test_cross_check_preserves_duplicate_and_missing_references():
+    rules = {
+        "revision": "R1",
+        "class_rules": [{"kind": "motor", "field": "power", "unit": "kW"}],
+        "cross_checks": [{"left": "loads.motor", "right": "equipment.tag", "kind": "motor",
+                          "compare": ["power", "unit"], "relation": "exact_numeric_and_unit"}],
+    }
+    motor = {"tag": "M-01", "kind": "motor", "power": "55", "unit": "kW"}
+    outcomes = evaluate_standard(rules, [motor | {"entity_id": key} for key in ("A", "B")],
+                                 [{"row_id": "duplicate", "motor": "M-01"},
+                                  {"row_id": "missing", "motor": "M-1"}])["outcomes"]
+    assert outcomes["duplicate"]["checks"][0]["code"] == "REFERENCE_AMBIGUOUS"
+    assert outcomes["missing"]["checks"][0]["code"] == "REFERENCE_NOT_FOUND"
+
+
 ROOT = Path(__file__).resolve().parents[3]
 LEGACY = ROOT / "legacy" / "impact-1.2" / "Tectum-Impact-1.2"
 SOURCE = LEGACY / "sample" / "inputs"

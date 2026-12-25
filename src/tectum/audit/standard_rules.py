@@ -7,6 +7,7 @@ synthetic fixture evaluator, not an approval of an EDWall Standard release.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping, Sequence
 
@@ -92,12 +93,15 @@ def evaluate_standard(standard: Mapping[str, Any], equipment: Sequence[Mapping[s
             raise StandardRuleError("unsupported cross-check shape")
         left_field = left.split(".", 1)[1]
         right_field = right.split(".", 1)[1]
+        equipment_by_reference = defaultdict(list)
+        for item in equipment:
+            equipment_by_reference[item.get(right_field)].append(item)
         for load in loads:
             load_id = load.get("row_id")
             if not load_id:
                 raise StandardRuleError("load row without row_id")
             result = outcomes.setdefault(load_id, {"kind": "load", "outcome": "not_applicable", "checks": []})
-            matches = [item for item in equipment if item.get(right_field) == load.get(left_field)]
+            matches = equipment_by_reference.get(load.get(left_field), ())
             if len(matches) != 1:
                 code = "REFERENCE_AMBIGUOUS" if matches else "REFERENCE_NOT_FOUND"
                 result["checks"].append({"field": left_field, "value": load.get(left_field),
