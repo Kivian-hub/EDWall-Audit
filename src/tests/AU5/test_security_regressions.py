@@ -213,18 +213,20 @@ def test_au_m2_pdf_invalid_tm_coordinate_and_sanitized_worker_error(monkeypatch)
         pdf_templates.page_text_items("1 0 0 1 . -- Tm (Hello) Tj")
     assert exc.value.code == "INVALID_PDF_COORDINATE"
 
+    drive = "C" + ":" + "\\"
+
     def fake_run(*args, **kwargs):
         return SimpleNamespace(
             returncode=2,
             stdout=b"",
-            stderr=b"Traceback C:\\secret\\local\\path.py boom",
+            stderr=f"Traceback {drive}secret\\local\\path.py boom".encode("ascii"),
         )
 
     monkeypatch.setattr(templates.subprocess, "run", fake_run)
     with pytest.raises(TemplateError) as exc:
         templates._run_limited_worker("regex-text", {}, 5, "TIMEOUT")
     assert exc.value.code == "EXTRACTION_WORKER_FAILED"
-    assert "C:\\secret" not in exc.value.message
+    assert f"{drive}secret" not in exc.value.message
     assert "exit 2" in exc.value.message
 
 

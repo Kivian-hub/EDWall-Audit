@@ -52,4 +52,5 @@ def test_ew08_accessible_scroll_regions_and_community_files():
     assert preview.count('class="scroll" role="region" aria-labelledby=')==1
     for name in (".github/CODEOWNERS",".github/pull_request_template.md",".github/ISSUE_TEMPLATE/bug_report.yml",".github/ISSUE_TEMPLATE/feature_request.yml",".github/ISSUE_TEMPLATE/config.yml","CONTRIBUTING.md","SECURITY.md"):
         p=ROOT/name; assert p.is_file() and p.stat().st_size>0, name
-    assert "PLACEHOLDER" in (ROOT/".github/CODEOWNERS").read_text(encoding="utf-8")
+    codeowners = (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8")
+    assert "* @Kivian-hub" in codeowners
