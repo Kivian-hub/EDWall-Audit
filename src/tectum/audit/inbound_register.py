@@ -78,11 +78,14 @@ def validate_e14_snapshot(e10_payload: Mapping[str, Any], e14_payload: Mapping[s
         raise InboundConflict("SNAPSHOT_REQUIRED")
     if snapshot.get("snapshotSha256") != e10_manifest_sha256:
         raise InboundConflict("SNAPSHOT_SHA_MISMATCH")
-    if snapshot.get("modelRevision") != e10_payload.get("modelRevision"):
+    model_revision = snapshot.get("modelRevision")
+    if not isinstance(model_revision, str) or not model_revision.strip():
+        raise InboundConflict("SNAPSHOT_MODEL_REVISION_REQUIRED")
+    if model_revision != e10_payload.get("modelRevision"):
         raise InboundConflict("SNAPSHOT_MODEL_REVISION_MISMATCH")
     e10_snapshot = e10_payload.get("snapshot")
     if isinstance(e10_snapshot, Mapping) and "modelRevision" in e10_snapshot:
-        if snapshot.get("modelRevision") != e10_snapshot.get("modelRevision"):
+        if model_revision != e10_snapshot.get("modelRevision"):
             raise InboundConflict("SNAPSHOT_MODEL_REVISION_MISMATCH")
     objects = e10_payload.get("objects", [])
     if not isinstance(objects, list):
@@ -90,20 +93,30 @@ def validate_e14_snapshot(e10_payload: Mapping[str, Any], e14_payload: Mapping[s
     if isinstance(e10_snapshot, Mapping) and "elementCount" in e10_snapshot:
         if e10_snapshot.get("elementCount") != len(objects):
             raise InboundConflict("SNAPSHOT_ELEMENT_COUNT_MISMATCH")
-    element_ids = {item.get("elementId") for item in objects if isinstance(item, Mapping)}
+    element_ids = set()
+    for item in objects:
+        if not isinstance(item, Mapping):
+            raise InboundConflict("E10_OBJECT_INVALID")
+        eid = item.get("elementId")
+        if not isinstance(eid, str) or not eid.strip():
+            raise InboundConflict("E10_ELEMENT_ID_REQUIRED")
+        element_ids.add(eid)
     links = e14_payload.get("links", [])
     if not isinstance(links, list):
         raise InboundConflict("E14_LINKS_REQUIRED")
     missing = []
     for link in links:
-        if not isinstance(link, Mapping) or link.get("elementId") not in element_ids:
-            missing.append(link.get("elementId") if isinstance(link, Mapping) else None)
+        eid = link.get("elementId") if isinstance(link, Mapping) else None
+        if not isinstance(eid, str) or not eid.strip():
+            raise InboundConflict("E14_ELEMENT_ID_REQUIRED")
+        if eid not in element_ids:
+            missing.append(eid)
     if missing:
         raise InboundConflict("SNAPSHOT_ELEMENT_UNKNOWN: " + repr(missing))
     return {"passed": True, "snapshotSha256": snapshot["snapshotSha256"],
-            "modelRevision": snapshot["modelRevision"],
+            "modelRevision": model_revision,
             "elementCount": len(objects), "linkedElementIds": sorted(
-                {link.get("elementId") for link in links if isinstance(link, Mapping)}),
+                {link["elementId"] for link in links}),
             "missingElementIds": []}
 
 

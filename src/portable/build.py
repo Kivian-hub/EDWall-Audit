@@ -10,7 +10,7 @@ PORTABLE = Path(__file__).resolve().parent
 
 def build(output):
     template = (PORTABLE / "audit.html").read_text(encoding="utf-8")
-    atlas = (ROOT.parent / "docs/atlas/tokens.css").read_text(encoding="utf-8")
+    atlas = (ROOT / "src/tectum/audit/web_assets/atlas.css").read_text(encoding="utf-8")
     code = "\n".join(path.read_text(encoding="utf-8") for path in [
         PORTABLE / "csv.js", PORTABLE / "tables.js", PORTABLE / "decimal.js",
         PORTABLE / "reconciliation.js", PORTABLE / "sources.js", PORTABLE / "sources_ui.js",

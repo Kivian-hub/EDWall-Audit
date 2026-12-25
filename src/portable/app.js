@@ -10,7 +10,7 @@ const ru = {
     register: "Вклады исходных строк", filter: "Распределение", all: "Все", issues: "Открытые замечания",
     previous: "Назад", next: "Далее", key: "Исходный ключ", sourceAmount: "Исходное",
     joined: "После соединения", unit: "Ед.", status: "Статус", view: "Проверка витрины", viewFile: "Детали CSV",
-    saveComparison: "Скачать сравнение", evidence: "Адреса доказательств", unique: "Однозначно",
+    saveComparison: "Скачать сравнение", evidence: "Адреса доказательств", unique: "Однозначно", allocated: "Распределено",
     ambiguous: "Спорно", unassigned: "Без назначения", loading: "Расчёт…",
     MATCH: "Витрина совпадает", VIEW_MISMATCH: "Расхождение витрины",
     defaultProfile: "Профиль PS-01", approvalBlocked: "Согласование заблокировано",
@@ -41,7 +41,7 @@ const ru = {
     previewField: "Поле", previewValue: "Значение", previewLocator: "Локатор",
 };
 const en = Object.fromEntries([...document.querySelectorAll("[data-msg]")].map(node => [node.dataset.msg, node.textContent]));
-Object.assign(en, {unique: "Unique", ambiguous: "Ambiguous", unassigned: "Unassigned", loading: "Calculating…",
+Object.assign(en, {unique: "Unique", allocated: "Allocated", ambiguous: "Ambiguous", unassigned: "Unassigned", loading: "Calculating…",
     MATCH: "Detail view matches", VIEW_MISMATCH: "Detail view mismatch", defaultProfile: "PS-01 profile",
     approvalBlocked: "Approval blocked", calculated: "Calculation complete", SELECT_TABLE: "Select a table up to 32 MiB",
     SELECT_SHEET: "Specify the worksheet", SOURCE_HASH_MISMATCH: "Source file hash changed",
@@ -76,7 +76,7 @@ function viewDetails() {
 
 function draw() {
     const rows = report?.reconciliation.contributions ?? [];
-    const visible = rows.filter(row => byId("filter").value === "all" || row.distribution !== "unique");
+    const visible = rows.filter(row => byId("filter").value === "all" || !["unique", "allocated"].includes(row.distribution));
     const tbody = byId("register");
     tbody.replaceChildren();
     for (const row of visible.slice(page * pageSize, (page + 1) * pageSize)) {
@@ -263,4 +263,15 @@ byId("lang").onchange = event => {
 };
 initializePortableSources();
 initializePortableTemplates();
-refresh();
+const deepLink = new URLSearchParams(location.search);
+const linkedTheme = deepLink.get("theme");
+if (linkedTheme === "light" || linkedTheme === "dark") {
+    document.documentElement.dataset.theme = linkedTheme;
+}
+const linkedLang = deepLink.get("lang");
+if (linkedLang === "en" || linkedLang === "ru") {
+    byId("lang").value = linkedLang;
+    byId("lang").onchange({target: byId("lang")});
+} else {
+    refresh();
+}

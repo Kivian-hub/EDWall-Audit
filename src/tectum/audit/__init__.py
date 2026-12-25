@@ -101,9 +101,29 @@ from .issue_ledger import (
     issue_id,
     issue_key,
 )
-from .projection import ProjectionError, build_local_projection, build_quality_projection, projection_digest
+from .projection import (
+    ProjectionError,
+    build_local_projection,
+    build_quality_projection,
+    projection_digest,
+    to_contracts_payload,
+)
 from .inbound_register import InboundConflict, InboundRegister, validate_e14_snapshot
 from .return_intake import ReturnDataConflict, ReturnDataIntake, validate_return_data_payload
+from .e02_intake import (
+    E02IntakeError,
+    E02_KIND,
+    E02_SCHEMA,
+    E02_ZIP_SCHEMA,
+    ingest_e02_native_zip,
+    ingest_e02_standard,
+)
+from .e31_intake import (
+    E31IntakeError,
+    E31_PURPOSE,
+    E31_SCHEMA,
+    ingest_e31_conflict_review,
+)
 from .report_templates import REPORT_TEMPLATES, ReportTemplateError, build_report, to_csv
 
 __all__ += [
@@ -121,8 +141,11 @@ __all__ += [
     "load_model", "validate_model", "GRAPH_SCHEMA", "RegistryGraphError",
     "active_instance_ids", "hierarchy_chain", "validate_registry_graph",
     "IssueLedger", "IssueLedgerError", "StatusBoard", "issue_id", "issue_key",
-    "ProjectionError", "build_local_projection", "build_quality_projection", "projection_digest",
+    "ProjectionError", "build_local_projection", "build_quality_projection", "projection_digest", "to_contracts_payload",
     "InboundConflict", "InboundRegister", "validate_e14_snapshot",
     "ReturnDataConflict", "ReturnDataIntake", "validate_return_data_payload",
+    "E02IntakeError", "E02_KIND", "E02_SCHEMA", "E02_ZIP_SCHEMA",
+    "ingest_e02_native_zip", "ingest_e02_standard",
+    "E31IntakeError", "E31_PURPOSE", "E31_SCHEMA", "ingest_e31_conflict_review",
     "REPORT_TEMPLATES", "ReportTemplateError", "build_report", "to_csv",
 ]

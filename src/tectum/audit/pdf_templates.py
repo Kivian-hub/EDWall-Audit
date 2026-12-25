@@ -124,7 +124,10 @@ def page_text_items(content):
     x = y = None
     for match in TOKEN.finditer(content):
         if match.group(1) is not None:
-            x, y = float(match.group(1)), float(match.group(2))
+            try:
+                x, y = float(match.group(1)), float(match.group(2))
+            except ValueError as exc:
+                raise TemplateError("INVALID_PDF_COORDINATE", "", "invalid text position coordinate") from exc
         else:
             if x is None or y is None:
                 raise TemplateError("TEXT_BEFORE_POSITION", "", "Tj before Tm")

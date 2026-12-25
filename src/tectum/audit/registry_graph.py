@@ -7,6 +7,7 @@ It is not a database implementation and not a published Standard.
 from __future__ import annotations
 
 from collections import defaultdict
+import re
 from typing import Any, Mapping
 
 
@@ -80,6 +81,13 @@ def validate_registry_graph(graph: Mapping[str, Any], model: Mapping[str, Any]) 
             successor = next(x for x in graph.get("instances", []) if x["id"] == item["supersededBy"])
             _need(successor["positionId"] == item["positionId"], "SUPERSEDE_POSITION_MISMATCH")
         instances[item["id"]] = item
+    for instance_id in instances:
+        seen = set()
+        current = instance_id
+        while current is not None:
+            _need(current not in seen, "INSTANCE_SUPERSEDE_CYCLE")
+            seen.add(current)
+            current = instances[current].get("supersededBy")
     active = defaultdict(list)
     for item in instances.values():
         if item["status"] == "active":
@@ -95,7 +103,7 @@ def validate_registry_graph(graph: Mapping[str, Any], model: Mapping[str, Any]) 
         for key in ("id", "number", "documentType", "revision", "status", "sha256"):
             _need(isinstance(item.get(key), str) and item[key], "DOCUMENT_FIELD: " + key)
         _need(item["id"] not in documents, "DUPLICATE_DOCUMENT")
-        _need(len(item["sha256"]) == 64, "DOCUMENT_SHA")
+        _need(bool(re.fullmatch(r"[0-9a-fA-F]{64}", item["sha256"])), "DOCUMENT_SHA")
         links = item.get("linkedObjectIds", [])
         _need(isinstance(links, list), "DOCUMENT_LINKS")
         _need(all(ref in positions or ref in instances for ref in links), "UNKNOWN_DOCUMENT_LINK")

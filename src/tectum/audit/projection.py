@@ -62,7 +62,7 @@ def build_local_projection(candidates: Sequence[Mapping[str, Any]], *, purpose: 
         _validate(row)
     disputed = {_target_key(row)[0:3] if _target_key(row)[0] == "value" else _target_key(row)
                 for row in rows if row["status"] == "disputed"}
-    if purpose == "E16":
+    if purpose in {"E12", "E16"}:
         for row in rows:
             if row["status"] == "agreed":
                 key = _target_key(row)
@@ -125,4 +125,62 @@ def projection_digest(projection: Mapping[str, Any]) -> str:
     return sha256_json(projection)
 
 
-__all__ = ["PROJECTION_SCHEMA", "ProjectionError", "build_local_projection", "build_quality_projection", "projection_digest"]
+def to_contracts_payload(
+    projection: Mapping[str, Any],
+    *,
+    rule_revision: str | None = None,
+    source_revisions: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Convert a local AU-8 projection to its Contracts payloads-0.1.3.json shape.
+
+    Supports E11 (``observations``), E12 (``validated``), E13 (``quality``),
+    and E16 (``validated``). Local draft builders are left unchanged.
+    """
+    _need(isinstance(projection, Mapping), "PROJECTION_NOT_OBJECT")
+    purpose = projection.get("purpose")
+    if purpose == "E11":
+        values = deepcopy(list(projection.get("values", [])))
+        links = deepcopy(list(projection.get("links", [])))
+        observations = values + links
+        if source_revisions is not None:
+            revisions = [str(item) for item in source_revisions]
+        else:
+            seen: list[str] = []
+            for row in observations:
+                ev = row.get("evidence") if isinstance(row, Mapping) else None
+                rev = ev.get("inputRevision") or ev.get("inputId") if isinstance(ev, Mapping) else None
+                if isinstance(rev, str) and rev and rev not in seen:
+                    seen.append(rev)
+            revisions = seen
+        _need(bool(revisions), "SOURCE_REVISIONS_REQUIRED")
+        return {"sourceRevisions": revisions, "observations": observations}
+    if purpose in {"E12", "E16"}:
+        values = deepcopy(list(projection.get("values", [])))
+        links = deepcopy(list(projection.get("links", [])))
+        if purpose == "E16":
+            _need(all(row.get("status") == "agreed" for row in values + links), "E16_ONLY_AGREED")
+        return {"values": values, "links": links}
+    if purpose == "E13":
+        findings = deepcopy(list(projection.get("cases", [])))
+        counts = projection.get("counts", {})
+        total = counts.get("total", len(findings)) if isinstance(counts, Mapping) else len(findings)
+        blocking = (counts.get("blocking", sum(1 for row in findings if row.get("blocking")))
+                    if isinstance(counts, Mapping) else sum(1 for row in findings if row.get("blocking")))
+        rev = rule_revision if rule_revision is not None else projection.get("ruleRevision", "local-draft")
+        _need(isinstance(rev, str) and bool(rev), "RULE_REVISION_REQUIRED")
+        return {
+            "ruleRevision": rev,
+            "coverage": {"total": total, "blocking": blocking},
+            "findings": findings,
+        }
+    raise ProjectionError("UNSUPPORTED_PURPOSE: " + repr(purpose))
+
+
+__all__ = [
+    "PROJECTION_SCHEMA",
+    "ProjectionError",
+    "build_local_projection",
+    "build_quality_projection",
+    "projection_digest",
+    "to_contracts_payload",
+]

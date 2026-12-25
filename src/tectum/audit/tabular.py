@@ -17,11 +17,28 @@ REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 MAX_XML_BYTES = 32 * 1024 * 1024
 
 
+def _read_bounded(stream, limit):
+    chunks = []
+    total = 0
+    while True:
+        chunk = stream.read(min(65536, limit + 1 - total))
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > limit:
+            return None
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 def _xml(archive, path):
     member = archive.getinfo(path)
     if member.file_size > MAX_XML_BYTES:
         raise ValueError(f"Oversized XLSX member {path}")
-    data = archive.read(member)
+    with archive.open(member) as stream:
+        data = _read_bounded(stream, MAX_XML_BYTES)
+    if data is None:
+        raise ValueError(f"Oversized XLSX member {path}")
     if b"\x00" in data or b"<!DOCTYPE" in data or b"<!ENTITY" in data:
         raise ValueError(f"Unsupported XML in {path}")
     return XML.fromstring(data)

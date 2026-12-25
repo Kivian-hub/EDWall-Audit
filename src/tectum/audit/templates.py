@@ -138,8 +138,8 @@ def _run_limited_worker(operation: str, payload: dict[str, Any], timeout: float 
         except (KeyError, TypeError, json.JSONDecodeError) as exc:
             raise TemplateError("EXTRACTION_WORKER_FAILED", "", "malformed child error") from exc
     if completed.returncode != 0:
-        stderr = completed.stderr.decode("utf-8", "replace")[-800:]
-        raise TemplateError("EXTRACTION_WORKER_FAILED", "", f"worker exit {completed.returncode}: {stderr}")
+        raise TemplateError("EXTRACTION_WORKER_FAILED", "",
+                            f"extraction worker failed (exit {completed.returncode})")
     try:
         return json.loads(completed.stdout.decode("utf-8"))
     except json.JSONDecodeError as exc:
@@ -469,6 +469,8 @@ class TemplateRegistry:
         connection = sqlite3.connect(self.path)
         connection.row_factory = sqlite3.Row
         try:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA busy_timeout=5000")
             connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield connection

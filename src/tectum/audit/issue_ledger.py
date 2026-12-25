@@ -121,7 +121,7 @@ class IssueLedger:
                 state = "corrected" if old_state in OPEN_STATES else old_state
                 review = False
             else:  # absent
-                state = "absent_pending_review"
+                state = "retired" if old_state == "retired" else "absent_pending_review"
                 review = False
             case.update(state=state, episode=episode, reviewRequired=review)
             case["observations"].append(observation)
@@ -165,7 +165,7 @@ class IssueLedger:
         _require(role in ROLE_ACTIONS and "retire" in ROLE_ACTIONS[role], "ROLE_FORBIDDEN: retire")
         _require(isinstance(basis, str) and basis.strip(), "BASIS_REQUIRED")
         _require(case["state"] == "absent_pending_review", "RETIRE_REQUIRES_ABSENT")
-        _require(actor.strip().casefold() != str(case.get("createdBy", "")).casefold(),
+        _require(actor.strip().casefold() != str(case.get("createdBy", "")).strip().casefold(),
                  "SEPARATION_OF_DUTIES")
         case["state"] = "retired"
         case["retirement"] = {"actor": actor, "basis": basis}

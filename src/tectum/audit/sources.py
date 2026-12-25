@@ -189,6 +189,8 @@ class SourceRegistry:
         db = sqlite3.connect(self.path)
         db.row_factory = sqlite3.Row
         try:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA busy_timeout=5000")
             db.execute("PRAGMA foreign_keys=ON")
             db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield db

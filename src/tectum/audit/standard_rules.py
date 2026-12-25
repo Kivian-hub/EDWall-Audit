@@ -17,9 +17,12 @@ class StandardRuleError(ValueError):
 
 def _number(value: str, locator: str) -> Decimal:
     try:
-        return Decimal(value.strip())
+        number = Decimal(value.strip())
     except (InvalidOperation, AttributeError) as exc:
         raise StandardRuleError("NOT_NUMERIC: " + locator) from exc
+    if not number.is_finite():
+        raise StandardRuleError("NOT_NUMERIC: " + locator)
+    return number
 
 
 def _class_rule_failure(rule: Mapping[str, Any], row: Mapping[str, str]) -> str | None:
@@ -32,6 +35,8 @@ def _class_rule_failure(rule: Mapping[str, Any], row: Mapping[str, str]) -> str 
     try:
         number = Decimal(raw)
     except InvalidOperation:
+        return "NOT_NUMERIC"
+    if not number.is_finite():
         return "NOT_NUMERIC"
     minimum = rule.get("exclusive_minimum")
     if minimum is not None and not number > Decimal(str(minimum)):
@@ -60,6 +65,8 @@ def evaluate_standard(standard: Mapping[str, Any], equipment: Sequence[Mapping[s
         entity = row.get("entity_id")
         if not entity:
             raise StandardRuleError("equipment row without entity_id")
+        if entity in outcomes:
+            raise StandardRuleError("duplicate equipment entity_id: " + str(entity))
         outcomes[entity] = {"kind": row.get("kind"), "outcome": "not_applicable", "checks": []}
     for rule in class_rules:
         if not all(isinstance(rule.get(key), str) for key in ("kind", "field")):
@@ -108,7 +115,8 @@ def evaluate_standard(standard: Mapping[str, Any], equipment: Sequence[Mapping[s
                 lv, rv = load.get(field), motor.get(field)
                 if field == "power" and lv is not None and rv is not None and lv.strip() and rv.strip():
                     try:
-                        same = Decimal(lv.strip()) == Decimal(rv.strip())
+                        left_num, right_num = Decimal(lv.strip()), Decimal(rv.strip())
+                        same = left_num.is_finite() and right_num.is_finite() and left_num == right_num
                     except InvalidOperation:
                         same = False
                 else:

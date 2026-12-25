@@ -86,6 +86,8 @@ class AuditServer:
         connection = sqlite3.connect(self.path)
         connection.row_factory = sqlite3.Row
         try:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA busy_timeout=5000")
             connection.execute("PRAGMA foreign_keys=ON")
             connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield connection
@@ -413,7 +415,7 @@ class AuditServer:
                 raise ValueError("ARTIFACT_HASH_MISMATCH")
             report = json.loads(data)
             if decision == "verified" and (
-                report["calculation"]["blocked"]
+                report["calculation"].get("approvalBlocked", report["calculation"]["blocked"])
                 or report.get("comparison", {}).get("status") == "VIEW_MISMATCH"
             ):
                 raise ValueError("REPORT_REQUIRES_CHANGES")

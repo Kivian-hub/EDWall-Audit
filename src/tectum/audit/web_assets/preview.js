@@ -55,7 +55,11 @@ async function pvRequest(path, options = {}) {
     const response = await fetch(path, options);
     let data = {};
     try { data = await response.json(); } catch { data = {}; }
-    if (!response.ok) throw new Error(data.error || "REQUEST_FAILED");
+    if (!response.ok) {
+        const error = new Error(data.error || "REQUEST_FAILED");
+        error.status = response.status;
+        throw error;
+    }
     return data;
 }
 
@@ -342,7 +346,16 @@ async function pvBoot() {
     pvId("preview-context").textContent =
         [pvSession.project, pvSession.scope, pvSession.name, pvTr(pvSession.role)].join(" · ");
     try {
-        await Promise.all([pvLoadTemplates(), pvLoadDeliveries()]);
+        await Promise.all([
+            pvLoadTemplates(),
+            pvLoadDeliveries().catch(error => {
+                if (error.status !== 403 || error.message !== "ACCESS_DENIED") throw error;
+                pvDeliveries = []; pvSources = [];
+                pvPopulateDeliveries();
+                pvPopulateSources();
+                pvSetNotice(error.message, true);
+            }),
+        ]);
         pvDrawResult();
     } catch (error) {
         pvSetNotice(error.message, true);

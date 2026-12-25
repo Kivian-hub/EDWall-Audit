@@ -86,8 +86,20 @@ def _read_document_part(raw: bytes):
             info = archive.getinfo(PART)
             if info.file_size > MAX_XML_BYTES:
                 raise TemplateError("DOCUMENT_TOO_LARGE", PART, "document part exceeds 32 MiB")
-            data = archive.read(info)
-            if b"<!DOCTYPE" in data or b"<!ENTITY" in data:
+            chunks = []
+            total = 0
+            with archive.open(info) as stream:
+                while True:
+                    chunk = stream.read(min(65536, MAX_XML_BYTES + 1 - total))
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_XML_BYTES:
+                        raise TemplateError("DOCUMENT_TOO_LARGE", PART,
+                                            "document part exceeds 32 MiB")
+                    chunks.append(chunk)
+            data = b"".join(chunks)
+            if b"\x00" in data or b"<!DOCTYPE" in data or b"<!ENTITY" in data:
                 raise TemplateError("UNSUPPORTED_XML_DECLARATION", PART,
                                     "DTD/entities are not supported")
             root = XML.fromstring(data)

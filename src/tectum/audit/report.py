@@ -167,6 +167,8 @@ def calculate_report(profile, source, right, *, scope, as_of, shares=(), options
                             "version": rate.version, "from": rate.valid_from.isoformat(), "until": rate.valid_until.isoformat()}
                            for rate in result["rates"]]
         measures["conversion"] = result
+        if result["status"] == "UNIT_CONFLICT" or result["value"] is None:
+            report["calculation"]["approvalBlocked"] = True
     if measures:
         report["measures"] = measures
     return report

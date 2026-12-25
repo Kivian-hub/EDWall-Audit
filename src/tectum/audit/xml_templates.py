@@ -72,7 +72,7 @@ def parse_xml(raw: bytes):
         raise TemplateError("INVALID_XML", "", "document must be bytes")
     if len(raw) > MAX_XML_BYTES:
         raise TemplateError("DOCUMENT_TOO_LARGE", "", "document exceeds the 32 MiB limit")
-    if b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
+    if b"\x00" in raw or b"<!DOCTYPE" in raw or b"<!ENTITY" in raw:
         raise TemplateError("UNSUPPORTED_XML_DECLARATION", "", "DTD/entities are not supported")
     try:
         return XML.fromstring(raw)

@@ -20,6 +20,7 @@ from .templates import TemplateError, parse_limits, template_sha256
 
 
 _XLSX_TEMPLATE_KEYS = {"id", "version", "sheet", "headerRows", "dataStartRow", "key", "fields"}
+MAX_MERGE_CELLS = 100_000
 
 
 def validate_xlsx_template(template) -> None:
@@ -127,11 +128,15 @@ def _resolve_header(template, book):
         start, end = reference.split(":", 1)
         start_letter, start_row = _split_cell(start)
         end_letter, end_row = _split_cell(end)
+        start_col, end_col = _column_number(start_letter), _column_number(end_letter)
+        if (start_row > end_row or start_col > end_col
+                or (end_row - start_row + 1) * (end_col - start_col + 1) > MAX_MERGE_CELLS):
+            raise TemplateError("INVALID_MERGE", reference, "merge range is invalid or too large")
         anchor = rows.get(start_row, {}).get(start_letter)
         if anchor is None:
             raise TemplateError("EMPTY_MERGE_ANCHOR", f"{name}!{start}", "merge anchor is empty")
         for number in range(start_row, end_row + 1):
-            for index in range(_column_number(start_letter), _column_number(end_letter) + 1):
+            for index in range(start_col, end_col + 1):
                 letter = column_letter(index)
                 current = rows.setdefault(number, {}).get(letter)
                 if current is not None and current != anchor:
@@ -184,9 +189,8 @@ def extract_xlsx(raw: bytes, template, *, source: str | None = None) -> dict:
     if not sheet["rows"]:
         raise TemplateError("NO_DATA_ROWS", name, "sheet has no rows")
     records = []
-    last = max(sheet["rows"])
-    for number in range(template["dataStartRow"], last + 1):
-        row = sheet["rows"].get(number, {})
+    for number in sorted(n for n in sheet["rows"] if n >= template["dataStartRow"]):
+        row = sheet["rows"][number]
         if not any(value is not None for value in row.values()):
             continue
         record = {"row": number}

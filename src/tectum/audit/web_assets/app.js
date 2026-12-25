@@ -37,7 +37,7 @@ const ru = {
     "Search results": "Результаты поиска", "No matches": "Ничего не найдено",
     "Undo cancel": "Вернуть в очередь", cancel_undone: "Отмена отменена",
     "Open job": "Открыть задание", Delivery: "Поставка", unique: "Однозначно",
-    ambiguous: "Неоднозначно", unassigned: "Без назначения",
+    allocated: "Распределено", ambiguous: "Неоднозначно", unassigned: "Без назначения",
 };
 const label = value => (byId("language").value === "ru" ? ru[value] ?? value : value) ?? "";
 let session = null, selected = null, activeJob = null, activeReport = null, jobs = [];
@@ -82,6 +82,7 @@ function selectJob(jobId) {
     generation++;
     selected = jobId;
     activeJob = activeReport = null;
+    if (tab === "sources") tab = "jobs";
     byId("reason").value = "";
     byId("decision").value = "verified";
     reviewAttempt = null;
@@ -325,6 +326,16 @@ async function awaitSession() {
     }
 }
 initSources();
+const deepLink = new URLSearchParams(location.search);
+const linkedTheme = deepLink.get("theme");
+if (linkedTheme === "light" || linkedTheme === "dark") {
+    document.documentElement.dataset.theme = linkedTheme;
+}
+const linkedLang = deepLink.get("lang");
+if (linkedLang === "en" || linkedLang === "ru") {
+    byId("language").value = linkedLang;
+    byId("language").onchange();
+}
 awaitSession();
 setInterval(() => {
     if (session && tab === "jobs" && selected && ["queued", "running"].includes(activeJob?.state)) {
