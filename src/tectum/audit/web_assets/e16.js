@@ -3,6 +3,7 @@
 const byId = id => document.getElementById(id);
 const ru = {
     Jobs: "Задания", Theme: "Тема", "E16 review and export": "Согласование и экспорт E16",
+    "Skip to main content": "Перейти к содержимому",
     "Sign in": "Войти", "Submit for review": "Передать на согласование",
     "E04 envelope (JSON)": "Пакет E04 (JSON)", "E11 envelope (JSON)": "Пакет E11 (JSON)",
     Submit: "Передать", "Review register": "Реестр согласования", Refresh: "Обновить",

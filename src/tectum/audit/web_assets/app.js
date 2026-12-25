@@ -3,6 +3,7 @@
 const byId = id => document.getElementById(id);
 const ru = {
     Theme: "Тема", "Sign out": "Выйти", "Reconciliation jobs": "Задания сверки", "Sign in": "Войти",
+    "Skip to main content": "Перейти к содержимому",
     Account: "Учётная запись", Password: "Пароль", "New job": "Новое задание",
     "Profile JSON": "Профиль JSON", "Expected profile revision": "Ожидаемая ревизия профиля",
     "Profile ID": "Идентификатор профиля", "Profile revision": "Ревизия профиля", "Source table": "Исходная таблица",

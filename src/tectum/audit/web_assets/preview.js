@@ -3,6 +3,7 @@
 const pvId = id => document.getElementById(id);
 const pvRu = {
     "Back to server": "Назад к серверу",
+    "Skip to main content": "Перейти к содержимому",
     "Extraction preview": "Предпросмотр извлечения",
     "Sign in to Audit Server": "Войдите в Audit Server",
     "Template and version": "Шаблон и версия",

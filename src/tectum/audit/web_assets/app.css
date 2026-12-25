@@ -31,5 +31,15 @@ td, th { padding: 8px; border-bottom: 1px solid var(--line); }
 th { background: var(--wash); }
 p, li { overflow-wrap: anywhere; }
 [data-error=true] { color: var(--bad); background: var(--badbg); padding: 6px 8px; }
+.skip-link { position: absolute; left: -9999px; top: 0; background: var(--accent); color: var(--on); padding: 8px 12px; z-index: 100; }
+.skip-link:focus { left: 12px; top: 12px; }
 @media (max-width: 830px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { header, main { padding: 14px; } .panel { padding: 12px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+@media print {
+  :root, :root[data-theme="dark"] { color-scheme: light; --paper: #fff; --surface: #fff; --ink: #132c28; --muted: #3e534b; --rule: #476059; --line: #aabeb4; --wash: #edf1ec; --accent: #124f43; --active: #8a3118; }
+  body { background: #fff; }
+  header .actions, .skip-link, #login, #search-form { display: none; }
+  header, main { padding: 0; }
+  .panel { border-color: #aabeb4; break-inside: avoid; }
+}

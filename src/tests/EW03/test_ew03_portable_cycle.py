@@ -18,8 +18,8 @@ def test_portable_cycle_completed_offline_with_expected_checks():
     assert r["completed"] is True
     assert len(r["checks"]) == 7
     assert r["requests"] == [
-        "file:///D:/EDWall/Audit/.local/build/Audit-ew03.html",
-        "file:///D:/EDWall/Audit/.local/checks/ew03-portable/relocated/Audit.html",
+        (ROOT / ".local" / "build" / "Audit-ew03.html").as_uri(),
+        (ROOT / ".local" / "checks" / "ew03-portable" / "relocated" / "Audit.html").as_uri(),
     ]
     assert r["hashes"]["app"] == "5fafffdea3b378f13a409236962edb6b18a0815c97c4b27df4fe0269ec1cbc2d"
     assert r["hashes"]["restored/model.json"] == "5b18b3060be24fd4dba6802157fd0726b0a5097c1df206b40a77a4441cd20262"
