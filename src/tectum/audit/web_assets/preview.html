@@ -51,12 +51,12 @@
         </section>
       </div>
       <aside class="panel">
-        <h2 data-i="Preview result">Preview result</h2>
+        <h2 id="preview-result-title" data-i="Preview result">Preview result</h2>
         <p id="preview-empty" data-i="Choose a template and a registered original, then preview.">Choose a template and a registered original, then preview.</p>
         <div id="preview-result" hidden>
           <strong id="preview-version"></strong>
           <dl id="preview-summary" class="preview-summary"></dl>
-          <div class="scroll" tabindex="0">
+          <div class="scroll" role="region" aria-labelledby="preview-result-title" tabindex="0">
             <table>
               <thead><tr><th data-i="Field">Field</th><th data-i="Value">Value</th><th data-i="Locator">Locator</th></tr></thead>
               <tbody id="preview-fields"></tbody>

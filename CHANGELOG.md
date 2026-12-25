@@ -1,5 +1,14 @@
 # Changelog and release notes — EDWall Audit
 
+## 0.1.0-ew08-rc.3 — local accessibility/community candidate — 2026-12-25
+
+**Status:** candidate only; not published, not product acceptance. Supersedes local rc.2 with small accessibility/community additions; no functional/data logic change beyond accessible names/roles.
+
+### Added / fixed
+
+- Server focusable scroll regions for Job register, Delivery register and preview result now have `role="region"` with `aria-labelledby` pointing at their headings (localized text). Fixes an unnamed focusable generic region found by the EW-08 ARIA audit; regression checked.
+- Community preparation: issue forms (bug/feature), pull-request template, CONTRIBUTING.md, SECURITY.md, and CODEOWNERS. The `@edwall/audit-maintainers` team handle is explicitly marked as an unverified placeholder because no GitHub network verification is allowed; it must be replaced before publication.
+
 ## 0.1.0-ew07-rc.2 — local GitHub-preparation candidate — 2026-12-25
 
 **Status:** candidate only; not published, not product acceptance. Supersedes local rc.1 with a Python 3.12/Linux compatibility fix. No other functional change is claimed.

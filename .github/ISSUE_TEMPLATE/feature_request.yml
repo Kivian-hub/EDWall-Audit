@@ -1,0 +1,29 @@
+name: Feature request
+description: Propose a scoped improvement to EDWall Audit.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed scope
+      description: Describe inputs, constraints and expected behavior. Do not include secrets or working data.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and limitations
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Checks
+      options:
+        - label: I used synthetic examples only and removed secrets/personal data.
+          required: true

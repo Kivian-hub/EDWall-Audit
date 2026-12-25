@@ -1,0 +1,10 @@
+# Local EW-08 candidate template. Publication is prohibited in this stage.
+# The @edwall/audit-maintainers team handle below is a PLACEHOLDER and has NOT been verified against GitHub (no network).
+# The repository owner must replace it with a real GitHub user/team handle and validate CODEOWNERS before publication.
+* @edwall/audit-maintainers
+/.github/ @edwall/audit-maintainers
+/src/tectum/audit/ @edwall/audit-maintainers
+/src/tectum/contracts/ @edwall/audit-maintainers
+/src/portable/ @edwall/audit-maintainers
+/tests/ @edwall/audit-maintainers
+/tools/ @edwall/audit-maintainers

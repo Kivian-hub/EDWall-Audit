@@ -42,3 +42,14 @@ def test_ntpath_reserved_names_python312_compat():
         assert is_reserved(name), name
     for name in ("normal.csv", ".", ".."):
         assert not is_reserved(name), name
+
+
+def test_ew08_accessible_scroll_regions_and_community_files():
+    web=ROOT/"src"/"tectum"/"audit"/"web_assets"
+    index=(web/"index.html").read_text(encoding="utf-8")
+    preview=(web/"preview.html").read_text(encoding="utf-8")
+    assert index.count('class="scroll" role="region" aria-labelledby=')==2
+    assert preview.count('class="scroll" role="region" aria-labelledby=')==1
+    for name in (".github/CODEOWNERS",".github/pull_request_template.md",".github/ISSUE_TEMPLATE/bug_report.yml",".github/ISSUE_TEMPLATE/feature_request.yml",".github/ISSUE_TEMPLATE/config.yml","CONTRIBUTING.md","SECURITY.md"):
+        p=ROOT/name; assert p.is_file() and p.stat().st_size>0, name
+    assert "PLACEHOLDER" in (ROOT/".github/CODEOWNERS").read_text(encoding="utf-8")

@@ -60,8 +60,8 @@
           </div>
         </section>
         <section class="panel">
-          <div class="heading"><h2 data-i="Job register">Job register</h2><button id="refresh" data-i="Refresh">Refresh</button></div>
-          <div class="scroll" tabindex="0">
+          <div class="heading"><h2 id="job-register-title" data-i="Job register">Job register</h2><button id="refresh" data-i="Refresh">Refresh</button></div>
+          <div class="scroll" role="region" aria-labelledby="job-register-title" tabindex="0">
             <table><thead><tr><th data-i="Profile and revision">Profile and revision</th><th data-i="Author">Author</th><th data-i="State">State</th></tr></thead>
               <tbody id="jobs"></tbody></table>
           </div>
@@ -103,8 +103,8 @@
           <div class="actions block"><button id="source-register" class="primary" data-i="Register delivery">Register delivery</button></div>
         </section>
         <section class="panel">
-          <div class="heading"><h2 data-i="Delivery register">Delivery register</h2><button id="source-refresh" data-i="Refresh">Refresh</button></div>
-          <div class="scroll" tabindex="0">
+          <div class="heading"><h2 id="delivery-register-title" data-i="Delivery register">Delivery register</h2><button id="source-refresh" data-i="Refresh">Refresh</button></div>
+          <div class="scroll" role="region" aria-labelledby="delivery-register-title" tabindex="0">
             <table><thead><tr><th data-i="Revision">Revision</th><th data-i="Supplier">Supplier</th><th data-i="Mode">Mode</th>
             <th data-i="Discipline">Discipline</th><th data-i="Stage">Stage</th></tr></thead><tbody id="deliveries"></tbody></table>
           </div>
