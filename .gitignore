@@ -1,0 +1,38 @@
+# Local work, evidence, fixtures and generated files: never commit
+.local/
+legacy/
+verification/
+LEGACY-MAP.json
+AGENTS.md
+START.md
+PLAN.md
+
+# Python and test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Local state and secrets
+*.sqlite3
+*.sqlite3-journal
+*.log
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editor / OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

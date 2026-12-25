@@ -1,0 +1,521 @@
+"""Serve the AU-3 workspace over loopback with named local accounts."""
+
+import argparse
+from base64 import b64decode
+from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
+from getpass import getpass
+from hashlib import pbkdf2_hmac
+from hmac import compare_digest
+from http.cookies import CookieError, SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from ntpath import isreserved
+from pathlib import Path
+import re
+from secrets import token_bytes, token_urlsafe
+import sqlite3
+from tempfile import TemporaryDirectory
+from threading import Lock
+from time import monotonic
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from .server import ARTIFACTS, AuditServer, encode
+from .source_adapters import SourceAdapters
+from .sources import SourceRegistry, descriptor
+from .templates import TemplateRegistry, extract_registered_original
+
+
+ROLES = ("author", "reviewer", "reader", "operator")
+COOKIE = "audit_session"
+SESSION_SECONDS = 3600
+MAX_BODY = 16 * 1024 * 1024
+ASSETS = Path(__file__).with_name("web_assets")
+
+
+def verifier(password, salt):
+    return pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 600_000)
+
+
+class Refused(Exception):
+    def __init__(self, status, code):
+        self.status, self.code = status, code
+
+
+class Workspace:
+    def __init__(self, database, project, scope):
+        self.store = AuditServer(database)
+        self.sources = SourceRegistry(database)
+        self.templates = TemplateRegistry(database, project=project, scope=scope)
+        self.adapters = SourceAdapters()
+        self.project, self.scope = project, scope
+        self.sessions = {}
+        self.tasks = {}
+        self.lock = Lock()
+        self.worker = ThreadPoolExecutor(max_workers=1)
+        with self.store.db(write=True) as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS web_workspace (
+                singleton INTEGER PRIMARY KEY CHECK(singleton=1), project TEXT NOT NULL, scope TEXT NOT NULL
+            )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS web_account (
+                name TEXT PRIMARY KEY, role TEXT NOT NULL, scope TEXT NOT NULL,
+                salt BLOB NOT NULL, verifier BLOB NOT NULL
+            )""")
+            db.execute("INSERT OR IGNORE INTO web_workspace VALUES (1,?,?)", (project, scope))
+            configured = db.execute("SELECT project,scope FROM web_workspace").fetchone()
+            if tuple(configured) != (project, scope):
+                raise ValueError("WORKSPACE_MISMATCH")
+
+    def account(self, name, role, scope, password):
+        if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", name) or role not in ROLES or not scope.strip():
+            raise ValueError("INVALID_ACCOUNT")
+        if len(password) < 12 or len(password) > 256:
+            raise ValueError("INVALID_PASSWORD_LENGTH")
+        salt = token_bytes(16)
+        with self.store.db(write=True) as db:
+            db.execute("INSERT OR REPLACE INTO web_account VALUES (?,?,?,?,?)",
+                       (name, role, scope, salt, verifier(password, salt)))
+
+    def remove(self, name):
+        with self.store.db(write=True) as db:
+            db.execute("DELETE FROM web_account WHERE name=?", (name,))
+
+    def get_account(self, name):
+        with self.store.db() as db:
+            row = db.execute("SELECT * FROM web_account WHERE name=?", (name,)).fetchone()
+            return dict(row) if row else None
+
+    def login(self, body):
+        name, password = body.get("name"), body.get("password")
+        if not isinstance(name, str) or not isinstance(password, str) or len(password) > 256:
+            raise Refused(401, "INVALID_LOGIN")
+        account = self.get_account(name)
+        match = verifier(password, account["salt"] if account else bytes(16))
+        if not account or not compare_digest(account["verifier"], match):
+            raise Refused(401, "INVALID_LOGIN")
+        token = token_urlsafe(32)
+        with self.lock:
+            current = monotonic()
+            self.sessions = {key: item for key, item in self.sessions.items() if item[2] > current}
+            self.sessions[token] = (name, account["salt"], current + SESSION_SECONDS)
+        return token
+
+    def identity(self, token, role=None):
+        with self.lock:
+            session = self.sessions.get(token)
+        if not session or session[2] <= monotonic():
+            raise Refused(401, "SIGN_IN_REQUIRED")
+        account = self.get_account(session[0])
+        if not account or account["salt"] != session[1]:
+            raise Refused(401, "SIGN_IN_REQUIRED")
+        if account["scope"] != self.scope or role and account["role"] != role:
+            raise Refused(403, "ACCESS_DENIED")
+        return account
+
+    def jobs(self):
+        with self.store.db() as db:
+            return [dict(row) for row in db.execute(
+                """SELECT id,profile_id,profile_revision,actor,state,revision FROM job
+                   WHERE scope=? ORDER BY rowid DESC LIMIT 100""", (self.scope,))]
+
+    def search(self, query, *, include_jobs=True, include_sources=False):
+        """Search in-scope jobs, report contribution keys and role-visible source deliveries."""
+        needle = (query or "").strip().casefold()
+        result = {"query": query, "jobs": [], "contributions": [], "sources": []}
+        if not needle:
+            return result
+        with self.store.db() as db:
+            if include_jobs:
+                jobs = [dict(row) for row in db.execute(
+                    """SELECT id,profile_id,profile_revision,actor,state,revision,report_sha FROM job
+                       WHERE scope=? ORDER BY rowid DESC""", (self.scope,))]
+            else:
+                jobs = []
+        for job in jobs:
+            fields = (job["id"], job["profile_id"], str(job["profile_revision"]), job["actor"], job["state"])
+            if any(needle in str(value).casefold() for value in fields):
+                result["jobs"].append({k: job[k] for k in
+                                       ("id", "profile_id", "profile_revision", "actor", "state", "revision")})
+        # Contribution-key search runs over the newest completed reports only; bounded output.
+        completed = []
+        if include_jobs:
+            with self.store.db() as db:
+                completed = [dict(row) for row in db.execute(
+                    """SELECT id FROM job WHERE scope=? AND state='completed'
+                       ORDER BY rowid DESC LIMIT 20""", (self.scope,))]
+        for job in completed:
+            try:
+                payload = json.loads(self.store.artifact(job["id"], "reconciliation.json"))
+            except (ValueError, KeyError, TypeError):
+                continue
+            for item in payload.get("contributions", []):
+                haystack = [str(item.get("id", "")), str(item.get("distribution", "")),
+                            *(str(locator) for locator in item.get("locators", []))]
+                if any(needle in value.casefold() for value in haystack):
+                    result["contributions"].append({
+                        "jobId": job["id"], "id": item.get("id"), "distribution": item.get("distribution"),
+                        "source": item.get("source"), "joined": item.get("joined"), "unit": item.get("unit"),
+                        "locators": list(item.get("locators", []))[:12],
+                    })
+                    if len(result["contributions"]) >= 50:
+                        break
+            if len(result["contributions"]) >= 50:
+                break
+        if include_sources:
+            for row in self.sources.list_deliveries(self.project, self.scope):
+                if any(needle in str(value).casefold() for value in row.values()):
+                    result["sources"].append(row)
+                    if len(result["sources"]) >= 50:
+                        break
+        return result
+
+    def job(self, job_id, account, *, owner=False):
+        with self.store.db() as db:
+            row = db.execute("SELECT scope,actor FROM job WHERE id=?", (job_id,)).fetchone()
+        if not row or row["scope"] != self.scope:
+            raise Refused(404, "JOB_NOT_FOUND")
+        if owner and row["actor"] != account["name"]:
+            raise Refused(403, "ACCESS_DENIED")
+        return self.store.status(job_id)
+
+    def start(self, job_id, account):
+        with self.lock:
+            active = self.tasks.get(job_id)
+            if active and not active.done():
+                return
+            if self.store.status(job_id)["state"] != "queued":
+                raise Refused(409, "JOB_NOT_QUEUED")
+            self.tasks = {key: task for key, task in self.tasks.items() if not task.done()}
+            if len(self.tasks) >= 16:
+                raise Refused(409, "WORK_QUEUE_FULL")
+            self.tasks[job_id] = self.worker.submit(self.run_job, job_id, account["name"], account["salt"])
+
+    def run_job(self, job_id, name, salt):
+        account = self.get_account(name)
+        if not account or account["role"] != "author" or account["scope"] != self.scope or account["salt"] != salt:
+            return
+        self.store.work_one(actor=name, job_id=job_id)
+
+    def enqueue(self, payload, account):
+        with TemporaryDirectory(dir=self.store.path.parent, prefix=".audit-upload-") as directory:
+            root = Path(directory)
+
+            def upload(file, index, extensions):
+                name = file["name"]
+                if (not isinstance(name, str) or not re.fullmatch(r"[\w .()-]{1,120}", name)
+                        or Path(name).suffix.lower() not in extensions or isreserved(name)):
+                    raise ValueError("INVALID_FILENAME")
+                folder = root / str(index)
+                folder.mkdir()
+                path = folder / name
+                path.write_bytes(b64decode(file["data"], validate=True))
+                return path
+
+            right = payload["right"]
+            if not isinstance(right, list) or not 1 <= len(right) <= 16:
+                raise ValueError("INVALID_RIGHT_TABLES")
+            if type(payload["revision"]) is not int or not isinstance(payload["profileId"], str):
+                raise ValueError("INVALID_PROFILE_VERSION")
+            source = upload(payload["source"], 0, {".csv", ".xlsx"})
+            paths = [upload(file, i, {".csv", ".xlsx"}) for i, file in enumerate(right, 1)]
+            comparison = upload(payload["compare"], -1, {".csv"}) if payload.get("compare") else None
+            return self.store.enqueue(payload["profileId"], payload["revision"], source, paths,
+                                      actor=account["name"], scope=self.scope, as_of=payload["asOf"], compare=comparison)
+
+    def register_sources(self, payload, account):
+        raw = b64decode(payload["descriptor"], validate=True)
+        manifest = descriptor(raw)
+        if manifest["project"] != self.project or manifest["scope"] != self.scope:
+            raise Refused(403, "ACCESS_DENIED")
+        alias = payload["adapter"]
+        with self.adapters.open(alias) as (kind, opener):
+            return self.sources.register(raw, opener, origin={"actor": account["name"], "adapter": alias, "kind": kind})
+
+    def register_template(self, payload, account):
+        if type(payload.get("template")) is not dict:
+            raise ValueError("INVALID_TEMPLATE")
+        return self.templates.register(payload["template"], actor=account["name"])
+
+    def extract_template(self, payload):
+        delivery = payload.get("delivery")
+        if type(delivery) is not int or delivery <= 0:
+            raise ValueError("INVALID_DELIVERY")
+        if not self.sources.within_scope(delivery, self.project, self.scope):
+            raise Refused(404, "DELIVERY_NOT_FOUND")
+        source_id, template_id, version = (payload.get(key) for key in ("source", "template", "version"))
+        if not all(isinstance(value, str) and value for value in (source_id, template_id, version)):
+            raise ValueError("INVALID_TEMPLATE_EXTRACT_REQUEST")
+        stored = self.templates.get(template_id, version)
+        return extract_registered_original(self.sources, delivery, source_id, stored["template"])
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "EDWall-Audit"
+    sys_version = ""
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(15)
+
+    def send(self, status, content, content_type="application/json", **headers):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                         "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+        for name, value in headers.items():
+            self.send_header(name.replace("_", "-"), value)
+        self.end_headers()
+        self.wfile.write(content)
+
+    def reply(self, value, status=200, **headers):
+        self.send(status, encode(value).encode("utf-8"), **headers)
+
+    def token(self):
+        try:
+            cookie = SimpleCookie(self.headers.get("Cookie", "")).get(COOKIE)
+        except CookieError:
+            return ""
+        return cookie.value if cookie else ""
+
+    def payload(self):
+        size = int(self.headers.get("Content-Length", "0"))
+        if not 0 < size <= MAX_BODY:
+            raise Refused(413, "INVALID_BODY_SIZE")
+        if self.headers.get_content_type() != "application/json":
+            raise Refused(415, "JSON_REQUIRED")
+        result = json.loads(self.rfile.read(size))
+        if not isinstance(result, dict):
+            raise ValueError("JSON_OBJECT_REQUIRED")
+        return result
+
+    def dispatch(self, post):
+        workspace = self.server.workspace
+        origin = self.server.origin
+        if self.headers.get("Host") != origin.removeprefix("http://"):
+            raise Refused(403, "ACCESS_DENIED")
+        if post and self.headers.get("Origin") != origin:
+            raise Refused(403, "ACCESS_DENIED")
+        route = self.path
+        assets = {"/": ("index.html", "text/html"), "/preview": ("preview.html", "text/html"),
+                  "/preview.html": ("preview.html", "text/html"),
+                  "/app.js": ("app.js", "text/javascript"),
+                  "/preview.js": ("preview.js", "text/javascript"),
+                  "/atlas.css": ("atlas.css", "text/css"), "/app.css": ("app.css", "text/css"),
+                  "/preview.css": ("preview.css", "text/css"),
+                  "/sources.js": ("sources.js", "text/javascript")}
+        if not post and route in assets:
+            name, content_type = assets[route]
+            return self.send(200, (ASSETS / name).read_bytes(), content_type + "; charset=utf-8")
+        if post and route == "/api/login":
+            token = workspace.login(self.payload())
+            with workspace.lock:
+                if self.token() != token:
+                    workspace.sessions.pop(self.token(), None)
+            return self.reply({}, Set_Cookie=f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_SECONDS}")
+        token = self.token()
+        if post and route == "/api/logout":
+            with workspace.lock:
+                workspace.sessions.pop(token, None)
+            return self.reply({}, Set_Cookie=f"{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
+        account = workspace.identity(token)
+        if not post and route == "/api/me":
+            return self.reply({"name": account["name"], "role": account["role"],
+                               "project": workspace.project, "scope": workspace.scope})
+        parsed_route = urlsplit(route)
+        if not post and parsed_route.path == "/api/search":
+            query = parse_qs(parsed_route.query).get("q", [""])[0]
+            if len(query) > 200:
+                raise ValueError("INVALID_SEARCH_QUERY")
+            return self.reply(workspace.search(
+                query, include_jobs=account["role"] != "operator",
+                include_sources=account["role"] in {"reader", "operator"}))
+        if route == "/api/sources" or route.startswith("/api/sources/"):
+            return self.dispatch_sources(workspace, account, post)
+        template_path = urlsplit(route).path
+        if template_path == "/api/templates" or template_path.startswith("/api/templates/"):
+            return self.dispatch_templates(workspace, account, post)
+        if account["role"] == "operator":
+            raise Refused(403, "ACCESS_DENIED")
+        if not post and route == "/api/jobs":
+            return self.reply(workspace.jobs())
+        if post and route == "/api/profiles":
+            workspace.identity(token, "author")
+            body = self.payload()
+            return self.reply(workspace.store.register(
+                body["profile"], expected=body["expected"], actor=account["name"]), 201)
+        if post and route == "/api/jobs":
+            workspace.identity(token, "author")
+            return self.reply({"id": workspace.enqueue(self.payload(), account)}, 201)
+        match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(?:/([a-z.]+))?", route)
+        if not match:
+            raise Refused(404, "NOT_FOUND")
+        job_id, action = match.groups()
+        if post and action in {"start", "cancel", "recover", "uncancel"}:
+            workspace.identity(token, "author")
+            workspace.job(job_id, account, owner=True)
+            if action == "start":
+                workspace.start(job_id, account)
+            elif action == "cancel":
+                workspace.store.cancel(job_id, actor=account["name"])
+            elif action == "uncancel":
+                body = self.payload()
+                workspace.store.uncancel(job_id, expected=body["expected"], actor=account["name"])
+            else:
+                body = self.payload()
+                workspace.store.recover(job_id, expected=body["expected"], actor=account["name"])
+            return self.reply(workspace.store.status(job_id))
+        job = workspace.job(job_id, account)
+        if not post and action is None:
+            return self.reply(job)
+        if not post and action in (*ARTIFACTS, "stdout.log", "stderr.log"):
+            raw = workspace.store.artifact(job_id, action)
+            media = ("text/csv" if action.endswith(".csv") else
+                     "text/plain; charset=utf-8" if action.endswith(".log") else "application/json")
+            return self.send(200, raw, media, Content_Disposition=f'attachment; filename="{action}"')
+        if post and action == "review":
+            workspace.identity(token, "reviewer")
+            body = self.payload()
+            idempotency = body.get("idempotencyKey")
+            if idempotency is None:
+                idempotency = self.headers.get("Idempotency-Key")
+            return self.reply(workspace.store.review(
+                job_id, expected=body["expected"], report_sha=body["reportSha"],
+                decision=body["decision"], reason=body["reason"], actor=account["name"],
+                idempotency_key=idempotency))
+        raise Refused(404, "NOT_FOUND")
+
+    def dispatch_sources(self, workspace, account, post):
+        route = urlsplit(self.path)
+        operator = account["role"] == "operator"
+        if not operator and (account["role"] != "reader" or post):
+            raise Refused(403, "ACCESS_DENIED")
+        if route.path == "/api/sources":
+            if post:
+                result = workspace.register_sources(self.payload(), account)
+                return self.reply(result, 200 if result["repeated"] else 201)
+            return self.reply(workspace.sources.list_deliveries(workspace.project, workspace.scope))
+        if not post and route.path == "/api/sources/adapters":
+            if not operator:
+                raise Refused(403, "ACCESS_DENIED")
+            return self.reply(workspace.adapters.list())
+        match = re.fullmatch(r"/api/sources/([1-9][0-9]{0,15})(?:/(history|descriptor|original|cell|rows))?", route.path)
+        if post or not match:
+            raise Refused(404, "NOT_FOUND")
+        key, action = int(match[1]), match[2]
+        registry = workspace.sources
+        if not registry.within_scope(key, workspace.project, workspace.scope):
+            raise Refused(404, "DELIVERY_NOT_FOUND")
+        if action is None:
+            return self.reply(registry.receipt(key))
+        if action == "history":
+            return self.reply(registry.history(key))
+        if action == "rows":
+            return self.reply(registry.rows(key))
+        if action == "descriptor":
+            return self.send(200, registry.original_descriptor(key),
+                             Content_Disposition='attachment; filename="descriptor.json"')
+        query = parse_qs(route.query)
+        logical_id = query["source"][0]
+        if action == "original":
+            original, raw = registry.original(key, logical_id)
+            suffix = Path(original["path"]).suffix.lower()
+            suffix = suffix if re.fullmatch(r"\.[a-z0-9]{1,12}", suffix) else ".bin"
+            return self.send(200, raw, "application/octet-stream",
+                             Content_Disposition=f'attachment; filename="original{suffix}"')
+        cell = registry.cell(key, logical_id, int(query["row"][0]), query["column"][0],
+                             sheet=query.get("sheet", [None])[0])
+        if isinstance(cell["value"], Decimal):
+            cell["value"] = str(cell["value"])
+        return self.reply(cell)
+
+    def dispatch_templates(self, workspace, account, post):
+        path = urlsplit(self.path).path
+        if path == "/api/templates":
+            if post:
+                if account["role"] != "author":
+                    raise Refused(403, "ACCESS_DENIED")
+                receipt = workspace.register_template(self.payload(), account)
+                return self.reply(receipt, 201 if receipt["created"] else 200)
+            return self.reply(workspace.templates.catalog())
+        if path == "/api/templates/extract":
+            if not post:
+                raise Refused(404, "NOT_FOUND")
+            if account["role"] not in {"operator", "reader"}:
+                raise Refused(403, "ACCESS_DENIED")
+            return self.reply(workspace.extract_template(self.payload()))
+        match = re.fullmatch(r"/api/templates/([^/]+)/([^/]+)", path)
+        if match and not post:
+            return self.reply(workspace.templates.get(unquote(match[1]), unquote(match[2])))
+        match = re.fullmatch(r"/api/templates/([^/]+)", path)
+        if match and not post:
+            return self.reply(workspace.templates.versions(unquote(match[1])))
+        raise Refused(404, "NOT_FOUND")
+
+    def handle_dispatch(self, post):
+        try:
+            self.dispatch(post)
+        except Refused as exc:
+            self.reply({"error": exc.code}, exc.status)
+        except (ValueError, TypeError, KeyError) as exc:
+            message = str(exc)
+            status = 409 if message.startswith(
+                ("STALE_", "PROFILE_VERSION_CONFLICT", "JOB_ALREADY_FINISHED", "WORKER_ACTIVE", "JOB_NOT_RUNNING",
+                 "IDEMPOTENCY_CONFLICT", "JOB_NOT_CANCELLED", "UNDO_CANCEL_UNSUPPORTED")
+            ) else 400
+            self.reply({"error": message}, status)
+        except (OSError, AttributeError, sqlite3.Error):
+            self.reply({"error": "REQUEST_FAILED"}, 500)
+
+    def do_GET(self):
+        self.handle_dispatch(False)
+
+    def do_POST(self):
+        self.handle_dispatch(True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db", type=Path, required=True)
+    parser.add_argument("--project", required=True)
+    parser.add_argument("--scope", required=True)
+    commands = parser.add_subparsers(dest="command", required=True)
+    account = commands.add_parser("account")
+    account.add_argument("name")
+    account.add_argument("role", choices=ROLES)
+    account.add_argument("--account-scope")
+    remove = commands.add_parser("remove-account")
+    remove.add_argument("name")
+    serve = commands.add_parser("serve")
+    serve.add_argument("--port", type=int, default=8766)
+    serve.add_argument("--source-root", action="append", default=[], metavar="ALIAS=PATH")
+    serve.add_argument("--source-sqlite", action="append", default=[], metavar="ALIAS=CONFIG")
+    args = parser.parse_args()
+    workspace = Workspace(args.db, args.project, args.scope)
+    try:
+        if args.command == "account":
+            password = getpass("Password: ")
+            if password != getpass("Repeat password: "):
+                parser.error("Passwords differ")
+            workspace.account(args.name, args.role, args.account_scope or args.scope, password)
+        elif args.command == "remove-account":
+            workspace.remove(args.name)
+        else:
+            workspace.adapters = SourceAdapters(args.source_root, args.source_sqlite, registry=workspace.store.path)
+            with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+                server.workspace = workspace
+                server.origin = f"http://127.0.0.1:{server.server_port}"
+                print(server.origin, flush=True)
+                server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        workspace.worker.shutdown(cancel_futures=True)
+
+
+if __name__ == "__main__":
+    main()

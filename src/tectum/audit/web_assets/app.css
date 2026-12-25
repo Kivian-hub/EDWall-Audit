@@ -1,0 +1,35 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+header, main { padding: 18px var(--gutter); }
+header, .heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+header { flex-wrap: wrap; }
+header { border-bottom: 1px solid var(--line); }
+h1, h2, h3 { font-family: var(--serif); font-weight: normal; line-height: 1.12; }
+h1 { font-size: clamp(32px, 5vw, 50px); margin: 14px 0; }
+h2 { font-size: 25px; margin: 0 0 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.block, #review { margin-top: 12px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.panel { background: var(--surface); border: 1px solid var(--line); padding: 16px; margin-bottom: 16px; min-width: 0; }
+#login { max-width: 410px; }
+form { display: grid; gap: 10px; }
+label { display: grid; gap: 4px; min-width: 0; }
+label span, .context { color: var(--muted); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 10px; }
+input, textarea, select, button { font: inherit; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); min-height: var(--control); padding: 6px 9px; }
+.fields select { width: 100%; min-width: 0; }
+input { width: 100%; }
+button { cursor: pointer; }
+.primary { background: var(--accent); color: var(--on); }
+a { color: var(--link); }
+.navlink { border: 1px solid var(--rule); padding: 7px 10px; text-decoration: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.scroll { overflow: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+td, th { padding: 8px; border-bottom: 1px solid var(--line); }
+th { background: var(--wash); }
+p, li { overflow-wrap: anywhere; }
+[data-error=true] { color: var(--bad); background: var(--badbg); padding: 6px 8px; }
+@media (max-width: 830px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { header, main { padding: 14px; } .panel { padding: 12px; } }

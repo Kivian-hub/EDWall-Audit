@@ -1,0 +1,11 @@
+{
+  "format": "audit-source-1",
+  "dimensions": ["project", "supplier", "scope", "discipline", "stage"],
+  "maxDescriptor": 1048576,
+  "maxFile": 33554432,
+  "maxTotal": 268435456,
+  "maxFiles": 2048,
+  "maxPortableOriginals": 100663296,
+  "maxPortableDescriptors": 25165824,
+  "maxPortableRevisions": 4096
+}

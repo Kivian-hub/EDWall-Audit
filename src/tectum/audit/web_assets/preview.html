@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDWall Audit · Extraction preview</title>
+<link rel="stylesheet" href="/atlas.css">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/preview.css">
+<script src="/preview.js" defer></script>
+<header>
+  <strong>EDWall · Audit Server</strong>
+  <div class="actions">
+    <a href="/" class="navlink" data-i="Back to server">Back to server</a>
+    <select id="preview-language" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option></select>
+    <button id="preview-theme" data-i="Theme">Theme</button>
+  </div>
+</header>
+<main>
+  <h1 data-i="Extraction preview">Extraction preview</h1>
+  <p id="preview-notice" role="status" aria-live="polite"></p>
+  <p id="preview-context" class="context"></p>
+  <p id="preview-signin" hidden><a href="/" data-i="Sign in to Audit Server">Sign in to Audit Server</a></p>
+  <div id="preview-app" hidden>
+    <div class="layout">
+      <div>
+        <section class="panel">
+          <h2 data-i="Template and version">Template and version</h2>
+          <div class="fields">
+            <label><span data-i="Versioned template">Versioned template</span><select id="preview-template"></select></label>
+          </div>
+          <div class="actions block"><button id="preview-template-refresh" data-i="Refresh templates">Refresh templates</button></div>
+          <p id="preview-template-summary" class="context"></p>
+          <form id="preview-upload-form" hidden>
+            <h3 data-i="Upload a versioned template">Upload a versioned template</h3>
+            <label><span data-i="Template JSON">Template JSON</span><input id="preview-template-file" type="file" accept=".json"></label>
+            <div class="actions block"><button id="preview-template-upload" class="primary" data-i="Register template">Register template</button></div>
+          </form>
+        </section>
+        <section class="panel">
+          <h2 data-i="Registered source">Registered source</h2>
+          <div class="fields">
+            <label><span data-i="Delivery">Delivery</span><select id="preview-delivery"></select></label>
+            <label><span data-i="Original">Original</span><select id="preview-source"></select></label>
+          </div>
+          <p id="preview-source-summary" class="context"></p>
+          <div class="actions block">
+            <button id="preview-refresh" data-i="Refresh sources">Refresh sources</button>
+            <button id="preview-run" class="primary" data-i="Preview extraction">Preview extraction</button>
+          </div>
+          <p id="preview-error" role="alert" hidden></p>
+        </section>
+      </div>
+      <aside class="panel">
+        <h2 data-i="Preview result">Preview result</h2>
+        <p id="preview-empty" data-i="Choose a template and a registered original, then preview.">Choose a template and a registered original, then preview.</p>
+        <div id="preview-result" hidden>
+          <strong id="preview-version"></strong>
+          <dl id="preview-summary" class="preview-summary"></dl>
+          <div class="scroll" tabindex="0">
+            <table>
+              <thead><tr><th data-i="Field">Field</th><th data-i="Value">Value</th><th data-i="Locator">Locator</th></tr></thead>
+              <tbody id="preview-fields"></tbody>
+            </table>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+</html>

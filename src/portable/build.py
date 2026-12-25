@@ -1,0 +1,33 @@
+"""Build the standalone Audit HTML with bundled Atlas styles and scripts."""
+
+import argparse
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PORTABLE = Path(__file__).resolve().parent
+
+
+def build(output):
+    template = (PORTABLE / "audit.html").read_text(encoding="utf-8")
+    atlas = (ROOT.parent / "docs/atlas/tokens.css").read_text(encoding="utf-8")
+    code = "\n".join(path.read_text(encoding="utf-8") for path in [
+        PORTABLE / "csv.js", PORTABLE / "tables.js", PORTABLE / "decimal.js",
+        PORTABLE / "reconciliation.js", PORTABLE / "sources.js", PORTABLE / "sources_ui.js",
+        PORTABLE / "templates.js", PORTABLE / "templates_ui.js", PORTABLE / "app.js",
+    ])
+    policy = (ROOT / "src/tectum/audit/source_policy.json").read_text(encoding="utf-8")
+    code = "const sourcePolicy = " + policy.rstrip() + ";\n" + code
+    html = template.replace("/* ATLAS_TOKENS */", atlas).replace("/* PORTABLE_CODE */", code)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(html, encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    arguments = parser.parse_args()
+    output = arguments.output.resolve()
+    if not output.is_relative_to(ROOT):
+        parser.error("output must be inside Audit")
+    build(output)
