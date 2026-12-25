@@ -2,7 +2,7 @@
 
 EDWall Audit is the reconciliation module of EDWall. It validates reconciliation profiles, relates work rows to assignment rows, reports source contributions and totals, and provides local Portable and Server interfaces for synthetic engineering data.
 
-> **Status:** local GitHub-preparation candidate `0.1.0-ew07-rc.1`, built from the accepted training-structural `0.1.0-ew06` Audit baseline. This is not a publication, not production acceptance and not a certified product. No remote is configured.
+> **Status:** local GitHub-preparation candidate `0.1.0-ew07-rc.2`, built from the accepted training-structural `0.1.0-ew06` Audit baseline. This is not a publication, not production acceptance and not a certified product. No remote is configured.
 
 ## Repository contents
 
@@ -58,6 +58,6 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). This license ch
 
 ## Кратко по-русски
 
-EDWall Audit — модуль сверки: профили, ключи и источники, вклады и итоги, отчётность, Portable и локальный Server. Это **локальный кандидат подготовки к GitHub `0.1.0-ew07-rc.1`** на базе принятого training-structural `0.1.0-ew06`, не публикация и не продуктовая приёмка; remote не настроен.
+EDWall Audit — модуль сверки: профили, ключи и источники, вклады и итоги, отчётность, Portable и локальный Server. Это **локальный кандидат подготовки к GitHub `0.1.0-ew07-rc.2`** на базе принятого training-structural `0.1.0-ew06`, не публикация и не продуктовая приёмка; remote не настроен.
 
 Для локальной проверки: `python -B tools/ci_check.py` и `python -B tools/scan_secrets.py --tracked`. Полный набор тестов рабочей копии требует локальных синтетических фикстур `legacy/`/`.local/`, которые намеренно не входят в репозиторий; публичный CI проверяет только самодостаточные smoke-тесты. Server слушает только loopback с локальными SQLite-учётными записями; TLS/SSO/LAN нет. Подробности и ограничения — в [CHANGELOG.md](CHANGELOG.md). Лицензия — Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).

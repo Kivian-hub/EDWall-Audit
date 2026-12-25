@@ -4,7 +4,7 @@ import argparse
 from contextlib import contextmanager
 from hashlib import sha256
 import json
-from ntpath import isreserved
+from .windows_names import is_reserved_name as isreserved
 from pathlib import Path, PurePosixPath
 import re
 import sqlite3

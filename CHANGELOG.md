@@ -1,5 +1,19 @@
 # Changelog and release notes — EDWall Audit
 
+## 0.1.0-ew07-rc.2 — local GitHub-preparation candidate — 2026-12-25
+
+**Status:** candidate only; not published, not product acceptance. Supersedes local rc.1 with a Python 3.12/Linux compatibility fix. No other functional change is claimed.
+
+### Fixed
+
+- Audit Server now starts on Python 3.12/Linux/WSL: `ntpath.isreserved` is absent before Python 3.13. Added a local no-dependency fallback for the already filename-regex-validated upload leaf names, matching Python 3.13+ reserved-name/trailing-dot-or-space semantics. Native `ntpath.isreserved` remains used on Python 3.13+.
+- Added a self-contained regression test for reserved upload names (CON, com1.txt, NUL, COM², trailing-dot/space, normal.csv).
+
+### Re-verification (EW-07)
+
+- Windows Python 3.14: tests and CI smoke pass; native reserved-name behavior unchanged.
+- WSLg Ubuntu 24.04 / Python 3.12.3: Server imports and starts from the shipped canonical archive; headed Chromium Server rows are recorded in separate EW-07 evidence. See EW-07 Audit addendum report.
+
 ## 0.1.0-ew07-rc.1 — local GitHub-preparation candidate — 2026-12-25
 
 **Status:** candidate only; not published, not product acceptance. This change adds repository governance and CI preparation on top of the accepted `0.1.0-ew06` Audit baseline. It changes no tracked runtime code or claiming evidence.

@@ -34,3 +34,11 @@ def test_workspace_initializes_sqlite(tmp_path: Path):
 def test_public_api_imports():
     for name in ("validate_profile","load_csv","ps01_profile","preview_profile","TemplateRegistry","IssueLedger","ReturnDataIntake","build_report"):
         assert hasattr(audit,name), name
+
+
+def test_ntpath_reserved_names_python312_compat():
+    from tectum.audit.windows_names import is_reserved_name as is_reserved
+    for name in ("CON", "com1.txt", "NUL", "COM\u00b2", "aux .csv", " ."):
+        assert is_reserved(name), name
+    for name in ("normal.csv", ".", ".."):
+        assert not is_reserved(name), name

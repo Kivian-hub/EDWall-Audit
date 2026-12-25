@@ -10,7 +10,6 @@ from hmac import compare_digest
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
-from ntpath import isreserved
 from pathlib import Path
 import re
 from secrets import token_bytes, token_urlsafe
@@ -24,6 +23,7 @@ from .server import ARTIFACTS, AuditServer, encode
 from .source_adapters import SourceAdapters
 from .sources import SourceRegistry, descriptor
 from .templates import TemplateRegistry, extract_registered_original
+from .windows_names import is_reserved_name
 
 
 ROLES = ("author", "reviewer", "reader", "operator")
@@ -203,7 +203,7 @@ class Workspace:
             def upload(file, index, extensions):
                 name = file["name"]
                 if (not isinstance(name, str) or not re.fullmatch(r"[\w .()-]{1,120}", name)
-                        or Path(name).suffix.lower() not in extensions or isreserved(name)):
+                        or Path(name).suffix.lower() not in extensions or is_reserved_name(name)):
                     raise ValueError("INVALID_FILENAME")
                 folder = root / str(index)
                 folder.mkdir()
