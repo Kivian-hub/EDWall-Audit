@@ -13,13 +13,14 @@ def build(output):
     atlas = (ROOT / "src/tectum/audit/web_assets/atlas.css").read_text(encoding="utf-8")
     core = "\n".join((PORTABLE / name).read_text(encoding="utf-8") for name in
                      ("csv.js", "tables.js", "tag_register.js", "decimal.js", "reconciliation.js"))
-    worker = (PORTABLE / "calculation-worker.js").read_text(encoding="utf-8")
+    worker = "\n".join((PORTABLE / file).read_text(encoding="utf-8") for file in
+                       ("model_profile.js", "calculation-worker.js"))
     template = template.replace("/* TABLE_CORE */", core).replace("/* CALCULATION_WORKER */", worker)
     code = "\n".join(path.read_text(encoding="utf-8") for path in [
         PORTABLE / "sources.js", PORTABLE / "sources_ui.js",
         PORTABLE / "templates.js", PORTABLE / "templates_ui.js",
         PORTABLE / "handover_packet.js", PORTABLE / "handover_transport.js",
-        PORTABLE / "handover.js", PORTABLE / "app.js",
+        PORTABLE / "review_thread.js", PORTABLE / "model.js", PORTABLE / "handover.js", PORTABLE / "app.js",
     ])
     policy = (ROOT / "src/tectum/audit/source_policy.json").read_text(encoding="utf-8")
     code = "const sourcePolicy = " + policy.rstrip() + ";\n" + code

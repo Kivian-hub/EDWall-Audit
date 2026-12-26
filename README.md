@@ -166,10 +166,22 @@ python -B src/portable/build.py .local/dist/Audit-Portable.html
 1. Use verified release files. Keep the suite directory layout intact, or place a compatible **Handover.html** beside **Audit-Portable.html** in the same local folder. Open Audit in a current desktop Chrome or Edge browser.
 2. Choose the source and assignment tables, check the scope and UTC timestamp, then select **Calculate**. The packet includes every row in source order, even with a filter active. It contains recipients, locators, totals and input names and hashes. It excludes the original documents.
 3. Unresolved assignments, nonzero split rounding remainders, calculation blockers or failed detail comparisons restrict the result to review. For a clean result you may add your own reviewer name and reason. This local note provides no identity verification.
-4. Select **Send to Handover**. Allow the local window to open. Audit checks the receipt against the packet hash and row count. Handover can return one comment through that window. In Audit select **Show source row** to inspect the exact row and its evidence. Save the receipt and comment before changing inputs or leaving the page. Neither alters source data or grants customer approval.
+4. Select **Send to Handover**. Allow the local window to open. Audit checks the receipt against the packet hash and row count. Keep both windows open. With Handover 0.6.3, select a row in either register, enter a comment and send it. Repeat for any row. Click a row ID in the discussion to inspect evidence. Save the receipt and discussion before changing inputs or leaving the page. Neither alters source data or grants customer approval.
 5. For a manual transfer select **Save packet**, then **Open Audit packet** in Handover. Download a receipt or comment there and open it in the matching Audit panel. Keep the saved files private. A missing receipt means delivery is unconfirmed. Check the receiver before trying again.
 
 The compact UTF-8 format `edwall.audit.review.v1` supports 1–100,000 rows and a maximum file size of 128 MiB. Amounts stay decimal strings. The checksum covers the exact UTF-8 encoding of `JSON.stringify(payload)`. The sender checks the opened file window and a random nonce before using the private message port. Local files must be trusted independently. Checksums detect data changes and do not authenticate either user. E16 approval and customer delivery remain separate Server operations.
+
+### Keep a discussion with this packet
+
+Each comment accepts 1–1,000 characters after trimming. Each send has its own ID and receipt, including repeated text on the same row. The list displays 20 messages per page, newest first. There is no message-count limit. Save the packet and **Save history** before leaving or changing the calculation. For manual exchanges use **Add locally** for each message and **Open history** to merge the compact JSON for the identical packet. A recalculation must preserve the scope, timestamp, input bytes and review choices to reproduce the same digest. Reopening an existing packet in Handover is usually easier. Keep each file within 128 MiB. Exported histories are unsigned, contain sensitive text and carry no proof of receipt.
+
+The v2 discussion uses per-direction sequence numbers and a logical clock, with the random message ID resolving simultaneous edits. Duplicate frames are acknowledged again, conflicting IDs and stale live messages are rejected. Imports validate every row and merge by ID atomically. Earlier receivers can return a single v1 comment. Identical v1 files have no separate IDs and are treated as a repeat.
+
+### Receive a model from EDWall 3D
+
+Use the verified suite layout or put Audit-Portable.html beside EDWall-3D.html. Send the current register from 3D. Allow the local tab to open. Audit checks the workbook SHA-256, sheet structure, row count and unique Tag values, then creates a count CSV, a hash-bound profile and a reconciliation. A receipt confirms completion even if some rows require review. The scope shows Standard project/revision when supplied, otherwise 3D and the workbook digest. Keep Model.xlsx and the generated count CSV with the saved profile to reproduce the result.
+
+One unit per tag represents a count only. Empty GlobalId values remain unassigned. A comma-separated geometry list stays intact and is flagged as ambiguous. **Reconcile actual costs (CSV)** accepts a UTF-8 file with work_id, cost and currency columns, one work per key. Match work_id to Tag exactly, including case and leading zeros. The complete model remains selected. Unmatched costs require review. Model-only tags appear in the detail CSV as unused rows. An invalid file leaves the previous calculation in place.
 
 ### Large 3D tag registers
 

@@ -35,6 +35,23 @@ def test_large_tag_register_and_safety_boundaries(tmp_path):
     work = tmp_path / "Work.csv"
     work.write_text("work_id,cost,currency\nT-1201,9.12,CU\n", encoding="utf8")
 
+    # A second sheet exercises the same streaming reader below the DOM threshold.
+    with ZipFile(book) as original, ZipFile(tmp_path / "small.xlsx", "w", ZIP_DEFLATED) as small:
+        for name in ("xl/workbook.xml", "xl/_rels/workbook.xml.rels"):
+            small.writestr(name, original.read(name))
+        rows = [
+            columns,
+            ['001,"Д"', "", "", "", "", "", "", "", "", "000AB", "Yes"],
+            ["Case-2", "", "", "", "", "", "", "", "", "", "Yes"],
+            ["CASE-2", "", "", "", "", "", "", "", "", "A, B", "Yes"],
+        ]
+        xml = f'<worksheet xmlns="{sheet}"><sheetData>'
+        for i, row in enumerate(rows, 1):
+            cells = "".join(f'<c r="{letter}{i}" t="inlineStr"><is><t>{text}</t></is></c>'
+                            for letter, text in zip("ABCDEFGHIJK", row, strict=True))
+            xml += f'<row r="{i}">{cells}</row>'
+        small.writestr("xl/worksheets/sheet1.xml", xml + "</sheetData></worksheet>")
+
     def ref(file):
         return dict(path=file.name, version="R9", sha256=sha256(file.read_bytes()).hexdigest())
 

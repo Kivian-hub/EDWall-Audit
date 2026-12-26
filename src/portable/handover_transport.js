@@ -1,10 +1,10 @@
 "use strict";
 
 function handoverInSuite() {
-    return /\/Apps\/Audit\/EDWall-Audit-Portable-0\.1\.0rc5\/[^/]+$/i.test(location.pathname);
+    return /\/Apps\/Audit\/EDWall-Audit-Portable-0\.1\.0rc6\/[^/]+$/i.test(location.pathname);
 }
 
-function openHandoverSession({onReceipt, onError, onComment, fresh}) {
+function openHandoverSession({onThread, onReceipt, onError, onComment, fresh}) {
     handoverCheck(location.protocol === "file:", "handoverUnavailable");
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),
         byte => byte.toString(16).padStart(2, "0")).join("");
@@ -15,7 +15,7 @@ function openHandoverSession({onReceipt, onError, onComment, fresh}) {
     target.searchParams.set("theme", document.documentElement.dataset.theme);
     target.hash = "audit=" + nonce;
 
-    let port, packet, child, timer, sent = false, closed = false;
+    let port, packet, child, timer, discussion = false, sent = false, closed = false;
     function close() {
         closed = true;
         window.removeEventListener("message", ready);
@@ -40,16 +40,17 @@ function openHandoverSession({onReceipt, onError, onComment, fresh}) {
                 if (!fresh()) return fail("handoverStale");
                 const receipt = verifyHandoverReceipt(event.data, packet, nonce);
                 clearTimeout(timer);
-                // The original port can now return one comment for an exact row.
+                // Older receivers support a single return message on this same port.
                 port.onmessage = receiveComment;
                 port.onmessageerror = close;
                 onReceipt(receipt);
+                if (discussion) onThread(port, nonce);
             } catch (error) {
                 fail(error.message);
             }
         };
         try {
-            port.postMessage({type: "edwall.audit.send.v1", nonce, packet});
+            port.postMessage({type: "edwall.audit.send.v1", nonce, packet, ...(discussion ? {comments: 2} : {})});
         } catch {
             fail("handoverUnavailable");
         }
@@ -72,6 +73,7 @@ function openHandoverSession({onReceipt, onError, onComment, fresh}) {
             event.data?.type !== "edwall.audit.ready.v1" || event.data.nonce !== nonce ||
             event.ports.length !== 1) return;
         window.removeEventListener("message", ready);
+        discussion = event.data.comments === 2;
         port = event.ports[0];
         deliver();
     }

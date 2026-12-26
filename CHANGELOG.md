@@ -1,5 +1,11 @@
 # Changelog and release notes — EDWall Audit
 
+## 0.1.0rc6 (2026-12-26)
+
+- Receive a bounded Tag Register workbook directly from 3D. Reconcile counts first and select actual costs without choosing the workbook again. Keep the Standard scope, input hashes and recipient evidence.
+- Exchange repeated row comments with Handover Portable, confirm each message and save or merge a packet-specific history. Older peers retain the single-return protocol.
+- The Server package retains Contracts 0.1.3 and its existing approval workflow.
+
 ## 0.1.0rc5 (2026-12-26)
 
 - Send the current offline reconciliation with recipients to Handover Portable. Save a packet for manual transfer, verify receipts and return one row comment with a link to its evidence.

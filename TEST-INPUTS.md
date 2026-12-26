@@ -20,7 +20,7 @@ Use a fresh environment and an authorized local wheel directory containing edwal
 ```powershell
 # Optional when you already have the two wheels
 python -m pip wheel --no-index --no-build-isolation --wheel-dir "$env:EDWALL_WHEELS" ../Contracts .
-python -m pip install --no-index --find-links "$env:EDWALL_WHEELS" edwall-audit==0.1.0rc5 pytest==9.1.1
+python -m pip install --no-index --find-links "$env:EDWALL_WHEELS" edwall-audit==0.1.0rc6 pytest==9.1.1
 
 # Set NODE_PATH to local node_modules containing the Playwright package.
 # This example assumes it has already been provisioned under .local/browser.

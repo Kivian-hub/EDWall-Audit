@@ -6,12 +6,84 @@ const path = require("node:path");
 const {pathToFileURL} = require("node:url");
 const {chromium} = require("playwright");
 
+async function checkInbox(browser, file) {
+    const {createHash} = require("node:crypto");
+    const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+    const opener = await browser.newPage({offline: true, serviceWorkers: "block"});
+    const nonce = "01".repeat(16);
+    const target = pathToFileURL(file("Audit.html")).href + "?lang=en#edwall-3d=" + nonce;
+    await fs.writeFile(file("3D.html"), '<input type="file"><button>Send</button><script>' +
+        'let ref;document.querySelector("button").onclick=()=>ref=open(' + JSON.stringify(target) + ');' +
+        'window.onmessage=async e=>{if(e.source!==ref||e.data.receiver!=="Audit")return;' +
+        'const port=e.ports[0];port.onmessage=e=>window.receipt=e.data;' +
+        'const bytes=await document.querySelector("input").files[0].arrayBuffer();' +
+        'port.postMessage({...window.envelope,bytes},[bytes])};</script>');
+    await opener.goto(pathToFileURL(file("3D.html")).href);
+    async function deliver(name, count, patch) {
+        const sha256 = hash(await fs.readFile(file(name)));
+        await opener.setInputFiles("input", file(name));
+        await opener.evaluate(data => { window.envelope = data; window.receipt = null; }, {
+            type: "edwall.portable.send.v1", sender: "3D", receiver: "Audit", nonce,
+            standard: {project: "P-001", revision: "R07"}, count, sha256, ...patch,
+        });
+        const [result] = await Promise.all([opener.waitForEvent("popup"), opener.click("button")]);
+        await opener.waitForFunction(() => window.receipt);
+        const receipt = await opener.evaluate(() => window.receipt);
+        assert.equal(await result.evaluate(() => !opener && !location.hash), true);
+        assert.deepEqual(receipt, {type: "edwall.portable.receipt.v1", nonce, sha256: patch?.sha256 ?? sha256,
+            status: patch ? "rejected" : "received", count: patch ? 0 : count});
+        if (patch) {
+            assert.equal(await result.inputValue("#scope"), "PS-01");
+            assert(await result.isDisabled("#handover-send"));
+        }
+        return result;
+    }
+    for (const patch of [{nonce: "x"}, {sender: "other"}, {standard: {}}, {count: 2}, {sha256: "0".repeat(64)}]) {
+        await (await deliver("small.xlsx", 3, patch)).close();
+    }
+    const large = await deliver("Model.xlsx", 1200);
+    assert.match(await large.innerText("#counts"), /1200 count/);
+    await large.close();
+    const page = await deliver("small.xlsx", 3);
+    assert.equal(await page.inputValue("#scope"), "P-001/R07");
+    async function save() {
+        const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#handover-save")]);
+        return JSON.parse(await fs.readFile(await dl.path(), "utf8"));
+    }
+    const {payload} = await save();
+    assert.equal(payload.inputs[1].sha256, hash(await fs.readFile(file("small.xlsx"))));
+    assert.equal(payload.totals[0].source, "3");
+    assert.equal(payload.totals[0].id, "count");
+    assert(payload.blocked && payload.issues.includes("MULTIPLE_GLOBAL_IDS"));
+    assert.deepEqual(payload.rows.map(r => r.distribution), ["unique", "unassigned", "ambiguous"]);
+    assert.equal(payload.rows[0].id, '001,"Д"');
+    assert.deepEqual(payload.rows.map(r => JSON.parse(r.recipients[0].recipient)[0]), ["000AB", "", "A, B"]);
+    assert(await page.isHidden("#handover-attest"));
+    const upload = text => page.setInputFiles("#model-works", {name: "costs.csv", mimeType: "text/csv",
+        buffer: Buffer.from(text)});
+    await upload("wrong,columns\nx,y\n");
+    await page.locator("#model-status").filter({hasText:"not applied"}).waitFor();
+    assert.deepEqual((await save()).payload, payload);
+    await upload('work_id,cost,currency\n"001,""Д""",12345678901234567.01,RUB\n');
+    await page.locator("#profile-note").filter({hasText:"3D-Tag-costs"}).waitFor();
+    const actual = (await save()).payload;
+    assert.equal(actual.rows[0].source, "12345678901234567.01");
+    assert.equal(actual.inputs[1].sha256, payload.inputs[1].sha256);
+    assert.equal(actual.rows[0].recipients[0].recipient, '["000AB"]');
+    assert(!actual.blocked);
+    await page.fill("#scope", "changed");
+    assert(await page.isHidden("#model-options"));
+    assert(await page.isDisabled("#handover-send"));
+    await page.close();
+}
+
 async function main() {
     const browser = await chromium.launch({channel: process.env.EDWALL_BROWSER || undefined,
         headless: process.env.EDWALL_HEADED !== "1", args: ["--disable-background-networking",
             "--disable-component-update", "--disable-sync", "--host-resolver-rules=MAP * ~NOTFOUND"]});
     const file = name => path.join(process.argv[2], name);
     try {
+        await checkInbox(browser, file);
         const page = await browser.newPage({offline: true, serviceWorkers: "block", acceptDownloads: true});
         page.setDefaultTimeout(15000);
         await page.goto(pathToFileURL(file("Audit.html")).href);

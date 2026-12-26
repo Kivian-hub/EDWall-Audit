@@ -140,6 +140,7 @@ function viewDetails() {
 }
 
 function draw() {
+    handover.rowChanged();
     const rows = report?.reconciliation.contributions ?? [];
     const needle = byId("key-filter").value.trim().toLowerCase();
     const visible = rows.filter(row => {
@@ -196,6 +197,7 @@ function draw() {
 }
 
 function refresh() {
+    modelInbox.paint();
     handover.paint();
     profileLabel();
     status("run-status", runMessage);
@@ -483,6 +485,7 @@ byId("lang").onchange = event => {
     drawPortableSources();
 };
 const handover = initializeHandover();
+const modelInbox = initializeModelInbox();
 initializePortableSources();
 initializePortableTemplates();
 const deepLink = new URLSearchParams(location.search);

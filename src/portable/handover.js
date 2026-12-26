@@ -2,6 +2,8 @@
 
 function initializeHandover() {
     Object.assign(ru, {
+        handoverReply: "Замечание к выбранной строке (от 1 до 1000 символов)",
+        handoverReplySend: "Отправить замечание",
         handoverHeading: "Handover Portable",
         handoverLimit: "Передаются все строки сверки и получатели. Для выпуска E16 и решения заказчика нужны отдельные процедуры.",
         handoverChoice: "Добавить мою локальную отметку о проверке (необязательно)",
@@ -66,6 +68,46 @@ function initializeHandover() {
     let channel, comment;
     const attest = field("attest"), reviewer = field("reviewer"), reason = field("reason");
 
+    const drafts = new Map(), reply = field("reply");
+    const thread = reviewThread({prefix: "handover", role: "Audit", fresh, select: showRow,
+        incoming: item => {
+            comment = {type: "edwall.audit.comment.v1", nonce: "", sha256: packet.sha256,
+                id: item.id, comment: item.comment};
+            if (!reply.value && !selected) selected = item.id;
+            message = {text: "handoverCommentReceived", tone: "ok"};
+            paint();
+        },
+        save: value => saveFile("audit-history.json", JSON.stringify(value), "application/json;charset=utf-8"),
+        change: rowChanged});
+    function replyId() {
+        return selected ?? comment?.id ?? packet?.payload.rows[0].id;
+    }
+    function rowChanged() {
+        const id = replyId();
+        field("compose").hidden = !packet;
+        field("reply-id").textContent = packet ? id : "";
+        const draft = packet ? drafts.get(id) ?? "" : "";
+        if (reply.value !== draft) reply.value = draft;
+        const valid = packet && handoverString(draft.trim(), 1000);
+        field("reply-send").disabled = !valid || !thread.connected();
+        field("history-add").disabled = !valid;
+    }
+    reply.oninput = () => {
+        if (reply.value) drafts.set(replyId(), reply.value);
+        else drafts.delete(replyId());
+        rowChanged();
+    };
+    function submit(send) {
+        if (!fresh()) return stale();
+        const id = replyId();
+        if (thread.add(id, reply.value, send)) {
+            drafts.delete(id);
+            rowChanged();
+        }
+    }
+    field("reply-send").onclick = () => submit(true);
+    field("history-add").onclick = () => submit(false);
+
     function fresh() {
         const now = snapshot();
         return report && inputs && inputs.length === now.length &&
@@ -75,6 +117,8 @@ function initializeHandover() {
         return handoverIssues(report, comparison, Boolean(expectedView));
     }
     function paint() {
+        thread.paint();
+        rowChanged();
         const pending = expectedView && !comparison && !viewMessage;
         const flags = report ? issues() : [];
         const count = report?.reconciliation.contributions.length;
@@ -90,7 +134,7 @@ function initializeHandover() {
         field("review").hidden = field("choice").hidden || !attest.checked;
         for (const id of ["save", "send"]) field(id).disabled = !enabled || Boolean(operation);
         field("import").hidden = !packet || Boolean(operation);
-        field("comment-file").hidden = Boolean(comment);
+        field("comment-file").hidden = false;
         field("feedback").hidden = !comment;
         field("comment").textContent = comment?.comment ?? "";
         field("comment-id").textContent = comment?.id ?? "";
@@ -100,6 +144,8 @@ function initializeHandover() {
         status("handover-status", message);
     }
     function clear() {
+        thread.bind(null);
+        drafts.clear();
         operation?.session?.close();
         channel?.close();
         channel = comment = null;
@@ -146,8 +192,9 @@ function initializeHandover() {
         finish(task, (value.status === "duplicate" ? "handoverDuplicate" : "handoverReceived") +
             " · " + value.count, "ok");
     }
-    function receiveComment(value) {
-        if (comment || !packet || value.sha256 !== packet.sha256 || !fresh()) return false;
+    function receiveComment(value, imported = false) {
+        if (!packet || value.sha256 !== packet.sha256 || !fresh()) return false;
+        thread.legacy(value, imported);
         comment = value;
         message = {text: "handoverCommentReceived", tone: "ok"};
         paint();
@@ -166,12 +213,13 @@ function initializeHandover() {
         try {
             const review = note();
             if (send) {
+                thread.detach();
                 channel?.close();
                 channel = receipt = comment = issuedNonce = null;
                 task.session = openHandoverSession({
                     onReceipt: value => received(task, value),
                     onError: code => finish(task, code, "error"),
-                    onComment: receiveComment, fresh,
+                    onComment: receiveComment, onThread: thread.connect, fresh,
                 });
                 issuedNonce = task.session.nonce;
             }
@@ -181,6 +229,7 @@ function initializeHandover() {
             if (operation !== task) return;
             if (!fresh()) return stale();
             packet = built;
+            thread.bind(packet);
             if (!send) {
                 saveFile("audit-review.json", JSON.stringify(packet), "application/json;charset=utf-8");
                 finish(task, "handoverSaved");
@@ -200,14 +249,14 @@ function initializeHandover() {
         if (!fresh()) return stale();
         if (receipt) saveFile("handover-receipt.json", JSON.stringify(receipt), "application/json;charset=utf-8");
     };
-    field("show-row").onclick = () => {
+    field("show-row").onclick = () => { if (comment) showRow(comment.id); };
+    function showRow(id) {
         if (!fresh()) return stale();
-        if (!comment) return;
-        const index = report.reconciliation.contributions.findIndex(row => row.id === comment.id);
+        const index = report.reconciliation.contributions.findIndex(row => row.id === id);
         byId("filter").value = "all";
         byId("key-filter").value = "";
         page = Math.floor(index / pageSize);
-        selected = comment.id;
+        selected = id;
         draw();
         byId("register").querySelector('[aria-pressed="true"]')?.focus();
     };
@@ -218,18 +267,18 @@ function initializeHandover() {
     field("load-comment").onchange = async event => {
         const file = event.target.files[0];
         event.target.value = "";
-        if (!file || !packet || operation || comment) return;
+        if (!file || !packet || operation) return;
         if (!fresh()) return stale();
         const current = packet;
         try {
             handoverCheck(file.size <= 65536);
             const data = sourceJson(await file.text());
-            if (current !== packet || comment || operation) return;
+            if (current !== packet || operation) return;
             if (!fresh()) return stale();
             handoverCheck(data.nonce === "" || (issuedNonce && data.nonce === issuedNonce));
-            if (receiveComment(verifyHandoverComment(data, current, data.nonce))) channel?.close();
+            receiveComment(verifyHandoverComment(data, current, data.nonce), true);
         } catch {
-            if (current !== packet || comment || operation) return;
+            if (current !== packet || operation) return;
             message = {text: "handoverBadComment", tone: "error"};
             paint();
         }
@@ -259,5 +308,5 @@ function initializeHandover() {
     }
     window.addEventListener("pagehide", clear);
     window.addEventListener("pageshow", event => { if (event.persisted) paint(); });
-    return {reset, snapshot, bind(value) { inputs = value; }, viewChanged, paint};
+    return {reset, rowChanged, snapshot, bind(value) { inputs = value; }, viewChanged, paint};
 }

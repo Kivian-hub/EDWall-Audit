@@ -12,7 +12,16 @@ function defaultProfile(source, right) {
 // inflated only here so cancellation also stops parsing and releases the rows.
 self.onmessage = async ({data}) => {
     try {
-        const {inputs, scope, asOf, restored} = data;
+        const {inputs, scope, asOf} = data;
+        let {restored} = data;
+        let sourceFile;
+        if (data.model) {
+            const table = await readTagRegister(data.model.table);
+            const prepared = await modelProfile(table, data.model);
+            restored = prepared.restored;
+            sourceFile = prepared.file;
+            inputs.push({table: prepared.source}, {table});
+        }
         const [source, ...rights] = await Promise.all(inputs.map(input =>
             input.table?.tagSheet ? readTagRegister(input.table) : input.table ?? readInput(input.file, input.sheet)));
         if (restored?.inputSelection &&
@@ -29,7 +38,7 @@ self.onmessage = async ({data}) => {
             await new Promise(resolve => setTimeout(resolve, 0));
             step = steps.next();
         }
-        self.postMessage({result: step.value});
+        self.postMessage({result: data.model ? {result: step.value, sourceFile, restored} : step.value});
     } catch (error) {
         self.postMessage({error: error.message || "WORKER_FAILED"});
     }

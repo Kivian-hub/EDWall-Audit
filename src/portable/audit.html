@@ -55,6 +55,7 @@ td button { min-height: 36px; padding: 4px 8px; text-align: left; }
 .subtle { color: var(--muted); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 var(--mono); }
 aside section + section { margin-top: 16px; }
+#model-panel { overflow-wrap: anywhere; border-bottom: 1px solid var(--rule); padding-bottom: 12px; margin-bottom: 16px; }
 #handover-panel { margin-top: 16px; overflow-wrap: anywhere; }
 #handover-panel h2 { margin-bottom: 8px; }
 #handover-panel .actions { align-items: stretch; }
@@ -68,6 +69,15 @@ aside section + section { margin-top: 16px; }
 #handover-feedback { background: var(--wash); padding: 12px; border-left: 3px solid var(--accent); margin-top: 12px; }
 #handover-comment, #handover-comment-id { white-space: pre-wrap; unicode-bidi: plaintext; }
 #handover-comment-id { font: 14px/1.5 var(--mono); }
+.review-thread { margin-block: 16px; border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+.review-thread input { max-width: 100%; }
+.review-thread output { display: block; margin-block: 8px; font-weight: 600; }
+.review-thread ol { list-style: none; padding: 0; max-height: 25rem; overflow-y: auto; }
+.review-thread li { border-top: 1px solid var(--rule); padding-block: 8px; }
+.review-thread li p, .review-thread li button { white-space: pre-wrap; unicode-bidi: plaintext; }
+.review-thread li button { max-width: 100%; overflow-wrap: anywhere; }
+@media print { .review-thread { display: none; } }
+#handover-reply { width: 100%; font: inherit; resize: vertical; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); }
 #handover-import { margin-top: 12px; }
 #handover-import label { margin-top: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
@@ -147,6 +157,20 @@ input::placeholder { color: var(--muted); opacity: 1; }
   <div class="layout">
     <div>
       <section class="panel">
+        <section id="model-panel" hidden>
+          <h2 data-msg="modelHeading">3D · Tag Register</h2>
+          <p id="model-status" role="status" aria-live="polite"></p>
+          <div id="model-options" hidden>
+            <p id="model-reference" class="hint"></p>
+            <p data-msg="modelHint">Each tag counts once. To reconcile actual costs instead, select a CSV with work_id, cost, currency. Match work_id to Tag exactly. Save any comments before switching.</p>
+            <label><span data-msg="modelWorks">Reconcile actual costs (CSV)</span><input type="file" id="model-works" accept=".csv"></label>
+            <div class="actions">
+              <button id="model-count" type="button" data-msg="modelCount">Count tags again</button>
+              <button id="model-save" type="button" data-msg="modelSave">Save Model.xlsx</button>
+              <button id="model-source" type="button" data-msg="modelSource">Save count CSV</button>
+            </div>
+          </div>
+        </section>
         <h2 data-msg="inputs">Inputs and profile</h2>
         <div class="inputs">
           <label><span data-msg="source">Source CSV or XLSX</span><input type="file" id="source" accept=".csv,.xlsx"></label>
@@ -201,6 +225,28 @@ input::placeholder { color: var(--muted); opacity: 1; }
             <button type="button" id="handover-save-comment" data-msg="handoverSaveComment">Save comment</button>
           </div>
         </section>
+        <section id="handover-compose" hidden>
+          <label><span data-msg="handoverReply">Comment on selected row (1–1,000 characters)</span> · <code id="handover-reply-id"></code>
+            <textarea id="handover-reply" rows="3"></textarea></label>
+          <div class="actions"><button type="button" class="primary" id="handover-reply-send" data-msg="handoverReplySend" disabled>Send comment</button></div>
+        </section>
+          <section id="handover-history-panel" class="review-thread" hidden>
+            <h3 id="handover-history-title"></h3>
+            <p id="handover-history-hint"></p>
+            <div class="actions">
+              <button type="button" id="handover-history-add" disabled></button>
+              <button type="button" id="handover-history-save" disabled></button>
+            </div>
+            <label><span id="handover-history-load-label"></span>
+              <input type="file" id="handover-history-load" accept=".json,application/json">
+            </label>
+            <output role="status" id="handover-history-status"></output>
+            <ol id="handover-history"></ol>
+            <div class="actions">
+              <button type="button" id="handover-history-older" disabled></button>
+              <button type="button" id="handover-history-newer" disabled></button>
+            </div>
+          </section>
         <div id="handover-import" class="inputs" hidden>
           <label><span data-msg="handoverReturn">Open a matching receipt from Handover</span>
             <input type="file" id="handover-load-receipt" accept=".json,application/json">

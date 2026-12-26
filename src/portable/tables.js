@@ -84,7 +84,7 @@ function workbookTarget(link) {
     return path;
 }
 
-async function readWorksheet(bytes, name, requested) {
+async function readWorksheet(bytes, name, requested, model = false) {
     const member = readZip(bytes);
     async function xml(path) {
         const text = decoder.decode(await member(path));
@@ -103,7 +103,7 @@ async function readWorksheet(bytes, name, requested) {
                            item.getAttribute("Type") === relNS + "/worksheet");
     const sheet = sheets[0].getAttribute("name");
     const path = workbookTarget(link);
-    if (member.size(path) > limit && sheet === "Tag Register") {
+    if ((model || member.size(path) > limit) && sheet === "Tag Register") {
         if (member.size(path) > tagSheetLimit) throw new Error("INVALID_XLSX");
         return {sheet, tagSheet: {bytes, path}};
     }
@@ -176,7 +176,7 @@ async function readInput(file, sheetName, deferTagSheet = false) {
         return table.tagSheet && !deferTagSheet ? readTagRegister(table) : table;
     }
     if (!/\.csv$/i.test(file.name) || sheetName) throw new Error("UNSUPPORTED_TABLE");
-    const [columns, ...records] = csvRecords(decoder.decode(bytes));
+    const [columns, ...records] = csvRecords(decoder.decode(bytes), true);
     validateColumns(columns);
     const rows = records.map((record, offset) => {
         const index = offset + 2;

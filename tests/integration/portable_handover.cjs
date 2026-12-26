@@ -9,7 +9,7 @@ const {createHash} = require("node:crypto");
 const {chromium} = require("playwright");
 
 const work = process.argv[2];
-const app = path.join(work, "Apps", "Audit", "EDWall-Audit-Portable-0.1.0rc5", "Audit-Portable.html");
+const app = path.join(work, "Apps", "Audit", "EDWall-Audit-Portable-0.1.0rc6", "Audit-Portable.html");
 const receiver = path.join(work, "Apps", "Handover", "Handover.html");
 const sha = value => createHash("sha256").update(value).digest("hex");
 const upload = (name, body) => ({name, mimeType: "text/plain", buffer: Buffer.from(body)});
@@ -154,6 +154,19 @@ async function main() {
         await button("load-comment").setInputFiles(upload("manual.json", JSON.stringify(manual)));
         await status("Comment received");
         assert.deepEqual(await download("save-comment"), manual);
+        const history = await download("history-save");
+        assert.equal(history.comments.length, 1);
+        const extra = {...history.comments[0], clock: 3, key: "a".repeat(32), from: "Audit", comment: "Reply"};
+        const invalidHistory = {...history, comments: [extra, {...extra, key:"b".repeat(32), id:"unknown"}]};
+        await button("history-load").setInputFiles(upload("bad.json", JSON.stringify(invalidHistory)));
+        await button("history-status").filter({hasText:"rejected"}).waitFor();
+        assert.equal(await button("history").locator("li").count(), 1);
+        const validHistory = {...history, comments: [...history.comments, extra]};
+        await button("history-load").setInputFiles(upload("history.json", JSON.stringify(validHistory)));
+        await button("history-status").filter({hasText:"Imported"}).waitFor();
+        assert.equal(await button("history").locator("li").count(), 2);
+        await button("history").locator("button").first().click();
+        assert.equal(await page.innerText('#register [aria-pressed="true"]'), "A");
         const hold = await send("hold");
         await page.fill("#scope", "changed");
         await hold.evaluate(() => window.resume());

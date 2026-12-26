@@ -348,6 +348,8 @@ function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}
             previous ? rightKinds(previous, previous.rightRowKey) : grainTypes, i);
     });
     const last = profile.steps.at(-1);
+    const modelIds = rights.at(-1).sheet === "Tag Register" && last.recipientKey.length === 1 &&
+        last.recipientKey[0] === "GlobalId";
     const grain = new Set();
     const rows = [], details = [];
     const totals = new Map();
@@ -399,6 +401,12 @@ function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}
                     else issues.push({code: "INVALID_SHARES", address: row.address});
                 }
             }
+        }
+        // EDWall 3D serializes several linked geometries into one GlobalId cell.
+        // Keep the exact cell for review. Never count it as one unique recipient.
+        if (modelIds && withRecipient.some(item => String(item.recipientCells[0].value).includes(","))) {
+            distribution = "ambiguous";
+            issues.push({code: "MULTIPLE_GLOBAL_IDS", address: row.address});
         }
         if (profile.measureKind === "ratio") {
             const denominator = row.cells.get(options.denominator);

@@ -1,0 +1,158 @@
+"use strict";
+
+function initializeModelInbox() {
+    Object.assign(en, {
+        modelWaiting: "Waiting for the 3D workbook…", modelBusy: "Checking and reconciling the 3D register…",
+        modelReceived: "Reconciled tag counts. No costs assumed.", modelCost: "Reconciled actual costs.",
+        modelInvalid: "3D transfer rejected. Check the workbook, hash, scope and row count.",
+        modelTag: "Rejected. The register needs a unique, nonblank Tag per row (up to 4,096 characters).",
+        modelWorksError: "Costs were not applied. Check the CSV headers, unique work_id, amount and currency. The previous result remains.",
+        modelTimeout: "3D transfer unavailable. Send again from a verified local 3D copy.",
+    });
+    Object.assign(ru, {
+        modelHeading: "3D · Реестр тегов", modelWaiting: "Ожидание файла из 3D…",
+        modelBusy: "Проверка и сверка реестра 3D…", modelReceived: "Сверено количество тегов. Стоимости не заданы.",
+        modelCost: "Сверены фактические стоимости.", modelWorks: "Сверить фактические стоимости (CSV)",
+        modelCount: "Снова посчитать теги", modelSave: "Сохранить Model.xlsx", modelSource: "Сохранить CSV с количеством",
+        modelHint: "Один тег — одна единица. Для сверки стоимости выберите CSV со столбцами work_id, cost, currency. Значения work_id должны точно совпадать с Tag. Перед сменой сохраните замечания.",
+        modelInvalid: "Передача из 3D отклонена. Проверьте файл, хеш, область и число строк.",
+        modelTag: "Отклонено. Для каждой строки нужен уникальный непустой Tag длиной до 4096 символов.",
+        modelWorksError: "Стоимость не применена. Проверьте заголовки CSV, уникальность work_id, суммы и валюты. Предыдущий результат сохранён.",
+        modelTimeout: "Передача недоступна. Повторите из проверенной локальной копии 3D.",
+    });
+    const field = name => byId("model-" + name);
+    let loaded, busy = false, notice, port, timer;
+    function paint() {
+        field("panel").hidden = !notice;
+        field("options").hidden = !loaded;
+        for (const id of ["works", "count"]) field(id).disabled = busy;
+        status("model-status", notice);
+        field("reference").textContent = loaded ? [loaded.scope, loaded.count, "Model.xlsx", loaded.sha256].join(" · ") : "";
+    }
+    function show(key, error = false) {
+        notice = key ? {text: key, tone: error ? "error" : busy ? "" : "ok"} : null;
+        paint();
+    }
+    function choose(id, file) {
+        const files = new DataTransfer();
+        files.items.add(file);
+        byId(id).files = files.files;
+    }
+    function commit(model, works, {result, sourceFile, restored: profile}, asOf) {
+        const settings = {format: "audit-portable-profile-1", scope: model.scope, asOf, ...profile};
+        const saved = new File([JSON.stringify(settings)], "3D-profile.json", {type: "application/json"});
+        invalidate();
+        byId("scope").value = model.scope;
+        byId("asOf").value = asOf;
+        byId("sourceSheet").value = "";
+        byId("rightSheet").value = "Tag Register";
+        choose("source", sourceFile);
+        choose("right", model.file);
+        choose("profile", saved);
+        loaded = model;
+        if (!works) loaded.countFile = sourceFile;
+        restored = settings;
+        report = result;
+        handover.bind(handover.snapshot());
+        byId("filter").value = "all";
+        byId("key-filter").value = "";
+        runMessage = report.calculation.approvalBlocked ? {text: "approvalBlocked", tone: "error"}
+            : {text: "calculated", tone: "ok"};
+        refresh();
+    }
+    async function apply(model, works, checkpoint) {
+        if (checkpoint !== revision || activeRun || byId("run").disabled) return false;
+        busy = true;
+        setRunning(true);
+        show("modelBusy");
+        try {
+            if (works && !/\.csv$/i.test(works.name)) throw new Error("modelWorksError");
+            const asOf = new Date().toISOString();
+            const {table, standard, count, scope} = model;
+            const staged = await reconcileAsync({model: {table, standard, count, works}, scope, asOf, inputs: []});
+            if (checkpoint !== revision || !staged) return false;
+            commit(model, works, staged, asOf);
+            busy = false;
+            show(works ? "modelCost" : "modelReceived");
+            return true;
+        } catch (error) {
+            if (checkpoint === revision) show(works ? "modelWorksError" :
+                error.message === "modelTag" ? "modelTag" : "modelInvalid", true);
+            return false;
+        } finally {
+            busy = false;
+            if (checkpoint === revision) setRunning(false);
+            paint();
+        }
+    }
+    field("works").onchange = event => {
+        const file = event.target.files[0];
+        event.target.value = "";
+        if (file && loaded && !busy) apply(loaded, file, revision);
+    };
+    field("count").onclick = () => { if (loaded && !busy) apply(loaded, null, revision); };
+    field("save").onclick = () => saveFile("Model.xlsx", loaded.file, loaded.file.type);
+    field("source").onclick = () => saveFile("Tag-counts.csv", loaded.countFile, "text/csv;charset=utf-8");
+    for (const id of ["source", "right", "profile", "sourceSheet", "rightSheet", "scope", "asOf"]) {
+        const input = byId(id);
+        input.addEventListener(input.type === "file" ? "change" : "input", () => {
+            loaded = notice = null;
+            paint();
+        });
+    }
+    byId("cancel-run").addEventListener("click", () => {
+        if (busy) show(null);
+    });
+    const match = /^#edwall-3d=([a-f0-9]{32})$/.exec(location.hash);
+    if (location.protocol !== "file:" || !match || window !== top) return {paint};
+    const sender = window.opener;
+    window.opener = null;
+    history.replaceState(null, "", location.href.split("#")[0]);
+    const nonce = match[1], checkpoint = revision;
+    const clean = value => typeof value === "string" && value && value.trim() === value &&
+        !/[\x00-\x1f\x7f]/.test(value);
+    async function receive({data}) {
+        clearTimeout(timer);
+        port.onmessage = port.onmessageerror = null;
+        const sha256 = typeof data?.sha256 === "string" && /^[0-9a-f]{64}$/.test(data.sha256) ? data.sha256 : "";
+        let accepted = false;
+        try {
+            const {type, sender, receiver, count, bytes, standard} = data;
+            if (type !== "edwall.portable.send.v1" || sender !== "3D" || receiver !== "Audit" ||
+                data.nonce !== nonce || Object.keys(data).length !== 8 || !sha256 ||
+                !Number.isInteger(count) || count < 1 || count > 100000 ||
+                !(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > limit ||
+                (standard !== null && (!clean(standard.project) || !clean(standard.revision) ||
+                Object.keys(standard).length !== 2))) throw new Error();
+            const scope = standard ? standard.project + "/" + standard.revision : "3D/" + sha256;
+            const raw = new Uint8Array(bytes);
+            if (scope.length > 512 || await shaBytes(raw) !== sha256) throw new Error();
+            const file = new File([raw], "Model.xlsx",
+                {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+            const table = {name: file.name, sha256, ...await readWorksheet(raw, file.name, "Tag Register", true)};
+            accepted = await apply({table, file, sha256, count, scope, standard}, null, checkpoint);
+        } catch {
+            if (checkpoint === revision) show("modelInvalid", true);
+        } finally {
+            port.postMessage({type: "edwall.portable.receipt.v1", nonce, sha256,
+                count: accepted ? data.count : 0, status: accepted ? "received" : "rejected"});
+            port.close();
+        }
+    }
+    function abort() {
+        clearTimeout(timer);
+        port?.close();
+        show("modelTimeout", true);
+    }
+    try {
+        const channel = new MessageChannel();
+        port = channel.port1;
+        port.onmessage = receive;
+        port.onmessageerror = abort;
+        timer = setTimeout(abort, 30000);
+        window.addEventListener("pagehide", () => { clearTimeout(timer); port.close(); }, {once: true});
+        sender.postMessage({type: "edwall.portable.ready.v1", nonce, receiver: "Audit"}, "*", [channel.port2]);
+        show("modelWaiting");
+    } catch { abort(); }
+    return {paint};
+}
