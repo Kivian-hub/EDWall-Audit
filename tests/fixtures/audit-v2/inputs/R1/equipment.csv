@@ -1,0 +1,5 @@
+entity_id,kind,tag,power,unit
+EQ-01,pump,P-101,,kW
+EQ-04,pump,P-104,-1,kW
+EQ-02,motor,M-101,90,kW
+EQ-03,pump,P-103,60,kW

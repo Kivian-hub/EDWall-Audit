@@ -1,0 +1,22 @@
+{
+  "id": "equipment-docx",
+  "version": "1.1.0",
+  "documentKind": "equipment-report",
+  "titlePattern": "^EDWall AU-5 synthetic equipment report$",
+  "paragraphFields": {
+    "revision": "^Revision: (?P<value>R[0-9]+)$",
+    "reportId": "^Report ID: (?P<value>DOCX-[0-9]+)$"
+  },
+  "headerRow": 1,
+  "dataStartRow": 2,
+  "fields": {
+    "equipment": "Tag",
+    "service": "Service",
+    "power": "Power",
+    "unit": "Unit",
+    "reference": "Reference"
+  },
+  "key": [
+    "equipment"
+  ]
+}

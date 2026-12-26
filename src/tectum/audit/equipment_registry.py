@@ -9,6 +9,7 @@ relationships, lifecycle replacements or rule evaluation.
 from __future__ import annotations
 
 from collections import defaultdict
+from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 import json
 from typing import Any, Iterable, Mapping, Sequence
@@ -190,10 +191,34 @@ def build_equipment_registry(source_registry: Any, delivery_ids: Sequence[int]) 
     return build_equipment_registry_from_views(views)
 
 
+def _comparison_key(claim):
+    """Keep identifiers exact. Only declared decimals allow numeric coercion."""
+    raw = claim["raw"]
+    kind = claim.get("valueType", "text")
+    unit = claim.get("unit")
+    if unit is not None and not isinstance(unit, str):
+        raise ValueError("INVALID_COMPARISON_UNIT")
+    if type(raw) not in (str, int, float, Decimal):
+        raise ValueError("INVALID_COMPARISON_VALUE")
+    if kind == "text":
+        return kind, unit, str(raw)
+    if kind != "decimal":
+        raise ValueError("INVALID_COMPARISON_TYPE")
+    try:
+        number = Decimal(str(raw))
+    except InvalidOperation as exc:
+        raise ValueError("INVALID_COMPARISON_NUMBER") from exc
+    if not number.is_finite():
+        raise ValueError("INVALID_COMPARISON_NUMBER")
+    return kind, unit, number
+
+
 def find_source_conflicts(claims: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """Group current claims by position+field and report differing raw values.
 
-    Claims are {positionId, field, raw, source, locator}; this is an explicit
+    Claims use {positionId, field, raw, source, locator}, optionally valueType
+    ("text" or "decimal") and unit. Different units require explicit review.
+    Preserve original values, even when their comparison keys match. This is an explicit
     conflict boundary, not an automatic resolution. A sequential R1→R2 change
     is not a conflict (it is a revision event in the registry).
     """
@@ -202,13 +227,14 @@ def find_source_conflicts(claims: Iterable[Mapping[str, Any]]) -> list[dict[str,
         grouped[(claim["positionId"], claim["field"])].append(claim)
     conflicts = []
     for (position_id, field), entries in sorted(grouped.items()):
-        values = {entry["raw"] for entry in entries}
+        values = {_comparison_key(entry) for entry in entries}
         if len(values) > 1:
             conflicts.append({
                 "positionId": position_id, "field": field,
-                "values": [{"raw": entry["raw"], "source": entry["source"],
-                            "locator": entry["locator"]}
-                           for entry in sorted(entries, key=lambda item: (item["raw"], item["source"]))],
+                "values": [{key: entry[key] for key in ("raw", "source", "locator", "valueType", "unit")
+                            if key in entry}
+                           for entry in sorted(entries, key=lambda item: (
+                               str(item["raw"]), item["source"], item["locator"]))],
                 "state": "unresolved",
             })
     return conflicts

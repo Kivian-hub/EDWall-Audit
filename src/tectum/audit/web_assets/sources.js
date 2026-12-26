@@ -95,7 +95,7 @@ function initSources() {
         if (!file) throw new Error("Select a local file");
         if (file.size > 1048576) throw new Error("INVALID_BODY_SIZE");
         const current = generation;
-        const result = await api("sources", {adapter, descriptor: new Uint8Array(await file.arrayBuffer()).toBase64()});
+        const result = await api("sources", {adapter, descriptor: bytesToBase64(new Uint8Array(await file.arrayBuffer()))});
         if (current !== generation) return;
         deliveryId = result.id;
         cellEvidence = null;

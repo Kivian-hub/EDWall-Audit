@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edwall-audit"
+version = "0.1.0rc3"
+description = "EDWall Audit — deterministic source extraction, revision ledger, reconciliation, and E16 review"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = ["edwall-contracts==0.1.3"]
+
+[project.optional-dependencies]
+dev = ["pytest==9.1.1"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["tectum.audit*"]
+
+[tool.setuptools.package-data]
+"tectum.audit" = ["source_policy.json", "web_assets/*"]

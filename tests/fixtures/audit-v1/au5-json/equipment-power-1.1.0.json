@@ -1,0 +1,13 @@
+{
+  "id": "equipment-power",
+  "version": "1.1.0",
+  "documentKind": "delivery",
+  "records": "/facts",
+  "where": {"/source": "equipment", "/field": "power"},
+  "fields": {
+    "equipment": {"pointer": "/subject", "nullable": false},
+    "power": {"pointer": "/value", "nullable": true},
+    "unit": {"pointer": "/unit", "nullable": true},
+    "reportedCell": {"pointer": "/cell", "nullable": false}
+  }
+}

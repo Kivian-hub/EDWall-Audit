@@ -2,23 +2,28 @@
 <html lang="en" data-theme="light">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EDWall Audit · E16</title>
+<title>EDWall · Audit Server — E16</title>
 <link rel="stylesheet" href="/atlas.css">
 <link rel="stylesheet" href="/app.css">
 <script src="/e16.js" defer></script>
 <a class="skip-link" href="#main-content" data-i="Skip to main content">Skip to main content</a>
 <header>
-  <strong>EDWall · Audit</strong>
+  <strong>EDWall · Audit Server</strong>
   <div class="actions">
-    <a class="navlink" href="/" data-i="Jobs">Jobs</a>
-    <select id="language" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option></select>
-    <button id="theme" type="button" data-i="Theme">Theme</button>
+    <nav class="actions" aria-label="Audit pages" data-i-aria="Audit pages">
+      <a class="navlink" href="/" data-i="Jobs">Jobs</a>
+      <a class="navlink" href="/preview" data-i="Extraction preview">Extraction preview</a>
+    </nav>
+    <select id="language" aria-label="Language" data-i-aria="Language"><option value="en">EN</option><option value="ru">RU</option></select>
+    <button id="theme" type="button" aria-pressed="false" data-i="Theme">Theme</button>
+    <button id="logout" type="button" hidden data-i="Sign out">Sign out</button>
   </div>
 </header>
 <main id="main-content">
   <h1 data-i="E16 review and export">E16 review and export</h1>
   <p id="notice" role="status" aria-live="polite"></p>
   <p id="signed-out" hidden><a href="/" data-i="Sign in">Sign in</a></p>
+  <p id="operator-notice" class="panel" hidden data-i="Signed in as operator — E16 review requires author, reviewer, or reader.">Signed in as operator — E16 review requires author, reviewer, or reader.</p>
   <div id="workspace" hidden>
     <p id="identity" class="context"></p>
     <form id="e16-intake" class="panel" hidden>
@@ -27,31 +32,39 @@
         <label><span data-i="E04 envelope (JSON)">E04 envelope (JSON)</span><input id="e04" type="file" accept=".json" required></label>
         <label><span data-i="E11 envelope (JSON)">E11 envelope (JSON)</span><input id="e11" type="file" accept=".json" required></label>
       </div>
-      <button class="primary" data-i="Submit">Submit</button>
+      <button type="submit" class="primary" data-i="Submit">Submit</button>
     </form>
     <section class="panel block">
       <div class="heading"><h2 id="register-title" data-i="Review register">Review register</h2><button id="refresh" type="button" data-i="Refresh">Refresh</button></div>
       <div class="scroll" role="region" tabindex="0" aria-labelledby="register-title">
-        <table><thead><tr><th data-i="Source and revision">Source and revision</th><th data-i="Author">Author</th><th data-i="State">State</th></tr></thead><tbody id="register"></tbody></table>
+        <table><caption class="sr-only" data-i="Review register">Review register</caption><thead><tr><th scope="col" data-i="Source and revision">Source and revision</th><th scope="col" data-i="Author">Author</th><th scope="col" data-i="State">State</th></tr></thead><tbody id="register"></tbody></table>
       </div>
     </section>
     <section id="details" class="panel block" hidden>
-      <h2 data-i="Observations">Observations</h2>
+      <h2 id="observations-title" data-i="Observations">Observations</h2>
       <p id="pins"></p>
       <p id="decision"></p>
-      <div class="scroll" role="region" tabindex="0" aria-label="Observations" id="observations-region">
-        <table><thead><tr><th data-i="Include">Include</th><th data-i="Object">Object</th><th data-i="Attribute or link">Attribute or link</th><th data-i="Value or target">Value or target</th><th data-i="State">State</th><th data-i="Original">Original</th></tr></thead><tbody id="observations"></tbody></table>
+      <div class="scroll" role="region" tabindex="0" aria-labelledby="observations-title" id="observations-region">
+        <table><caption class="sr-only" data-i="Observations">Observations</caption><thead><tr><th scope="col" data-i="Include">Include</th><th scope="col" data-i="Object">Object</th><th scope="col" data-i="Attribute or link">Attribute or link</th><th scope="col" data-i="Value or target">Value or target</th><th scope="col" data-i="State">State</th><th scope="col" data-i="Original">Original</th></tr></thead><tbody id="observations"></tbody></table>
       </div>
       <form id="e16-review" hidden>
         <div class="actions block"><button id="select-eligible" type="button" data-i="Select checked observations">Select checked observations</button></div>
         <label><span data-i="Reason">Reason</span><textarea id="reason" maxlength="2000" required></textarea></label>
         <div class="actions block">
-          <button id="publish" value="publish" class="primary" data-i="Approve and publish E16">Approve and publish E16</button>
-          <button id="request-changes" value="changes_requested" data-i="Request changes">Request changes</button>
+          <button id="publish" type="submit" value="publish" class="primary" data-i="Approve and publish E16">Approve and publish E16</button>
+          <button id="request-changes" type="submit" value="changes_requested" data-i="Request changes">Request changes</button>
         </div>
       </form>
       <p><a id="download" hidden data-i="Download E16 ZIP">Download E16 ZIP</a></p>
     </section>
   </div>
 </main>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title" data-i="Confirm decision">Confirm decision</h2>
+  <p id="confirm-message"></p>
+  <div class="actions block">
+    <button id="confirm-ok" type="button" class="primary" data-i="Confirm">Confirm</button>
+    <button id="confirm-cancel" type="button" data-i="Keep editing">Keep editing</button>
+  </div>
+</dialog>
 </html>

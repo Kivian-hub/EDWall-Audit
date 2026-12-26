@@ -1,0 +1,15 @@
+{
+  "id": "equipment-two-row",
+  "version": "1.1.0",
+  "sheet": "Equipment",
+  "headerRows": [1, 2],
+  "dataStartRow": 3,
+  "key": ["equipment"],
+  "fields": {
+    "equipment": ["Equipment", "Tag"],
+    "service": ["Equipment", "Service"],
+    "power": ["Rating", "Power"],
+    "unit": ["Rating", "Unit"],
+    "document": ["Document", "Ref"]
+  }
+}

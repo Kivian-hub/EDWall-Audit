@@ -44,9 +44,10 @@ class Refused(Exception):
 
 
 class Workspace:
-    def __init__(self, database, project, scope, *, training_e16=False):
+    def __init__(self, database, project, scope, *, training_e16=False, expected_manifest_sha256=None):
         self.store = AuditServer(database)
-        self.e16 = E16Register(self.store, project, scope, training=training_e16)
+        self.e16 = E16Register(self.store, project, scope, training=training_e16,
+                               expected_manifest_sha256=expected_manifest_sha256)
         self.sources = SourceRegistry(database)
         self.templates = TemplateRegistry(database, project=project, scope=scope)
         self.adapters = SourceAdapters()
@@ -311,6 +312,8 @@ class Handler(BaseHTTPRequestHandler):
                   "/atlas.css": ("atlas.css", "text/css"), "/app.css": ("app.css", "text/css"),
                   "/preview.css": ("preview.css", "text/css"),
                   "/sources.js": ("sources.js", "text/javascript")}
+        if not post and route == "/favicon.ico":
+            return self.send(204, b"", "image/x-icon")
         if not post and route in assets:
             name, content_type = assets[route]
             return self.send(200, (ASSETS / name).read_bytes(), content_type + "; charset=utf-8")
@@ -529,6 +532,8 @@ def main():
     parser.add_argument("--project", required=True)
     parser.add_argument("--scope", required=True)
     parser.add_argument("--training-e16", action="store_true", help="Permit explicitly synthetic E16 inputs")
+    parser.add_argument("--e04-manifest-sha256", metavar="SHA256",
+                        help="Trusted E04 manifest SHA-256 from the recipient, required for addressed E04")
     commands = parser.add_subparsers(dest="command", required=True)
     account = commands.add_parser("account")
     account.add_argument("name")
@@ -541,7 +546,11 @@ def main():
     serve.add_argument("--source-root", action="append", default=[], metavar="ALIAS=PATH")
     serve.add_argument("--source-sqlite", action="append", default=[], metavar="ALIAS=CONFIG")
     args = parser.parse_args()
-    workspace = Workspace(args.db, args.project, args.scope, training_e16=args.training_e16)
+    try:
+        workspace = Workspace(args.db, args.project, args.scope, training_e16=args.training_e16,
+                              expected_manifest_sha256=args.e04_manifest_sha256)
+    except ValueError as exc:
+        parser.error(str(exc))
     try:
         if args.command == "account":
             password = getpass("Password: ")

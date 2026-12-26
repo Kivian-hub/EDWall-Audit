@@ -310,7 +310,21 @@ function additionalMeasures(profile, ratios, totals, options, issues, ratioInput
     return result;
 }
 
-function reconcilePortable(profile, source, rights, scope, asOf, options = {}) {
+// Synchronous entry point for shared callers and parity checks.
+function reconcilePortable(...args) {
+    return reconciliationSteps(...args).next().value;
+}
+
+// Date.parse normalizes impossible dates (e.g. 30 February). Require UTC identity.
+function validAuditUtc(value) {
+    if (typeof value !== "string" || !/^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) return false;
+    const instant = new Date(value);
+    return Number.isFinite(instant.valueOf()) && instant.toISOString() === value.slice(0, -1) + ".000Z";
+}
+
+// Worker callers may yield between batches to service cancellation requests.
+function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}, reportProgress = false) {
+    if (!validAuditUtc(asOf)) throw new Error("INVALID_SCOPE_OR_DATE");
     if (!supportedProfile(profile) || rights.length !== profile.steps.length) throw new Error("UNSUPPORTED_PROFILE");
     if (profile.measureKind === "ratio" && (typeof options.denominator !== "string" || !options.denominator.trim())) {
         throw new Error("DENOMINATOR_REQUIRED");
@@ -339,7 +353,16 @@ function reconcilePortable(profile, source, rights, scope, asOf, options = {}) {
     const totals = new Map();
     const ratios = new Map();
     const ratioInputs = [];
+    let processed = 0;
+    let lastProgress = 0;
     for (const row of source.rows) {
+        if (reportProgress && source.rows.length >= 1000) {
+            const progress = Math.floor(processed++ * 100 / source.rows.length);
+            if (progress >= lastProgress + 5) {
+                yield progress;
+                lastProgress = progress;
+            }
+        }
         const key = rowKey(row, profile.grain, grainTypes);
         const sourceKey = json(key);
         const identity = signature(key);

@@ -1,21 +1,19 @@
-"""PDF text-layout templates for uncompressed, stdlib-readable PDF reports (AU-5).
-
-The reader intentionally supports only the small uncompressed PDF subset used
-by the verified au5-pdf-03 probe.  Text items keep page/line/column plus x/y
-and textItem provenance and a stable locator.
-"""
-
+"""PDF text-layout templates for bounded PDF 1.4 reports."""
 from __future__ import annotations
 
 import re
 
+from .pdf_streams import read_pages
 from .templates import TemplateError, parse_limits, template_sha256
 
 
 _PDF_TEMPLATE_KEYS = {"id", "version", "documentKind", "titlePattern", "pageFields",
                       "headerLabels", "dataEndPattern", "fields", "key"}
 MAX_PDF_BYTES = 32 * 1024 * 1024
-TOKEN = re.compile(r"1\s+0\s+0\s+1\s+([-0-9.]+)\s+([-0-9.]+)\s+Tm|\(((?:\\.|[^\\()])*)\)\s*Tj")
+TOKEN = re.compile(
+    r"1\s+0\s+0\s+1\s+([-0-9.]{1,24})\s+([-0-9.]{1,24})\s+Tm"
+    r"|\(((?:\\.|[^\\()]){0,16384})\)\s*Tj|/([\w+.-]+)\s+[\d.]+\s+Tf"
+)
 
 
 def validate_pdf_template(template) -> None:
@@ -70,7 +68,12 @@ def validate_pdf_template(template) -> None:
 
 
 def _unescape(value: str) -> str:
-    return re.sub(r"\\([\\()])", r"\1", value)
+    def replacement(match):
+        escaped = match[1]
+        if escaped[0] in "01234567":
+            return chr(int(escaped, 8))
+        return {"n": "\n", "r": "\r", "b": "\b", "f": "\f", "t": "\t"}.get(escaped, escaped)
+    return re.sub(r"\\([0-7]{1,3}|.)", replacement, value)
 
 
 def read_pdf(raw: bytes):
@@ -78,64 +81,75 @@ def read_pdf(raw: bytes):
         raise TemplateError("INVALID_PDF_HEADER", "", "expected PDF-1.4 header")
     if len(raw) > MAX_PDF_BYTES:
         raise TemplateError("DOCUMENT_TOO_LARGE", "", "document exceeds the 32 MiB limit")
-    start = re.search(rb"startxref\s+(\d+)", raw)
+    start = re.search(rb"startxref\s+(\d{1,9})\b", raw)
     if start is None or raw[int(start.group(1)):int(start.group(1)) + 4] != b"xref":
         raise TemplateError("INVALID_XREF", "", "startxref does not point to xref")
     objects = {}
-    for match in re.finditer(rb"(?m)^(\d+) 0 obj\s*", raw):
+    previous_end = 0
+    for match in re.finditer(rb"(?m)^(\d{1,9}) 0 obj\s*", raw):
+        if len(objects) >= 20000:
+            raise TemplateError("DOCUMENT_TOO_LARGE", "", "too many PDF objects")
         number = int(match.group(1))
+        if number in objects or match.start() < previous_end:
+            raise TemplateError("INVALID_PDF_OBJECT", str(number), "duplicate object")
         end = raw.find(b"endobj", match.end())
         if end == -1:
             raise TemplateError("INVALID_PDF_OBJECT", str(number), "missing endobj")
+        previous_end = end + len(b"endobj")
         objects[number] = raw[match.end():end].strip(b"\r\n")
     page_numbers = sorted(number for number, body in objects.items()
                           if re.search(rb"/Type\s*/Page\b", body))
     if not page_numbers:
         raise TemplateError("NO_PAGES", "", "PDF has no page objects")
-    pages = []
-    for number in page_numbers:
-        body = objects[number]
-        match = re.search(rb"/Contents\s+(\d+)\s+0\s+R", body)
-        if match is None:
-            raise TemplateError("MISSING_CONTENTS", str(number), "page has no Contents")
-        stream = objects.get(int(match.group(1)))
-        if stream is None:
-            raise TemplateError("MISSING_CONTENTS", str(number), "Contents object is missing")
-        length = re.search(rb"/Length\s+(\d+)", stream)
-        if length is None:
-            raise TemplateError("MISSING_LENGTH", str(number), "stream has no Length")
-        pos = stream.find(b"stream")
-        if pos == -1:
-            raise TemplateError("MISSING_STREAM", str(number), "page stream is missing")
-        begin = pos + len(b"stream")
-        if stream[begin:begin + 2] == b"\r\n":
-            begin += 2
-        elif stream[begin:begin + 1] in (b"\n", b"\r"):
-            begin += 1
-        content = stream[begin:begin + int(length.group(1))]
-        if len(content) != int(length.group(1)):
-            raise TemplateError("SHORT_STREAM", str(number), "stream is shorter than Length")
-        pages.append(content.decode("latin-1"))
-    return pages
+    return read_pages(objects, page_numbers)
 
 
-def page_text_items(content):
+def page_text_items(content, fonts=None):
     items = []
-    x = y = None
+    x = y = charset = None
     for match in TOKEN.finditer(content):
-        if match.group(1) is not None:
+        if match[4]:
+            charset = (fonts or {}).get(match[4])
+        elif match[1] is not None:
             try:
-                x, y = float(match.group(1)), float(match.group(2))
+                x, y = float(match[1]), float(match[2])
             except ValueError as exc:
                 raise TemplateError("INVALID_PDF_COORDINATE", "", "invalid text position coordinate") from exc
         else:
             if x is None or y is None:
                 raise TemplateError("TEXT_BEFORE_POSITION", "", "Tj before Tm")
-            items.append({"x": x, "y": y, "text": _unescape(match.group(3)),
-                          "textItem": len(items) + 1})
+            if len(items) >= 50000:
+                raise TemplateError("DOCUMENT_TOO_LARGE", "", "too many text items")
+            value = _unescape(match[3])
+            if charset is not None:
+                try:
+                    value = "".join(charset[c] for c in value)
+                except KeyError as exc:
+                    raise TemplateError("UNSUPPORTED_PDF_ENCODING", "", "missing character map") from exc
+            if value:
+                items.append({"x": x, "y": y, "text": value, "textItem": len(items) + 1})
     if not items:
-        raise TemplateError("NO_TEXT", "", "page has no text items")
-    return items
+        if re.search(r"\b(?:TJ|Tj)\b", content):
+            raise TemplateError("UNSUPPORTED_PDF_ENCODING", "", "check the text operators manually")
+        raise TemplateError("NO_TEXT", "", "no text layer found; check for a scan and review manually")
+    return _join_unit_fragments(items)
+
+
+def _join_unit_fragments(items):
+    # A raised exponent in a unit is often a separate Tj, followed by a baseline suffix.
+    output = []
+    for item in items:
+        prev = output[-1] if output else None
+        if prev and 0 < item["x"] - prev["x"] <= 18:
+            rise = item["y"] - prev["y"]
+            if prev["text"] in ("m", "м") and item["text"] in ("2", "3") and 1 <= rise <= 6:
+                prev["text"] += "²" if item["text"] == "2" else "³"
+                continue
+            if prev["text"] in ("m³", "м³") and item["text"] in ("/h", "/ч") and abs(rise) < .1:
+                prev["text"] += item["text"]
+                continue
+        output.append(item)
+    return output
 
 
 def group_lines(items):
@@ -167,8 +181,12 @@ def extract_pdf(raw: bytes, template, *, source: str | None = None) -> dict:
     contents = read_pdf(raw)
     pages = []
     all_lines = []
-    for page_number, content in enumerate(contents, 1):
-        items = page_text_items(content)
+    count = 0
+    for page_number, (content, fonts) in enumerate(contents, 1):
+        items = page_text_items(content, fonts)
+        count += len(items)
+        if count > 100000:
+            raise TemplateError("DOCUMENT_TOO_LARGE", "", "too many text items in document")
         lines = group_lines(items)
         pages.append(lines)
         for line in lines:
@@ -228,8 +246,14 @@ def extract_pdf(raw: bytes, template, *, source: str | None = None) -> dict:
     columns = {field: header_texts.index(label) + 1 for field, label in template["fields"].items()}
     records = []
     seen = {}
+    # A drawing may place notes or border marks beside its table. Ignore
+    # entire lines outside the column span, never drop a cell within a row.
+    xs = [item["x"] for item in header_line["items"]]
+    right = xs[-1] + (xs[-1] - xs[-2]) if len(xs) >= 2 else float("inf")
     for line in page_lines[start + 1:end]:
         items = line["items"]
+        if not any(xs[0] - 12 <= item["x"] < right for item in items):
+            continue
         if len(items) != len(header_texts):
             raise TemplateError("RAGGED_ROW", f"line={line['line']}", "row has wrong number of items")
         record = {}

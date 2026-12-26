@@ -8,3 +8,5 @@
 *.sqlite3 binary
 *.pdf binary
 *.woff2 binary
+
+tests/fixtures/** -text

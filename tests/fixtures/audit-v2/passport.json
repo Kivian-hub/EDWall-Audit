@@ -1,0 +1,84 @@
+{
+  "synthetic": true,
+  "pins": {
+    "R1": {
+      "native": "96e93c5eec214efc3ba8ab057cd111cff7089d0582a91eeb403524562548106b",
+      "publication": "0606a5c4fc72491f9ab4045a12a974d86390f46a0f124dca9c27c2b7360a0569",
+      "logical": "80dd2d67c954bafb1f2ab22e3acee581e7cd39ffb8b4176ed6244d443a991744",
+      "parent": "80f81b10e1d1392158d270e56201c9788b84aac501be76eeb217cc4fb8f0a1be",
+      "manifest": "6409673529ca07405f5265dd79c4436772b71ea712ce02e564eefe76f849424b",
+      "payload": "d39f2d39838503c4fb8ae0b431156521e38ac14c081250b9b942b185ea5305f3"
+    },
+    "R2": {
+      "native": "4f4c9460359de06b4d5b2486e55ba331f20b66d7404dbf4520a4430a9a8449a0",
+      "publication": "1383c2ee6096bf0262935c978e8919fef82024f336932d6e555bb7926f512f17",
+      "logical": "ba500c6b17ef0fa0530c413001cfa1abd60546b7d867757d61973530c334ba66",
+      "parent": "4899c81b95f128db2c51aaf29dc3962633571aa9b18cb26ff85f584f0d7c51f4",
+      "manifest": "b010a24e2076f6f824b9eb6c374e3ea3a9b37595bf1f93672ad2a0475f7a5fbb",
+      "payload": "a6a3ba358a73ff3b3bf07ead09f911e10c58283be637bad0ab597a1ef99acd39"
+    },
+    "R3": {
+      "native": "e1f9eae373c743923791a5b8cb504ce299b07bf34a998c9f82b6f141fbe18be1",
+      "publication": "4f6f7621e8be8e0c9a229e6b4bec733d5baa1e79181c126cc92ea625d9e6d077",
+      "logical": "898f272b0f702a6825d40f7101311c009cdd39511fe6a7b161eaeb84cfc526a7",
+      "parent": "9efd374dddda6eb7ba0c1e8d6cb9ea7e2df2f1b47063e018396e0c0f8c80afda",
+      "manifest": "6dff072840e101e61cfa3e78470f85e3820d83f5678703ef036c34ae61287376",
+      "payload": "e1e15598d1185f25380d388108e6ae16032d046ae6c520c06828224a82a9e3af"
+    }
+  },
+  "prior": {
+    "receiptId": "simulation-6409673529ca0740",
+    "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+    "purpose": "E02",
+    "recipient": "Audit",
+    "revision": "R1",
+    "acceptance": "training-structural",
+    "closure": [
+      "80f81b10e1d1392158d270e56201c9788b84aac501be76eeb217cc4fb8f0a1be",
+      "6409673529ca07405f5265dd79c4436772b71ea712ce02e564eefe76f849424b"
+    ],
+    "nativeSha256": "96e93c5eec214efc3ba8ab057cd111cff7089d0582a91eeb403524562548106b",
+    "publicationSha256": "0606a5c4fc72491f9ab4045a12a974d86390f46a0f124dca9c27c2b7360a0569",
+    "payloadSha256": "d39f2d39838503c4fb8ae0b431156521e38ac14c081250b9b942b185ea5305f3",
+    "supersedes": null,
+    "productAcceptance": false,
+    "publication": false
+  },
+  "basis": {
+    "previousNativeSha256": "4f4c9460359de06b4d5b2486e55ba331f20b66d7404dbf4520a4430a9a8449a0",
+    "priorAuditReceiptSha256": "db822c914f630a9db16c848f839d85a6d54827032c41b92675a2a31882eef774",
+    "revision": "R3",
+    "r2SnapshotChecksum": "1383c2ee6096bf0262935c978e8919fef82024f336932d6e555bb7926f512f17",
+    "r3SnapshotChecksum": "4f6f7621e8be8e0c9a229e6b4bec733d5baa1e79181c126cc92ea625d9e6d077",
+    "requirementId": "39b4cae27ad642dc86ec3a1855ef8ef8/82f6e2e0ffe1424b8dcca0ff69313c9f/5348329cd5674bbdba007bd336ac6358"
+  },
+  "acknowledgment": {
+    "basisSha256": "a96885fecbdcc9f53f847ff8fc81e5ac0b6a48074d1d2b59f983b2c9f14b09be",
+    "responder": "Audit",
+    "recipient": "Standard",
+    "recheckRequired": true,
+    "r3Accepted": false,
+    "acknowledgedForR3": true,
+    "productAcceptance": false,
+    "baselineWarning": "basis-native-is-not-prior-audit-native"
+  },
+  "current": {
+    "receiptId": "simulation-6dff072840e101e6",
+    "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+    "purpose": "E02",
+    "recipient": "Audit",
+    "revision": "R3",
+    "acceptance": "training-structural",
+    "closure": [
+      "9efd374dddda6eb7ba0c1e8d6cb9ea7e2df2f1b47063e018396e0c0f8c80afda",
+      "6dff072840e101e61cfa3e78470f85e3820d83f5678703ef036c34ae61287376"
+    ],
+    "nativeSha256": "e1f9eae373c743923791a5b8cb504ce299b07bf34a998c9f82b6f141fbe18be1",
+    "publicationSha256": "4f6f7621e8be8e0c9a229e6b4bec733d5baa1e79181c126cc92ea625d9e6d077",
+    "payloadSha256": "e1e15598d1185f25380d388108e6ae16032d046ae6c520c06828224a82a9e3af",
+    "supersedes": "simulation-6409673529ca0740",
+    "productAcceptance": false,
+    "publication": false,
+    "acknowledgmentSha256": "a61b5eb8103d2ae117137b6c9536e2ecb220792bf8160be010007aebad8e05d8"
+  }
+}

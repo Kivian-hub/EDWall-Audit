@@ -31,7 +31,7 @@ CREATE TABLE extraction_template (
 
 
 def template():
-    return json.loads((ROOT / "verification" / "fixtures" / "au5-json" /
+    return json.loads((ROOT / "tests" / "fixtures" / "audit-v1" / "au5-json" /
                        "equipment-power-1.0.0.json").read_text(encoding="utf-8"))
 
 
@@ -147,7 +147,7 @@ def test_template_scope_arguments_must_be_a_nonempty_pair(tmp_path, arguments):
 
 def test_cli_scope_register_versions_get_and_foreign_scope(tmp_path, capsys):
     database = tmp_path / "templates.sqlite3"
-    fixture = ROOT / "verification" / "fixtures" / "au5-json" / "equipment-power-1.0.0.json"
+    fixture = ROOT / "tests" / "fixtures" / "audit-v1" / "au5-json" / "equipment-power-1.0.0.json"
     assert main(["--db", str(database), "--project", "JSON-01", "--scope", "equipment",
                  "register", str(fixture), "--actor", "operator"]) == 0
     receipt = json.loads(capsys.readouterr().out)
@@ -170,7 +170,7 @@ def test_cli_scope_register_versions_get_and_foreign_scope(tmp_path, capsys):
 
 def test_cli_scoped_extract_refuses_delivery_from_foreign_scope(tmp_path, capsys):
     database = tmp_path / "templates.sqlite3"
-    fixture = ROOT / "verification" / "fixtures" / "au5-json" / "equipment-power-1.0.0.json"
+    fixture = ROOT / "tests" / "fixtures" / "audit-v1" / "au5-json" / "equipment-power-1.0.0.json"
     templates = TemplateRegistry(database, "JSON-01", "equipment")
     templates.register(template(), actor="operator")
     foreign_sources, foreign_receipt = add_source(tmp_path / "foreign", "OTHER-01", "equipment")

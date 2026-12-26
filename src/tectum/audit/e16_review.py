@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import datetime
 from io import BytesIO
 import json
+import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from .projection import build_local_projection, to_contracts_payload
@@ -95,7 +96,13 @@ def export_package(record, decision, inspect):
 
 
 class E16Register:
-    def __init__(self, store, project, scope, *, training=False):
+    def __init__(self, store, project, scope, *, training=False, expected_manifest_sha256=None):
+        # Only the recipient's deployment may supply this pin, never a submitted envelope.
+        if expected_manifest_sha256 is not None and (
+                not isinstance(expected_manifest_sha256, str)
+                or not re.fullmatch("[0-9a-f]{64}", expected_manifest_sha256)):
+            raise ValueError("E04_INVALID_TRUST_PIN")
+        self.expected_manifest_sha256 = expected_manifest_sha256
         self.store, self.project, self.scope, self.training = store, project, scope, training
         with store.db(write=True) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS e16_review (
@@ -116,7 +123,16 @@ class E16Register:
         pins = {}
         for name in ("E04", "E11"):
             raw, members = decode(body[name])
-            packet = inspect(raw, members, project_id=self.project, purpose=name, training=self.training)
+            trust = {}
+            if name == "E04":
+                trust = {"expected_scope": self.scope,
+                         "expected_manifest_sha256": self.expected_manifest_sha256}
+                # Enforce a configured pin even for the legacy profile, which does
+                # not itself require one. Prevent downgrade to an unpinned E04.
+                if self.expected_manifest_sha256 and digest(raw) != self.expected_manifest_sha256:
+                    raise ValueError("E04_DIGEST_MISMATCH")
+            packet = inspect(raw, members, project_id=self.project, purpose=name,
+                             training=self.training, **trust)
             if packet.partial or json.loads(raw)["scope"] != self.scope:
                 raise ValueError("E16_INPUT_SCOPE_OR_COMPLETENESS")
             pins[name] = packet
@@ -177,6 +193,9 @@ class E16Register:
                     raise ValueError("E16_REVISION_CONFLICT")
             else:
                 record = json.loads(raw)
+                if (self.expected_manifest_sha256 and
+                        record["standardPin"]["manifestSha256"] != self.expected_manifest_sha256):
+                    raise ValueError("E04_DIGEST_MISMATCH")
                 eligible = {item["index"] for item in record["observations"] if item["eligible"]}
                 if not set(approved) <= eligible:
                     raise ValueError("E16_INELIGIBLE_OBSERVATION")

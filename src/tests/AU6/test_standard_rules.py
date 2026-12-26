@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import os
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -28,10 +29,13 @@ def test_cross_check_preserves_duplicate_and_missing_references():
 
 
 ROOT = Path(__file__).resolve().parents[3]
-LEGACY = ROOT / "legacy" / "impact-1.2" / "Tectum-Impact-1.2"
-SOURCE = LEGACY / "sample" / "inputs"
-OUT = ROOT / ".local" / "checks" / "au6-standard-l03"
-FIXTURE = ROOT / "verification" / "fixtures" / "au6-standard-l03"
+if os.environ.get("AUDIT_VERIFY_ARCHIVES") == "1":
+    LEGACY = ROOT / "legacy" / "impact-1.2" / "Tectum-Impact-1.2"
+    SOURCE = LEGACY / "sample" / "inputs"
+    OUT = ROOT / ".local" / "checks" / "au6-standard-l03"
+    FIXTURE = ROOT / "verification" / "fixtures" / "au6-standard-l03"
+else:
+    SOURCE = OUT = FIXTURE = ROOT / "tests/fixtures/audit-v2"
 
 
 def std(rev):

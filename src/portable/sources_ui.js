@@ -22,7 +22,9 @@ function drawPortableSources() {
     for (const row of [...portableSources.deliveries].reverse()) {
         const tr = list.insertRow();
         const button = portableNode("button", row.revision);
+        button.type = "button";
         button.dataset.delivery = row.id;
+        button.setAttribute("aria-pressed", String(portableDelivery?.id === row.id));
         button.onclick = () => {
             portableDelivery = row;
             portableCell = null;
@@ -32,6 +34,12 @@ function drawPortableSources() {
         for (const value of [row.stream.context.supplier, row.stream.context.scope, row.mode]) {
             tr.insertCell().textContent = value;
         }
+    }
+    if (!portableSources.deliveries.length) {
+        const cell = list.insertRow().insertCell();
+        cell.colSpan = 4;
+        cell.className = "empty-state";
+        cell.textContent = text("noDeliveries");
     }
     if (!portableDelivery) return;
     const receipt = portableSources.receipt(portableDelivery);
@@ -90,12 +98,17 @@ function initializePortableSources() {
             }
         };
     }
+    const tree = byId("intake-folder");
+    const individual = byId("intake-files");
+    tree.onchange = () => { if (tree.files.length) individual.value = ""; };
+    individual.onchange = () => { if (individual.files.length) tree.value = ""; };
     byId("intake-register").onclick = () => sourceAction(async () => {
         const descriptor = byId("intake-descriptor").files[0];
         sourceRequire(descriptor && descriptor.size <= sourcePolicy.maxDescriptor, "SELECT_DESCRIPTOR");
         const folder = new Map();
-        for (const file of byId("intake-folder").files) {
-            const path = file.webkitRelativePath.split("/").slice(1).join("/");
+        const useFolder = tree.files.length > 0;
+        for (const file of useFolder ? tree.files : individual.files) {
+            const path = useFolder ? file.webkitRelativePath.split("/").slice(1).join("/") : file.name;
             sourceRequire(path && !folder.has(path), "DUPLICATE_PATH", path);
             folder.set(path, file);
         }

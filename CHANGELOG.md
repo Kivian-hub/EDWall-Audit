@@ -1,53 +1,68 @@
 # Changelog and release notes — EDWall Audit
 
+## Unreleased — audit remediation (post `v0.1.0-ew08-rc.3`)
+
+**Status:** private pre-release / training-structural candidate; not production-accepted or certified.
+
+### Fixed
+
+- Fixed invalid XML (`&` → `&amp;`) and corrected scope badge (`E02 · E04 · E10–E16`) in `docs/images/banner-light.svg` and `docs/images/banner-dark.svg`.
+- Retook all 4 README screenshots from the live running Audit Server (no `jobs is not iterable` error, no `...` placeholders, translated Russian statuses/reason, unclipped buttons).
+- Added `/favicon.ico` (`204 No Content`) route in `src/tectum/audit/web.py`.
+- Guarded `response.json()` against non-JSON errors in `app.js` and `e16.js`, stripped UTF-8 BOM in `e16.js`, set `dataset.error = "true"` and `role="alert"` for errors, paused job polling when `document.hidden === true`, and added `Uint8Array` base64 fallback helpers for Chrome/Edge <140.
+
+### Changed
+
+- Split profile validation, typed keys, input tables, indexes, diagnostics and path tracing into focused modules. The existing public API and preview schema are retained.
+- Rebuild current E02, conflict review, E16 and Portable workflows from versioned synthetic inputs. Historical authenticity checks remain separately runnable with original evidence. See [test inputs](TEST-INPUTS.md).
+- Unified **Atlas Light** default with shared `localStorage` persistence (`auditTheme`, `auditLanguage`) and `?theme=&lang=` support across `/`, `/preview`, `/e16`, and **Audit Portable**.
+- Added `:hover`, `:active`, `:disabled`, `[aria-pressed="true"]` styles, 24×24px checkboxes, `inline-flex` `.navlink`, `<nav aria-label>`, `<th scope="col">`, `<caption class="sr-only">`, explicit `type="button"`, accessible `<dialog>` confirmations, cross-links and `Sign out` on `/preview` and `/e16`, role guidance for `author`/`operator`, clickable delivery search results, humanized EN/RU error codes, empty states, loading text, and unified EN/RU terminology.
+- Brought `src/portable/audit.html` and `src/portable/app.js` to parity with skip-link, labeled scroll regions, `flex-wrap` header, `prefers-reduced-motion`, full light A4 `@media print`, 1-column `.preview-summary` at `<=480px`, `rightSheet` hint, configurable `pageSize` (10/25/50), and tag/key filter.
+- Updated `README.md` with private pre-release status (EN/RU), Key Advantages, 7-repo ecosystem table, honest parser/contract scope, full Audit Portable section, CLI/role docs, and accurate test/fuzz counts.
+- Added `pyproject.toml`, expanded `.github/workflows/ci.yml` to a `windows-latest` + `ubuntu-latest` × Python `3.12` + `3.14` matrix, and added SVG XML validation to `tools/ci_check.py`.
+- Updated `SECURITY.md` for private pre-release status. Kept `.github/dependabot.yml` at `open-pull-requests-limit: 0`.
+
+## Previous commits since `v0.1.0-ew08-rc.3`
+
+- `2a31462` — aligned `CODEOWNERS` test with `@Kivian-hub` and avoided secret-scan false positive in test fixture.
+- `569204c` — added Atlas README, banners, E16 screenshots, GIF walkthrough, and checkbox CSS.
+- `3f26abb` — added community files, `dependabot.yml`, `CODEOWNERS`, a11y/print CSS, and portable test URI.
+
 ## 0.1.0-ew08-rc.3 — local accessibility/community candidate — 2026-12-25
 
-**Status:** candidate only; not published, not product acceptance. Supersedes local rc.2 with small accessibility/community additions; no functional/data logic change beyond accessible names/roles.
+**Status:** candidate only; not product acceptance. Supersedes local rc.2 with small accessibility/community additions; no functional/data logic change beyond accessible names/roles.
 
 ### Added / fixed
 
 - Server focusable scroll regions for Job register, Delivery register and preview result now have `role="region"` with `aria-labelledby` pointing at their headings (localized text). Fixes an unnamed focusable generic region found by the EW-08 ARIA audit; regression checked.
-- Community preparation: issue forms (bug/feature), pull-request template, CONTRIBUTING.md, SECURITY.md, and CODEOWNERS. The `@edwall/audit-maintainers` team handle is explicitly marked as an unverified placeholder because no GitHub network verification is allowed; it must be replaced before publication.
+- Community preparation: issue forms (bug/feature), pull-request template, `CONTRIBUTING.md`, `SECURITY.md`, and `CODEOWNERS` (later updated to `@Kivian-hub` in `2a31462`).
 
 ## 0.1.0-ew07-rc.2 — local GitHub-preparation candidate — 2026-12-25
 
-**Status:** candidate only; not published, not product acceptance. Supersedes local rc.1 with a Python 3.12/Linux compatibility fix. No other functional change is claimed.
+**Status:** candidate only; not product acceptance. Supersedes local rc.1 with a Python 3.12/Linux compatibility fix.
 
 ### Fixed
 
-- Audit Server now starts on Python 3.12/Linux/WSL: `ntpath.isreserved` is absent before Python 3.13. Added a local no-dependency fallback for the already filename-regex-validated upload leaf names, matching Python 3.13+ reserved-name/trailing-dot-or-space semantics. Native `ntpath.isreserved` remains used on Python 3.13+.
-- Added a self-contained regression test for reserved upload names (CON, com1.txt, NUL, COM², trailing-dot/space, normal.csv).
+- Audit Server now starts on Python 3.12/Linux/WSL: added a local no-dependency fallback for Windows reserved upload leaf names matching Python 3.13+ semantics (`ntpath.isreserved` remains used on Python 3.13+).
+- Added a self-contained regression test for reserved upload names.
 
 ### Re-verification (EW-07)
 
-- Windows Python 3.14: tests and CI smoke pass; native reserved-name behavior unchanged.
-- WSLg Ubuntu 24.04 / Python 3.12.3: Server imports and starts from the shipped canonical archive; headed Chromium Server rows are recorded in separate EW-07 evidence. See EW-07 Audit addendum report.
+- Windows Python 3.14 and WSLg Ubuntu 24.04 / Python 3.12.3 smoke checks passed.
 
 ## 0.1.0-ew07-rc.1 — local GitHub-preparation candidate — 2026-12-25
 
-**Status:** candidate only; not published, not product acceptance. This change adds repository governance and CI preparation on top of the accepted `0.1.0-ew06` Audit baseline. It changes no tracked runtime code or claiming evidence.
+**Status:** candidate only; not product acceptance. Adds repository governance and CI preparation on top of the `0.1.0-ew06` Audit baseline.
 
 ### Added
 
-- Apache-2.0 `LICENSE` and `NOTICE`; explicit project license choice for Audit (other EDWall projects keep their own licenses).
-- Local repository hygiene: `.gitignore` for `.local`, legacy fixtures, internal evidence, caches, local state and secrets; `.gitattributes` for consistent text/binary handling.
-- Read-only `.github/workflows/ci.yml` (contents: read; no publish/deploy/release trigger), `requirements-dev.txt`, `tools/ci_check.py`, `tools/scan_secrets.py`, and self-contained `tests/EW07/` smoke tests.
-- This changelog/release notes and an updated standalone README (English plus Russian summary).
-
-### Verified in EW-07
-
-- Local-only git repository initialized on branch `main`; no remote is configured. Local commit and candidate tag are recorded in EW-07 evidence.
-- High-confidence secret scan over tracked files: zero unresolved findings (details in EW-07 evidence, outside Git).
-- Clean-copy CI-equivalent run and self-contained smoke tests: exit codes and log hashes are in EW-07 evidence, outside Git.
-- The accepted `0.1.0-ew06` canonical archive/record (`archive 35f54bb4…7a526`, record `709896b8…bfab51`) and its evidence were not modified. Its runtime/test code is the baseline for this candidate.
+- Apache-2.0 `LICENSE` and `NOTICE`, `.gitignore`, `.gitattributes`, read-only `.github/workflows/ci.yml`, `requirements-dev.txt`, `tools/ci_check.py`, `tools/scan_secrets.py`, and self-contained `tests/EW07/` smoke tests.
 
 ### Known limitations and non-claims
 
-- Training-structural only; no production acceptance, publication, deployment or formal certification is claimed.
-- Server is loopback-only local SQLite authentication: no TLS, SSO or LAN. Local accounts are training auth.
-- Portable is a local HTML file for desktop Chrome/Edge; no physical-phone claim. Formal WCAG/NVDA/JAWS certification is not claimed; EW-07 accessibility findings are tracked separately.
-- The full repository pytest suite needs local synthetic fixtures in `legacy/` and `.local/` that are intentionally excluded from the tracked repository. Public CI runs the self-contained `tests/EW07` smoke set only. The prior 245-pass working-copy result is not represented as a clean-clone result.
-- Update/rollback evidence is reused EW-05 baseline evidence; no new in-place upgrade/rollback of this repository change is claimed.
+- Private pre-release / training-structural candidate; no production acceptance or formal certification is claimed.
+- Server is loopback-only with local SQLite accounts (no TLS, SSO, or LAN).
+- Clean-clone CI (`tools/ci_check.py`) runs 40 self-contained tests across `tests/EW07` and `src/tests/AU5/{test_security_regressions,test_contracts_bridge,test_e02_e31_intake}.py`; the full 282-test suite requires untracked local workspace fixtures in `legacy/` and `.local/`.
 
 ## Baseline — 0.1.0-ew06 (accepted training-structural Audit candidate)
 

@@ -1,0 +1,364 @@
+{
+  "synthetic": true,
+  "sources": {
+    "R1": {
+      "sourceRevisions": [
+        "R1"
+      ],
+      "observations": [
+        {
+          "tag": "P-101",
+          "value": "90",
+          "unit": null,
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R1-0"
+        },
+        {
+          "tag": "P-101",
+          "value": "110",
+          "unit": null,
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R1-1"
+        },
+        {
+          "tag": "P-102",
+          "value": "60",
+          "unit": null,
+          "sceneElement": "G-02",
+          "propertyId": "power",
+          "id": "R1-2"
+        },
+        {
+          "tag": "P-101",
+          "value": "150",
+          "unit": null,
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R1-3"
+        },
+        {
+          "tag": "P-102",
+          "value": "160",
+          "unit": "kW",
+          "sceneElement": "G-02",
+          "propertyId": "power",
+          "id": "R1-4"
+        },
+        {
+          "tag": "P-102",
+          "value": "60",
+          "unit": "kW",
+          "sceneElement": "G-02",
+          "propertyId": "power",
+          "id": "R1-5"
+        }
+      ]
+    },
+    "R2": {
+      "sourceRevisions": [
+        "R2"
+      ],
+      "observations": [
+        {
+          "tag": "P-101",
+          "value": "160",
+          "unit": null,
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R2-0"
+        },
+        {
+          "tag": "P-101",
+          "value": null,
+          "unit": null,
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R2-1"
+        },
+        {
+          "tag": "P-101",
+          "value": "90",
+          "unit": "kW",
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R2-2"
+        },
+        {
+          "tag": "P-102",
+          "value": "160",
+          "unit": "kW",
+          "sceneElement": "G-05",
+          "propertyId": "power",
+          "id": "R2-3"
+        },
+        {
+          "tag": "P-102",
+          "value": "60",
+          "unit": "kW",
+          "sceneElement": "G-05",
+          "propertyId": "power",
+          "id": "R2-4"
+        },
+        {
+          "tag": "P-102",
+          "value": "160",
+          "unit": "kW",
+          "sceneElement": "G-05",
+          "propertyId": "power",
+          "id": "R2-5"
+        },
+        {
+          "tag": "P-101",
+          "value": "90",
+          "unit": "kW",
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R2-6"
+        },
+        {
+          "tag": "P-101",
+          "value": "110",
+          "unit": "kW",
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R2-7"
+        },
+        {
+          "tag": "P-101",
+          "value": "150",
+          "unit": "kW",
+          "sceneElement": "G-01",
+          "propertyId": "power",
+          "id": "R2-8"
+        },
+        {
+          "tag": "P-102",
+          "value": "60",
+          "unit": "kW",
+          "sceneElement": "G-02",
+          "propertyId": "power",
+          "id": "R2-9"
+        }
+      ]
+    }
+  },
+  "feedback": {
+    "reviewedInputs": [
+      {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "training-E11-R1",
+        "revision": "R1",
+        "kind": "observations",
+        "manifestSha256": "5f55fa43fb4a035e10950634acaaebb5386c6b2d0400ecca245194164a90bd80"
+      },
+      {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "training-E11-R2",
+        "revision": "R2",
+        "kind": "observations",
+        "manifestSha256": "fa9a506e671a298da2b64b705c17587adbb8702d62d8a95a6f43b4f1833a37dc"
+      }
+    ],
+    "returnedObservations": [
+      {
+        "originRoot": "training-E11-R1#observations/2",
+        "objectId": null,
+        "derivedFromAudit": true,
+        "countedIndependent": false,
+        "bindingStatus": "unresolved-candidate",
+        "sceneElement": "G-02"
+      },
+      {
+        "originRoot": "training-E11-R2#observations/9",
+        "objectId": null,
+        "derivedFromAudit": true,
+        "countedIndependent": false,
+        "bindingStatus": "candidate",
+        "sceneElement": "G-02",
+        "candidateRecordIds": [
+          "CAND-P102-G02"
+        ],
+        "candidatePositionIds": [
+          "pos-p102"
+        ]
+      }
+    ],
+    "conflictChecks": [
+      {
+        "conflictId": "POWER_CONFLICTS:P-101",
+        "distinctNumericValues": [
+          "90",
+          "110",
+          "150",
+          "160"
+        ],
+        "state": "unresolved",
+        "adjudicated": false,
+        "sceneElementsByRevision": {
+          "R1": [
+            "G-01"
+          ],
+          "R2": [
+            "G-01"
+          ]
+        }
+      },
+      {
+        "conflictId": "POWER_CONFLICTS:P-102",
+        "distinctNumericValues": [
+          "60",
+          "160"
+        ],
+        "state": "unresolved",
+        "adjudicated": false,
+        "sceneElementsByRevision": {
+          "R1": [
+            "G-02"
+          ],
+          "R2": [
+            "G-02",
+            "G-05"
+          ]
+        }
+      }
+    ],
+    "notReturned": [],
+    "limitations": [
+      "Training only"
+    ]
+  },
+  "receipt": {
+    "trainingOnly": true,
+    "accepted": true,
+    "adjudicated": false,
+    "manifestSha256": "e824b1410e7e8f2266da47227ec5fd0bdd299527d012d229a3e5709ab8027fce",
+    "payloadSha256": "2958f73637fdf53c3efd7836da9d1513f2eacaede3aff3f0f66bd4914ec31045",
+    "closure": [
+      {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "st-e04-02",
+        "revision": "R1",
+        "kind": "standard",
+        "manifestSha256": "44d1e273daadc97483976ff6fa95e2687601245c4416f889b405d3d1cbf36342"
+      },
+      {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "training-E11-R1",
+        "revision": "R1",
+        "kind": "observations",
+        "manifestSha256": "5f55fa43fb4a035e10950634acaaebb5386c6b2d0400ecca245194164a90bd80"
+      },
+      {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "training-E11-R2",
+        "revision": "R2",
+        "kind": "observations",
+        "manifestSha256": "fa9a506e671a298da2b64b705c17587adbb8702d62d8a95a6f43b4f1833a37dc"
+      },
+      {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "training-training-conflict-return-R2",
+        "revision": "R2",
+        "kind": "conflict-review",
+        "manifestSha256": "e824b1410e7e8f2266da47227ec5fd0bdd299527d012d229a3e5709ab8027fce"
+      }
+    ]
+  },
+  "decision": {
+    "decisionId": "synthetic-review",
+    "actorId": "synthetic-reviewer",
+    "role": "Audit conflict reviewer",
+    "basis": "Leave unresolved pending independent confirmation",
+    "result": "leave-unresolved",
+    "adjudicated": false,
+    "decidedAt": "2026-12-26T17:30:00Z",
+    "trainingOnly": true,
+    "productAcceptance": false,
+    "receiptSha256": "7769390455e9c151a3befabef56ee8a17bd04e9cc70f27cb4f9701db3e6ec785",
+    "conflicts": [
+      {
+        "conflictId": "POWER_CONFLICTS:P-101",
+        "distinctNumericValues": [
+          "90",
+          "110",
+          "150",
+          "160"
+        ],
+        "state": "unresolved",
+        "adjudicated": false,
+        "sceneElementsByRevision": {
+          "R1": [
+            "G-01"
+          ],
+          "R2": [
+            "G-01"
+          ]
+        },
+        "decisionId": "synthetic-review",
+        "actorId": "synthetic-reviewer",
+        "role": "Audit conflict reviewer",
+        "basis": "Leave unresolved pending independent confirmation",
+        "result": "leave-unresolved",
+        "decidedAt": "2026-12-26T17:30:00Z",
+        "trainingOnly": true,
+        "productAcceptance": false,
+        "receiptSha256": "7769390455e9c151a3befabef56ee8a17bd04e9cc70f27cb4f9701db3e6ec785",
+        "chosenValue": null,
+        "missingValueRows": 1,
+        "unitMissingRows": 5,
+        "sourceRefs": [
+          "training-E11-R1#observations/0",
+          "training-E11-R1#observations/1",
+          "training-E11-R1#observations/3",
+          "training-E11-R2#observations/0",
+          "training-E11-R2#observations/1",
+          "training-E11-R2#observations/2",
+          "training-E11-R2#observations/6",
+          "training-E11-R2#observations/7",
+          "training-E11-R2#observations/8"
+        ]
+      },
+      {
+        "conflictId": "POWER_CONFLICTS:P-102",
+        "distinctNumericValues": [
+          "60",
+          "160"
+        ],
+        "state": "unresolved",
+        "adjudicated": false,
+        "sceneElementsByRevision": {
+          "R1": [
+            "G-02"
+          ],
+          "R2": [
+            "G-02",
+            "G-05"
+          ]
+        },
+        "decisionId": "synthetic-review",
+        "actorId": "synthetic-reviewer",
+        "role": "Audit conflict reviewer",
+        "basis": "Leave unresolved pending independent confirmation",
+        "result": "leave-unresolved",
+        "decidedAt": "2026-12-26T17:30:00Z",
+        "trainingOnly": true,
+        "productAcceptance": false,
+        "receiptSha256": "7769390455e9c151a3befabef56ee8a17bd04e9cc70f27cb4f9701db3e6ec785",
+        "chosenValue": null,
+        "missingValueRows": 0,
+        "unitMissingRows": 1,
+        "sourceRefs": [
+          "training-E11-R1#observations/2",
+          "training-E11-R1#observations/4",
+          "training-E11-R1#observations/5",
+          "training-E11-R2#observations/3",
+          "training-E11-R2#observations/4",
+          "training-E11-R2#observations/5",
+          "training-E11-R2#observations/9"
+        ]
+      }
+    ]
+  }
+}

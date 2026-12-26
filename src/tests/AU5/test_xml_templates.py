@@ -30,7 +30,7 @@ NS = "urn:edwall:audit:xml-probe:1"
 
 
 def template(version="1.1.0"):
-    return json.loads((ROOT / "verification" / "fixtures" / "au5-xml" /
+    return json.loads((ROOT / "tests" / "fixtures" / "audit-v1" / "au5-xml" /
                        f"equipment-xml-{version}.json").read_text(encoding="utf-8"))
 
 

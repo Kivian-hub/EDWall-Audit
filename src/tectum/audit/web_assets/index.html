@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EDWall Audit Server</title>
+<title>EDWall · Audit Server</title>
 <link rel="stylesheet" href="/atlas.css">
 <link rel="stylesheet" href="/app.css">
 <script src="/sources.js" defer></script>
@@ -11,11 +11,13 @@
 <header>
   <strong>EDWall · Audit Server</strong>
   <div class="actions">
-    <a href="/preview" class="navlink" data-i="Extraction preview">Extraction preview</a>
-    <a href="/e16" class="navlink" data-i="E16 review and export">E16 review and export</a>
-    <select id="language" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option></select>
-    <button id="theme" data-i="Theme">Theme</button>
-    <button id="logout" hidden data-i="Sign out">Sign out</button>
+    <nav class="actions" aria-label="Audit pages" data-i-aria="Audit pages">
+      <a href="/preview" class="navlink" data-i="Extraction preview">Extraction preview</a>
+      <a href="/e16" class="navlink" data-i="E16 review and export">E16 review and export</a>
+    </nav>
+    <select id="language" aria-label="Language" data-i-aria="Language"><option value="en">EN</option><option value="ru">RU</option></select>
+    <button id="theme" type="button" aria-pressed="false" data-i="Theme">Theme</button>
+    <button id="logout" type="button" hidden data-i="Sign out">Sign out</button>
   </div>
 </header>
 <main id="main-content">
@@ -25,7 +27,7 @@
     <h2 data-i="Sign in">Sign in</h2>
     <label><span data-i="Account">Account</span><input id="name" autocomplete="username" required></label>
     <label><span data-i="Password">Password</span><input id="password" type="password" autocomplete="current-password" required></label>
-    <button class="primary" data-i="Sign in">Sign in</button>
+    <button type="submit" class="primary" data-i="Sign in">Sign in</button>
   </form>
   <div id="workspace" hidden>
     <p id="identity" class="context"></p>
@@ -33,53 +35,64 @@
       <form id="search-form" role="search">
         <label><span data-i="Search jobs and report keys">Search jobs and report keys</span>
           <input id="search" type="search" maxlength="200" autocomplete="off"></label>
-        <button id="search-submit" data-i="Search">Search</button>
+        <button id="search-submit" type="submit" data-i="Search">Search</button>
       </form>
       <p id="search-status" role="status" aria-live="polite"></p>
       <ul id="search-results"></ul>
     </section>
     <div id="section-tabs" class="actions block" hidden>
-      <button id="jobs-tab" data-i="Reconciliation jobs">Reconciliation jobs</button>
-      <button id="sources-tab" data-i="Source deliveries">Source deliveries</button>
+      <button id="jobs-tab" type="button" aria-pressed="true" data-i="Reconciliation jobs">Reconciliation jobs</button>
+      <button id="sources-tab" type="button" aria-pressed="false" data-i="Source deliveries">Source deliveries</button>
     </div>
     <div id="jobs-section" class="layout">
       <div>
         <section id="submission" class="panel" hidden>
           <h2 data-i="New job">New job</h2>
-          <div class="fields">
-            <label><span data-i="Profile JSON">Profile JSON</span><input id="profile" type="file" accept=".json"></label>
-            <label><span data-i="Expected profile revision">Expected profile revision</span><input id="expected" type="number" value="0" min="0"></label>
-            <label><span data-i="Profile ID">Profile ID</span><input id="profile-id"></label>
-            <label><span data-i="Profile revision">Profile revision</span><input id="revision" type="number" min="1"></label>
-            <label><span data-i="Source table">Source table</span><input id="source" type="file" accept=".csv,.xlsx"></label>
-            <label><span data-i="Assignment tables in profile order">Assignment tables in profile order</span><input id="right" type="file" accept=".csv,.xlsx" multiple></label>
-            <label><span data-i="Detail view (optional)">Detail view (optional)</span><input id="compare" type="file" accept=".csv"></label>
-            <label><span data-i="As of (UTC)">As of (UTC)</span><input id="as-of"></label>
-          </div>
-          <div class="actions block">
-            <button id="register" data-i="Register profile">Register profile</button>
-            <button id="enqueue" class="primary" data-i="Queue job">Queue job</button>
-          </div>
+          <fieldset class="block">
+            <legend data-i="Profile">Profile</legend>
+            <div class="fields">
+              <label><span data-i="Profile JSON">Profile JSON</span><input id="profile" type="file" accept=".json"></label>
+              <label><span data-i="Expected profile revision">Expected profile revision</span><input id="expected" type="number" value="0" min="0"></label>
+              <label><span data-i="Profile ID">Profile ID</span><input id="profile-id"></label>
+              <label><span data-i="Profile revision">Profile revision</span><input id="revision" type="number" min="1"></label>
+            </div>
+            <div class="actions block">
+              <button id="register" type="button" data-i="Register profile">Register profile</button>
+            </div>
+          </fieldset>
+          <fieldset class="block">
+            <legend data-i="Job inputs">Job inputs</legend>
+            <div class="fields">
+              <label><span data-i="Source table">Source table</span><input id="source" type="file" accept=".csv,.xlsx"></label>
+              <label><span data-i="Assignment tables in profile order">Assignment tables in profile order</span><input id="right" type="file" accept=".csv,.xlsx" multiple></label>
+              <label><span data-i="Detail view (optional)">Detail view (optional)</span><input id="compare" type="file" accept=".csv"></label>
+              <label><span data-i="As of (UTC)">As of (UTC)</span><input id="as-of" placeholder="YYYY-MM-DDTHH:MM:SSZ" aria-describedby="as-of-hint"><small id="as-of-hint" class="hint" data-i="ISO-8601 UTC format, e.g. 2026-12-26T06:00:00Z">ISO-8601 UTC format, e.g. 2026-12-26T06:00:00Z</small></label>
+            </div>
+            <div class="actions block">
+              <button id="enqueue" type="button" class="primary" data-i="Queue job">Queue job</button>
+            </div>
+          </fieldset>
         </section>
         <section class="panel">
-          <div class="heading"><h2 id="job-register-title" data-i="Job register">Job register</h2><button id="refresh" data-i="Refresh">Refresh</button></div>
+          <div class="heading"><h2 id="job-register-title" data-i="Job register">Job register</h2><button id="refresh" type="button" data-i="Refresh">Refresh</button></div>
           <div class="scroll" role="region" aria-labelledby="job-register-title" tabindex="0">
-            <table><thead><tr><th data-i="Profile and revision">Profile and revision</th><th data-i="Author">Author</th><th data-i="State">State</th></tr></thead>
+            <table><caption class="sr-only" data-i="Job register">Job register</caption><thead><tr><th scope="col" data-i="Profile and revision">Profile and revision</th><th scope="col" data-i="Author">Author</th><th scope="col" data-i="State">State</th></tr></thead>
               <tbody id="jobs"></tbody></table>
           </div>
         </section>
       </div>
       <aside class="panel">
         <h2 data-i="Job details">Job details</h2>
+        <p id="job-empty" class="empty-state" data-i="Select a job from the register to view details.">Select a job from the register to view details.</p>
         <p id="job-state"></p>
         <p id="totals"></p>
         <p id="comparison"></p>
         <div id="downloads" class="actions"></div>
         <div class="actions block">
-          <button id="start" class="primary" hidden data-i="Start">Start</button>
-          <button id="cancel" hidden data-i="Cancel">Cancel</button>
-          <button id="uncancel" hidden data-i="Undo cancel">Undo cancel</button>
-          <button id="recover" hidden data-i="Recover interrupted job">Recover interrupted job</button>
+          <button id="start" type="button" class="primary" hidden data-i="Start">Start</button>
+          <button id="cancel" type="button" hidden data-i="Cancel">Cancel</button>
+          <button id="uncancel" type="button" hidden data-i="Undo cancel">Undo cancel</button>
+          <button id="recover" type="button" hidden data-i="Recover interrupted job">Recover interrupted job</button>
         </div>
         <form id="review" hidden>
           <h3 data-i="Report review">Report review</h3>
@@ -88,7 +101,7 @@
             <option value="changes_requested" data-i="Changes requested">Changes requested</option>
           </select></label>
           <label><span data-i="Reason">Reason</span><textarea id="reason" required></textarea></label>
-          <button data-i="Save review">Save review</button>
+          <button type="submit" data-i="Save review">Save review</button>
         </form>
         <h3 data-i="History">History</h3>
         <ol id="events"></ol>
@@ -102,13 +115,13 @@
             <label><span data-i="Approved adapter">Approved adapter</span><select id="source-adapter"></select></label>
             <label><span data-i="Delivery descriptor">Delivery descriptor</span><input id="source-descriptor" type="file" accept=".json"></label>
           </div>
-          <div class="actions block"><button id="source-register" class="primary" data-i="Register delivery">Register delivery</button></div>
+          <div class="actions block"><button id="source-register" type="button" class="primary" data-i="Register delivery">Register delivery</button></div>
         </section>
         <section class="panel">
-          <div class="heading"><h2 id="delivery-register-title" data-i="Delivery register">Delivery register</h2><button id="source-refresh" data-i="Refresh">Refresh</button></div>
+          <div class="heading"><h2 id="delivery-register-title" data-i="Delivery register">Delivery register</h2><button id="source-refresh" type="button" data-i="Refresh">Refresh</button></div>
           <div class="scroll" role="region" aria-labelledby="delivery-register-title" tabindex="0">
-            <table><thead><tr><th data-i="Revision">Revision</th><th data-i="Supplier">Supplier</th><th data-i="Mode">Mode</th>
-            <th data-i="Discipline">Discipline</th><th data-i="Stage">Stage</th></tr></thead><tbody id="deliveries"></tbody></table>
+            <table><caption class="sr-only" data-i="Delivery register">Delivery register</caption><thead><tr><th scope="col" data-i="Revision">Revision</th><th scope="col" data-i="Supplier">Supplier</th><th scope="col" data-i="Mode">Mode</th>
+            <th scope="col" data-i="Discipline">Discipline</th><th scope="col" data-i="Stage">Stage</th></tr></thead><tbody id="deliveries"></tbody></table>
           </div>
         </section>
       </div>
@@ -130,7 +143,7 @@
               <label><span data-i="Column">Column</span><input id="cell-column" required></label>
               <label><span data-i="Worksheet (optional)">Worksheet (optional)</span><input id="cell-sheet"></label>
             </div>
-            <button data-i="Read evidence">Read evidence</button>
+            <button type="submit" data-i="Read evidence">Read evidence</button>
           </form>
           <p id="cell-evidence" aria-live="polite"></p>
         </section>
@@ -138,4 +151,12 @@
     </div>
   </div>
 </main>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title" data-i="Confirm action">Confirm action</h2>
+  <p id="confirm-message"></p>
+  <div class="actions block">
+    <button id="confirm-ok" type="button" class="primary" data-i="Confirm">Confirm</button>
+    <button id="confirm-cancel" type="button" data-i="Keep editing">Keep editing</button>
+  </div>
+</dialog>
 </html>

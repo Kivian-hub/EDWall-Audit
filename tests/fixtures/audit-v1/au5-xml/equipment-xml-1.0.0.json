@@ -1,0 +1,12 @@
+{
+  "id": "equipment-xml",
+  "version": "1.0.0",
+  "documentKind": "delivery",
+  "namespace": "urn:edwall:audit:xml-probe:1",
+  "records": "/delivery/facts/fact",
+  "where": {"field": "power"},
+  "fields": {
+    "equipment": {"path": "subject", "nullable": false},
+    "power": {"path": "value", "nullable": false}
+  }
+}

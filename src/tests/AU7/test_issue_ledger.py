@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import csv
+import os
 import json
 from pathlib import Path
 
@@ -14,8 +15,12 @@ from tectum.audit.standard_rules import evaluate_standard
 
 
 ROOT = Path(__file__).resolve().parents[3]
-INPUTS = ROOT / ".local" / "checks" / "au6-standard-l03" / "inputs"
-STD1 = ROOT / "legacy" / "impact-1.2" / "Tectum-Impact-1.2" / "sample" / "inputs" / "standard.json"
+if os.environ.get("AUDIT_VERIFY_ARCHIVES") == "1":
+    INPUTS = ROOT / ".local" / "checks" / "au6-standard-l03" / "inputs"
+    STD1 = ROOT / "legacy" / "impact-1.2" / "Tectum-Impact-1.2" / "sample" / "inputs" / "standard.json"
+else:
+    INPUTS = ROOT / "tests/fixtures/audit-v2/inputs"
+    STD1 = INPUTS.parent / "standard.json"
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:

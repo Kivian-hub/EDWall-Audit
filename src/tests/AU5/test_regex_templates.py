@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def template(version="1.1.0"):
-    return json.loads((ROOT / "verification" / "fixtures" / "au5-regex" /
+    return json.loads((ROOT / "tests" / "fixtures" / "audit-v1" / "au5-regex" /
                        f"equipment-regex-{version}.json").read_text(encoding="utf-8"))
 
 

@@ -25,7 +25,7 @@ from tectum.audit import (
 )
 from tectum.contracts.validation import LOGICAL, validate
 
-SOURCE = Path(__file__).resolve().parents[3] / "legacy/impact-1.2/Tectum-Impact-1.2"
+SOURCE = Path(__file__).resolve().parents[3] / "tests/fixtures/audit-v1"
 INPUT = SOURCE / "contracts" / "input" / "data"
 RECON_R2 = SOURCE / "contracts" / "wire" / "reconciliation-R2" / "data" / "payload.json"
 

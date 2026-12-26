@@ -1,0 +1,35 @@
+function defaultProfile(source, right) {
+    const ref = table => ({path: table.name, address: table.name, version: "R2", sha256: table.sha256});
+    return {profileId: "PS-01", version: "1.0.0", sourceRef: ref(source), grain: ["work_id"],
+            measure: "cost", unitField: "currency", measureKind: "sum", allocation: "single", scale: 2,
+            rounding: "HALF_EVEN", steps: [{rightRef: ref(right), rightRowKey: ["assignment_id"],
+                leftKey: ["work_id"], rightKey: ["work_id"], keyTypes: [{left: "text", right: "text"}],
+                join: "inner", minMatches: 1, maxMatches: 1, recipientKey: ["contractor"], filters: []}]};
+}
+
+// CSV parsing and reconciliation run off the UI thread.
+// XLSX workbooks need the window's DOMParser, so those tables arrive pre-parsed.
+self.onmessage = async ({data}) => {
+    try {
+        const {inputs, scope, asOf, restored} = data;
+        const [source, ...rights] = await Promise.all(inputs.map(input =>
+            input.table ?? readInput(input.file, input.sheet)));
+        if (restored?.inputSelection &&
+            (restored.inputSelection.sourceSheet !== source.sheet ||
+             json(restored.inputSelection.rightSheets) !== json(rights.map(table => table.sheet)))) {
+            throw new Error("WORKSHEET_MISMATCH");
+        }
+        if (!restored && rights.length !== 1) throw new Error("UNSUPPORTED_PROFILE");
+        const steps = reconciliationSteps(restored?.profile ?? defaultProfile(source, rights[0]),
+            source, rights, scope, asOf, restored?.calculationOptions, true);
+        let step = steps.next();
+        while (!step.done) {
+            self.postMessage({progress: step.value});
+            await new Promise(resolve => setTimeout(resolve, 0));
+            step = steps.next();
+        }
+        self.postMessage({result: step.value});
+    } catch (error) {
+        self.postMessage({error: error.message || "WORKER_FAILED"});
+    }
+};

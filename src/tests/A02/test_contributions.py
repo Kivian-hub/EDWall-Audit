@@ -8,7 +8,7 @@ import pytest
 from tectum.audit import file_reference, load_csv, ps01_profile
 from tectum.audit.contributions import audit_contributions, single_step_contributions
 
-INPUT = Path(__file__).resolve().parents[3] / "legacy/impact-1.2/Tectum-Impact-1.2/contracts/input/data"
+INPUT = Path(__file__).resolve().parents[3] / "tests/fixtures/audit-v1/contracts/input/data"
 
 
 def calculate(work, assignments, *, join="inner", separator="."):

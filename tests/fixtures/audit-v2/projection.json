@@ -1,0 +1,165 @@
+{
+  "synthetic": true,
+  "sources": {
+    "R2": {
+      "sourceRevisions": [
+        "R2"
+      ],
+      "observations": [
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p101",
+          "propertyId": "power",
+          "value": "110",
+          "raw": "110",
+          "unit": "kW",
+          "status": "observed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p102",
+          "propertyId": "power",
+          "value": "160",
+          "raw": "160",
+          "unit": "kW",
+          "status": "disputed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p102",
+          "propertyId": "power",
+          "value": "60",
+          "raw": "60",
+          "unit": "kW",
+          "status": "disputed"
+        }
+      ]
+    },
+    "R3": {
+      "sourceRevisions": [
+        "R3"
+      ],
+      "observations": [
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p101",
+          "propertyId": "power",
+          "value": "110",
+          "raw": "110",
+          "unit": "kW",
+          "status": "observed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p102",
+          "propertyId": "power",
+          "value": "160",
+          "raw": "160",
+          "unit": "kW",
+          "status": "disputed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p102",
+          "propertyId": "power",
+          "value": "60",
+          "raw": "60",
+          "unit": "kW",
+          "status": "disputed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p101",
+          "relationId": "has-document",
+          "targetId": "doc-p101",
+          "decisionId": "DEC-102",
+          "status": "agreed"
+        }
+      ]
+    },
+    "R4": {
+      "sourceRevisions": [
+        "R4"
+      ],
+      "observations": [
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p101",
+          "propertyId": "power",
+          "value": "110",
+          "raw": "110",
+          "unit": "kW",
+          "status": "observed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p102",
+          "propertyId": "power",
+          "value": "160",
+          "raw": "160",
+          "unit": "kW",
+          "status": "disputed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p102",
+          "propertyId": "power",
+          "value": "60",
+          "raw": "60",
+          "unit": "kW",
+          "status": "disputed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p101",
+          "relationId": "has-document",
+          "targetId": "doc-p101",
+          "decisionId": "DEC-102",
+          "status": "agreed"
+        },
+        {
+          "classId": "CFIHOS-30000521",
+          "objectId": "pos-p101",
+          "propertyId": "power",
+          "value": "90",
+          "raw": "90",
+          "unit": "kW",
+          "status": "agreed",
+          "decisionId": "training-p101-power-review"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "R2": {
+      "pin": {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "training-E16-R2",
+        "revision": "R2",
+        "kind": "validated",
+        "manifestSha256": "eafe8ff85021d3a1a7904c75b6667ecc31ca36105b69d3deac4684623990c095"
+      },
+      "payloadSha256": "2c33c25b95192b720ce67d138be82420c2e8ad92ebb5bbb7d32a566390a34a33"
+    },
+    "R3": {
+      "pin": {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "training-E16-R3",
+        "revision": "R3",
+        "kind": "validated",
+        "manifestSha256": "899dce56cb5234c94da98ffaf113e8a4f2e11c026ef442e498fc4c94182feed8"
+      },
+      "payloadSha256": "4ef51dc28c19f1689ec0e31cbf19c0cf78d10e7f0c2c1413e47dcbc7e8c30bfe"
+    },
+    "R4": {
+      "pin": {
+        "projectId": "d3bec920d9d24092bc3bb7ba8a0a5789",
+        "packageId": "training-E16-R4",
+        "revision": "R4",
+        "kind": "validated",
+        "manifestSha256": "b7dfa8d5c24740d4a2dddedfff7ceec3c81d8b8241086bb867df86bdf1455038"
+      },
+      "payloadSha256": "96d16c42997fa9bf3636ba8e5376597d985a417fdb021e54a459d925196acb3c"
+    }
+  }
+}

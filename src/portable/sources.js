@@ -172,6 +172,28 @@ function sourceRowProjection(data, predecessor, members, read) {
     return {tables: [...tables.keys()].sort().map(id => tables.get(id)), changes};
 }
 
+function portableToBase64(bytes) {
+    if (typeof bytes.toBase64 === "function") return bytes.toBase64();
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+}
+function portableFromBase64(value) {
+    if (typeof Uint8Array.fromBase64 === "function") {
+        return Uint8Array.fromBase64(value, {lastChunkHandling: "strict"});
+    }
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(value) || value.length % 4 !== 0) {
+        throw new Error("INVALID_BASE64");
+    }
+    const binary = atob(value);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
+
 class PortableSources {
     constructor() {
         this.deliveries = [];
@@ -255,8 +277,8 @@ class PortableSources {
     }
 
     transfer() {
-        return {format: sourceTransfer, descriptors: this.deliveries.map(row => row.raw.toBase64()),
-            originals: [...this.originals].map(([sha256, bytes]) => ({sha256, data: bytes.toBase64()}))};
+        return {format: sourceTransfer, descriptors: this.deliveries.map(row => portableToBase64(row.raw)),
+            originals: [...this.originals].map(([sha256, bytes]) => ({sha256, data: portableToBase64(bytes)}))};
     }
 
     static async restore(file) {
@@ -268,7 +290,7 @@ class PortableSources {
         let total = 0;
         function decode(value, limit) {
             sourceRequire(typeof value === "string" && value.length <= 4 * Math.ceil(limit / 3), "TRANSFER_FILE_LIMIT");
-            const bytes = Uint8Array.fromBase64(value, {lastChunkHandling: "strict"});
+            const bytes = portableFromBase64(value);
             sourceRequire(bytes.length <= limit, "TRANSFER_FILE_LIMIT");
             return bytes;
         }

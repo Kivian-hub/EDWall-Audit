@@ -1,0 +1,94 @@
+{
+  "control-en-0": {
+    "id": "ps01-control",
+    "version": "1.0.0",
+    "documentKind": "data",
+    "titlePattern": "^Delta PS-01 / Pump data$",
+    "key": [
+      "Tag"
+    ],
+    "headerLabels": [
+      "Tag",
+      "Head",
+      "Unit"
+    ],
+    "fields": {
+      "Tag": "Tag",
+      "head": "Head",
+      "unit": "Unit"
+    },
+    "pageFields": {
+      "revision": "^Rev (?P<value>R[0-9]+)$"
+    },
+    "dataEndPattern": "^END$"
+  },
+  "control-ru-0": {
+    "id": "ps01-control",
+    "version": "1.0.0",
+    "documentKind": "data",
+    "titlePattern": "^Дельта PS-01 / Насосы$",
+    "key": [
+      "Tag"
+    ],
+    "headerLabels": [
+      "Тег",
+      "Напор",
+      "Ед."
+    ],
+    "fields": {
+      "Tag": "Тег",
+      "head": "Напор",
+      "unit": "Ед."
+    },
+    "pageFields": {
+      "revision": "^Rev (?P<value>R[0-9]+)$"
+    },
+    "dataEndPattern": "^END$"
+  },
+  "control-en-1": {
+    "id": "ps01-control",
+    "version": "1.0.0",
+    "documentKind": "data",
+    "titlePattern": "^Delta PS-01 / Pump data$",
+    "key": [
+      "Tag"
+    ],
+    "headerLabels": [
+      "Tag",
+      "Head",
+      "Unit"
+    ],
+    "fields": {
+      "Tag": "Tag",
+      "head": "Head",
+      "unit": "Unit"
+    },
+    "pageFields": {
+      "revision": "^Rev (?P<value>R[0-9]+)$"
+    },
+    "dataEndPattern": "^END$"
+  },
+  "control-ru-1": {
+    "id": "ps01-control",
+    "version": "1.0.0",
+    "documentKind": "data",
+    "titlePattern": "^Дельта PS-01 / Насосы$",
+    "key": [
+      "Tag"
+    ],
+    "headerLabels": [
+      "Тег",
+      "Напор",
+      "Ед."
+    ],
+    "fields": {
+      "Tag": "Тег",
+      "head": "Напор",
+      "unit": "Ед."
+    },
+    "pageFields": {
+      "revision": "^Rev (?P<value>R[0-9]+)$"
+    },
+    "dataEndPattern": "^END$"
+  }
+}

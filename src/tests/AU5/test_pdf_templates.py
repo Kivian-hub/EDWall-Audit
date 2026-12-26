@@ -29,7 +29,7 @@ X_POS = [72, 162, 252, 342, 432]
 
 
 def template(version="1.1.0"):
-    return json.loads((ROOT / "verification" / "fixtures" / "au5-pdf" /
+    return json.loads((ROOT / "tests" / "fixtures" / "audit-v1" / "au5-pdf" /
                        f"equipment-pdf-{version}.json").read_text(encoding="utf-8"))
 
 

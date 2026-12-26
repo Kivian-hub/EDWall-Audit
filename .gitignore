@@ -17,6 +17,7 @@ coverage.xml
 .venv/
 venv/
 *.egg-info/
+node_modules/
 build/
 dist/
 

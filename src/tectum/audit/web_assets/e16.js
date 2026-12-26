@@ -2,7 +2,11 @@
 
 const byId = id => document.getElementById(id);
 const ru = {
-    Jobs: "Задания", Theme: "Тема", "E16 review and export": "Согласование и экспорт E16",
+    Jobs: "Задания", "Extraction preview": "Предпросмотр извлечения",
+    "Audit pages": "Страницы аудита", Language: "Язык",
+    "EDWall · Audit Server — E16": "EDWall · Сервер аудита — E16",
+    Theme: "Тема", "Switch to dark theme": "Переключить на тёмную тему", "Switch to light theme": "Переключить на светлую тему",
+    "Sign out": "Выйти", "E16 review and export": "Согласование и экспорт E16",
     "Skip to main content": "Перейти к содержимому",
     "Sign in": "Войти", "Submit for review": "Передать на согласование",
     "E04 envelope (JSON)": "Пакет E04 (JSON)", "E11 envelope (JSON)": "Пакет E11 (JSON)",
@@ -12,12 +16,20 @@ const ru = {
     "Attribute or link": "Атрибут или связь", "Value or target": "Значение или объект связи",
     Original: "Оригинал", "Select checked observations": "Выбрать проверенные наблюдения",
     Reason: "Обоснование", "Approve and publish E16": "Согласовать и выпустить E16",
-    "Request changes": "Вернуть на доработку", "Download E16 ZIP": "Скачать E16 ZIP",
-    author: "Автор", reviewer: "Согласующий", reader: "Читатель", published: "Выпущено",
-    changes_requested: "Возвращено на доработку", pending: "Ожидает согласования",
+    "Request changes": "Запросить исправления", "Download E16 ZIP": "Скачать E16 ZIP",
+    author: "Автор", reviewer: "Рецензент", reader: "Читатель", operator: "Оператор",
+    published: "Выпущено", changes_requested: "Запрошены исправления", pending: "Ожидает согласования",
     checked: "Проверено", candidate: "Кандидат", observed: "Наблюдение",
     disputed: "Спорно", rejected: "Отклонено", publish: "Согласовано и выпущено",
     "Synthetic data": "Учебные данные", "Select at least one checked observation": "Выберите хотя бы одно проверенное наблюдение",
+    "No reviews in register.": "В реестре пока нет пакетов на согласование.",
+    "Loading...": "Загрузка...",
+    "Signed in as operator — E16 review requires author, reviewer, or reader.":
+        "Вы вошли как оператор — для работы с E16 нужна роль автора, рецензента или читателя.",
+    "Confirm decision": "Подтвердите решение", Confirm: "Подтвердить",
+    "Keep editing": "Продолжить редактирование",
+    "Publish immutable E16 release with the selected observations?": "Выпустить неизменяемый пакет E16 с выбранными наблюдениями?",
+    "Record changes requested for this E16 submission?": "Зафиксировать запрос исправлений для этой подачи E16?",
     E16_CONTRACTS_REQUIRED: "Подключите закреплённую версию Contracts",
     E16_INVALID_OBSERVATION: "Неверный формат наблюдения E11",
     E16_ORIGINAL_REQUIRED: "Оригинал отсутствует или отличается от описи",
@@ -26,10 +38,70 @@ const ru = {
     E16_PARENT_MISMATCH: "Пакет E11 ссылается на другой стандарт",
     E16_SELF_REVIEW: "Автор не может согласовать собственный пакет",
     E16_INELIGIBLE_OBSERVATION: "В выборе есть наблюдение без разрешения на выдачу",
+    E16_INVALID_ENVELOPE: "Некорректная структура пакета E04 или E11",
+    E16_INVALID_REVIEW: "Некорректные данные согласования E16",
+    INVALID_BODY_SIZE: "Файлы превышают допустимый размер",
+    STALE_JOB_REVISION: "Ревизия устарела; обновите страницу",
     ACCESS_DENIED: "Доступ запрещён", SIGN_IN_REQUIRED: "Войдите в систему",
+    REQUEST_FAILED: "Ошибка запроса к серверу",
+};
+const enErrorNotes = {
+    INVALID_BODY_SIZE: "Files exceed the request size limit",
+    STALE_JOB_REVISION: "Revision is stale; refresh and try again",
+    E16_INVALID_ENVELOPE: "Invalid E04 or E11 envelope structure",
+    E16_INVALID_REVIEW: "Invalid E16 review payload",
+    E16_CONTRACTS_REQUIRED: "EDWall Contracts package is required for E16",
+    ACCESS_DENIED: "You do not have permission for this action",
+    REQUEST_FAILED: "Server request failed",
 };
 const local = text => document.documentElement.lang === "ru" ? ru[text] ?? text : text;
-let session, selected, records = [], marked = new Set(), busy = false, lastNotice = "";
+function formatMessage(code, isError = false) {
+    if (!code) return "";
+    if (document.documentElement.lang === "ru") {
+        const translated = ru[code];
+        if (translated && isError && /^[A-Z0-9_]+$/.test(code)) return `${translated} (${code})`;
+        return translated ?? code;
+    }
+    if (isError && enErrorNotes[code]) return `${enErrorNotes[code]} (${code})`;
+    return code;
+}
+let session, selected, records = [], marked = new Set(), busy = false, lastNotice = "", lastNoticeError = false;
+
+function readPref(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+function writePref(key, value) {
+    try { localStorage.setItem(key, value); } catch {}
+}
+function syncThemeButton() {
+    const isDark = document.documentElement.dataset.theme === "dark";
+    const btn = byId("theme");
+    btn.setAttribute("aria-pressed", String(isDark));
+    btn.setAttribute("aria-label", local(isDark ? "Switch to light theme" : "Switch to dark theme"));
+}
+function setNotice(text, isError = false) {
+    lastNotice = text;
+    lastNoticeError = isError;
+    const node = byId("notice");
+    node.textContent = formatMessage(text, isError);
+    node.dataset.error = String(isError);
+    node.setAttribute("role", isError ? "alert" : "status");
+}
+function confirmDecision(message) {
+    const dialog = byId("confirm-dialog");
+    if (!dialog || typeof dialog.showModal !== "function") return Promise.resolve(window.confirm(message));
+    byId("confirm-message").textContent = message;
+    return new Promise(resolve => {
+        const finish = value => {
+            dialog.close();
+            resolve(value);
+        };
+        byId("confirm-ok").onclick = () => finish(true);
+        byId("confirm-cancel").onclick = () => finish(false);
+        dialog.oncancel = event => { event.preventDefault(); finish(false); };
+        dialog.showModal();
+    });
+}
 
 function node(tag, text) {
     const value = document.createElement(tag);
@@ -41,13 +113,14 @@ async function api(path = "", body) {
     const response = await fetch("/api" + path, body === undefined ? {} : {
         method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
     });
-    const data = await response.json();
+    let data = {};
+    try { data = await response.json(); } catch { data = {}; }
     if (!response.ok) {
         if (response.status === 401) {
             session = selected = null;
             render();
         }
-        throw Error(data.error);
+        throw Error(data.error || "REQUEST_FAILED");
     }
     return data;
 }
@@ -58,35 +131,49 @@ function run(operation) {
         if (busy) return;
         busy = true;
         byId("workspace").setAttribute("aria-busy", "true");
-        byId("notice").textContent = lastNotice = "";
+        setNotice("", false);
         try {
             await operation(event);
         } catch (error) {
-            byId("notice").textContent = local(lastNotice = error.message);
+            setNotice(error.message, true);
         } finally {
             busy = false;
             byId("workspace").setAttribute("aria-busy", "false");
+            render();
         }
     };
 }
 
 function render() {
-    document.querySelectorAll("[data-i]").forEach(item => {item.textContent = local(item.dataset.i);});
-    byId("observations-region").setAttribute("aria-label", local("Observations"));
+    document.title = local("EDWall · Audit Server — E16");
+    document.querySelectorAll("[data-i]").forEach(item => { item.textContent = local(item.dataset.i); });
+    document.querySelectorAll("[data-i-aria]").forEach(item => { item.setAttribute("aria-label", local(item.dataset.iAria)); });
+    syncThemeButton();
+    const isOperator = session?.role === "operator";
     byId("signed-out").hidden = Boolean(session);
-    byId("workspace").hidden = !session;
-    if (!session) return;
+    byId("logout").hidden = !session;
+    byId("operator-notice").hidden = !isOperator;
+    byId("workspace").hidden = !session || isOperator;
+    if (!session || isOperator) return;
     byId("identity").textContent = [session.project, session.scope, session.name, local(session.role)].join(" · ");
     byId("e16-intake").hidden = session.role !== "author";
     byId("register").replaceChildren();
     for (const item of records) {
         const tr = byId("register").insertRow();
         const open = node("button", item.package_id + " · " + item.revision);
+        open.type = "button";
         open.dataset.reviewId = item.id;
+        open.setAttribute("aria-pressed", String(selected?.id === item.id));
         open.addEventListener("click", run(() => load(item.id)));
         tr.insertCell().append(open);
         tr.insertCell().textContent = item.author;
         tr.insertCell().textContent = local(item.state);
+    }
+    if (!records.length) {
+        const empty = byId("register").insertRow().insertCell();
+        empty.colSpan = 3;
+        empty.className = "empty-state";
+        empty.textContent = local(busy ? "Loading..." : "No reviews in register.");
     }
     byId("details").hidden = !selected;
     if (!selected) return;
@@ -140,18 +227,36 @@ async function refresh() {
     else render();
 }
 
-byId("language").value = localStorage.auditLanguage === "ru" ? "ru" : "en";
+const params = new URLSearchParams(location.search);
+const linkedLang = params.get("lang");
+const linkedTheme = params.get("theme");
+byId("language").value = (linkedLang === "en" || linkedLang === "ru")
+    ? linkedLang
+    : (readPref("auditLanguage") === "ru" ? "ru" : "en");
 document.documentElement.lang = byId("language").value;
-document.documentElement.dataset.theme = localStorage.auditTheme === "dark" ? "dark" : "light";
+document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme === "dark")
+    ? linkedTheme
+    : (readPref("auditTheme") === "dark" ? "dark" : "light");
 byId("language").addEventListener("change", () => {
-    document.documentElement.lang = localStorage.auditLanguage = byId("language").value;
+    const lang = byId("language").value === "ru" ? "ru" : "en";
+    document.documentElement.lang = lang;
+    writePref("auditLanguage", lang);
     render();
-    byId("notice").textContent = local(lastNotice);
+    setNotice(lastNotice, lastNoticeError);
 });
 byId("theme").addEventListener("click", () => {
     const root = document.documentElement;
-    root.dataset.theme = localStorage.auditTheme = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    writePref("auditTheme", root.dataset.theme);
+    syncThemeButton();
 });
+byId("logout").addEventListener("click", run(async () => {
+    await api("/logout", {});
+    session = selected = null;
+    records = [];
+    marked = new Set();
+    render();
+}));
 byId("refresh").addEventListener("click", run(refresh));
 byId("select-eligible").addEventListener("click", () => {
     marked = new Set(selected.observations.filter(row => row.eligible).map(row => row.index));
@@ -160,7 +265,7 @@ byId("select-eligible").addEventListener("click", () => {
 byId("e16-intake").addEventListener("submit", run(async () => {
     const files = [byId("e04").files[0], byId("e11").files[0]];
     if (files.reduce((size, file) => size + file.size, 0) > 15 * 1024 * 1024) throw Error("INVALID_BODY_SIZE");
-    const [E04, E11] = await Promise.all(files.map(async file => JSON.parse(await file.text())));
+    const [E04, E11] = await Promise.all(files.map(async file => JSON.parse((await file.text()).replace(/^\uFEFF/, ""))));
     const item = await api("/e16", {E04, E11});
     byId("e16-intake").reset();
     await load(item.id);
@@ -170,13 +275,16 @@ byId("e16-review").addEventListener("submit", run(async event => {
     const outcome = event.submitter?.value ?? "publish";
     const approved = outcome === "publish" ? [...marked] : [];
     if (outcome === "publish" && !approved.length) throw Error("Select at least one checked observation");
+    const promptKey = outcome === "publish"
+        ? "Publish immutable E16 release with the selected observations?"
+        : "Record changes requested for this E16 submission?";
+    if (!(await confirmDecision(local(promptKey)))) return;
     selected = await api("/e16/" + selected.id + "/review", {approved, outcome, reason: byId("reason").value});
     await refresh();
 }));
 render();
 run(async () => {
     session = await api("/me");
-    if (session.role === "operator") session = null;
-    if (session) await refresh();
+    if (session.role !== "operator") await refresh();
     else render();
 })({preventDefault() {}});

@@ -1,0 +1,25 @@
+{
+  "id": "equipment-pdf",
+  "version": "1.0.0",
+  "documentKind": "equipment-report",
+  "titlePattern": "^EDWall AU-5 synthetic equipment PDF report$",
+  "pageFields": {
+    "revision": "^Revision: (?P<value>R[0-9]+)$",
+    "reportId": "^Report ID: (?P<value>PDF-[0-9]+)$"
+  },
+  "headerLabels": [
+    "Tag",
+    "Service",
+    "Power",
+    "Unit",
+    "Reference"
+  ],
+  "dataEndPattern": "^END OF REPORT$",
+  "fields": {
+    "equipment": "Tag",
+    "power": "Power"
+  },
+  "key": [
+    "equipment"
+  ]
+}

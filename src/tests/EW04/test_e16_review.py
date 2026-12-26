@@ -32,7 +32,12 @@ def observation(tag, status="checked", proof=None):
 def review_case(tmp_path, monkeypatch):
     # The canonical Contracts inspector is exercised in the full browser-to-Handover gate.
     # This fixture isolates the local state machine from the separately installed component.
-    def inspect(raw, files, *, project_id, purpose, training):
+    def inspect(raw, files, *, project_id, purpose, training, **trust):
+        if purpose == "E04":
+            assert trust["expected_scope"] == "demo"
+            assert "expected_manifest_sha256" in trust
+        else:
+            assert not trust
         manifest = json.loads(raw)
         assert manifest["purpose"] == purpose
         reference = manifest["packageId"]
@@ -97,3 +102,25 @@ def test_e16_rejects_missing_original_and_reserves_revision(review_case):
     fixed_source = envelope("E11", "OBS", ["STD"], [observation("P-01")])
     with pytest.raises(ValueError, match="E16_REVISION_CONFLICT"):
         registry.submit(inputs | {"E11": fixed_source}, "data-author")
+
+
+
+def test_recipient_pin_is_independent_of_request_and_fails_closed(review_case):
+    from base64 import b64decode
+    registry, inputs = review_case
+    pin = sha256(b64decode(inputs["E04"]["manifest"])).hexdigest()
+    def pinned(value):
+        return E16Register(registry.store, "QA", "demo", training=True, expected_manifest_sha256=value)
+
+    with pytest.raises(ValueError, match="E04_INVALID_TRUST_PIN"):
+        pinned("not-a-sha")
+    with pytest.raises(ValueError, match="E16_INVALID_ENVELOPE"):
+        registry.submit(inputs | {"expected_manifest_sha256": pin}, "author")
+    with pytest.raises(ValueError, match="E04_DIGEST_MISMATCH"):
+        pinned("f" * 64).submit(inputs, "author")
+    assert registry.list() == []
+    draft = pinned(pin).submit(inputs, "author")
+    with pytest.raises(ValueError, match="E04_DIGEST_MISMATCH"):
+        pinned("e" * 64).review(draft["id"], {
+            "approved": [0], "reason": "Test", "outcome": "publish"}, "reviewer")
+    assert registry.get(draft["id"])["decision"] is None

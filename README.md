@@ -9,9 +9,10 @@
 
 <p>
   <a href="#quickstart"><strong>Quickstart</strong></a> ·
-  <a href="#walkthrough">Walkthrough</a> ·
+  <a href="#audit-portable">Portable</a> ·
   <a href="#screenshots">Screenshots</a> ·
-  <a href="#architecture">Architecture</a> ·
+  <a href="#ecosystem">Ecosystem</a> ·
+  <a href="#parser-and-contract-scope">Scope</a> ·
   <a href="#russian">Русский</a>
 </p>
 
@@ -19,12 +20,83 @@
   <a href="https://github.com/Kivian-hub/EDWall-Audit/actions/workflows/ci.yml"><img alt="Audit CI" src="https://github.com/Kivian-hub/EDWall-Audit/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="Apache-2.0 License" src="https://img.shields.io/badge/license-Apache--2.0-124f43"></a>
   <img alt="Python stdlib" src="https://img.shields.io/badge/runtime-Python%203.12%2B%20stdlib-3776ab">
-  <img alt="Tests" src="https://img.shields.io/badge/pytest-282%20passed-126953">
+  <img alt="Status" src="https://img.shields.io/badge/status-private%20pre--release-a14021">
 </p>
 
 </div>
 
-**EDWall Audit** collects source deliveries (CSV, XLSX, PDF, DOCX, JSON, XML), tracks every revision without overwriting history, reconciles contributions across joins, validates rules from **EDWall Standard**, manages review issues, and exports immutable **E16** approval packages for **Handover** (and **E11–E13** packages for **3D**).
+> **Status: Private pre-release / training-structural candidate.** Not production-ready and not certified. Audit Server binds strictly to loopback (`127.0.0.1`) with local SQLite accounts (no TLS, SSO, or LAN support) and operates on synthetic training data.
+
+**EDWall · Audit** collects source deliveries (CSV, XLSX, PDF, DOCX, JSON, XML), records every revision without overwriting history, reconciles contributions across joins (`A01 / A02`), validates rules from **EDWall Standard**, manages review issues, and exports immutable **E16** approval packages (plus local **E11–E13** draft projections).
+
+---
+
+Portable checks require the source and assignment files. Historical acceptance checks also require their original external evidence. See [test groups](TEST-INPUTS.md).
+
+## Quickstart
+
+**Requirements:** Python 3.12+, `pytest==9.1.1` for tests and Node.js 20+ for CI. Wheel installations require `edwall-contracts==0.1.3` from the authorized distribution. See [offline installation and test suites](TEST-INPUTS.md).
+
+```powershell
+# Self-contained clean-clone checks, including Portable UTC boundaries
+python -B tools/ci_check.py
+python -B tools/scan_secrets.py --tracked
+
+# Complete current suite after installing the Contracts wheel and browser tools
+# described in TEST-INPUTS.md. Use "msedge" if Chrome is unavailable.
+$env:EDWALL_BROWSER = "chrome"
+python -B tools/verify.py all --junitxml .local/current.xml
+
+# Only for custodians of the original historical evidence
+python -B tools/verify.py historical --junitxml .local/archive.xml
+```
+
+### Start Audit Server (loopback only)
+
+Passwords must be **12–256 characters** (prompted interactively via `getpass`).
+
+```powershell
+cd src
+python -B -X utf8 -m tectum.audit.web --db ../audit.sqlite3 --project DEMO --scope demo account demoAuthor author
+python -B -X utf8 -m tectum.audit.web --db ../audit.sqlite3 --project DEMO --scope demo account demoReviewer reviewer
+python -B -X utf8 -m tectum.audit.web --db ../audit.sqlite3 --project DEMO --scope demo serve --port 8766
+```
+
+Open `http://127.0.0.1:8766` in Chrome or Edge.
+
+### CLI Entrypoints & Server Roles
+
+| Entrypoint | Purpose |
+|---|---|
+| `python -B -m tectum.audit.web` | Loopback multi-role HTTP server, account CLI (`account`, `remove-account`, `serve`) |
+| `python -B -m tectum.audit.server` | Headless SQLite job queue, profile registry, and worker CLI |
+| `python -B -m tectum.audit.template_cli` | Local versioned extraction template inspection & execution |
+| `python -B src/portable/build.py <output.html>` | Bundle standalone **Audit Portable** HTML (output must stay inside `Audit/`) |
+
+| Role | Capabilities |
+|---|---|
+| `author` | Register profiles, queue/start/cancel/recover own jobs, upload templates on `/preview`, submit E04+E11 packages on `/e16` |
+| `reviewer` | Review completed reconciliation jobs, approve/publish or request changes on `/e16` (cannot self-review) |
+| `reader` | Read jobs, search reports, inspect source deliveries, run extraction previews on `/preview`, view E16 packages |
+| `operator` | Register source deliveries via configured adapters (`--source-root`, `--source-sqlite`), inspect deliveries, run extraction previews on `/preview` |
+
+### Review & Export E16 for Handover
+
+1. Install the pinned Contracts wheel. For addressed E04, set the recipient's `--scope` and `--e04-manifest-sha256` **before** the `serve` command using an independently approved manifest digest. A configured digest also applies to legacy E04. E04 0.1.0 remains available without the pin.
+2. Create separate `author` and `reviewer` accounts and pass `--training-e16` when testing synthetic inputs.
+3. Sign in as `author`, open **E16 review and export** (`/e16`), and upload matching **E04** and **E11** envelope JSON files.
+4. Sign in as `reviewer`, inspect pinned SHA-256 hashes and original-file links, select checked observations, enter a reason, and click **Approve and publish E16** (or **Request changes**).
+5. Download the immutable E16 ZIP (`manifest.json`, `files/data/payload.json`, `files/data/review.json`) for **EDWall Handover**.
+
+---
+
+## Key Advantages — Why EDWall Audit?
+
+- **Deterministic `A01 / A02` lineage** — every value keeps exact SHA-256 hashes and file/sheet/row/cell/page/XPath locators across `full` and `delta` revisions; detects duplicate keys, double counting, orphans, mixed alphabets, leading-zero loss, and unassigned values.
+- **Zero-install offline Portable + loopback Server** — run a single self-contained HTML file (`Audit Portable`) directly in Chrome/Edge with no server, or run the multi-role SQLite **Audit Server** locally on `127.0.0.1`.
+- **Immutable revisions & separation of duties** — source deliveries, templates, jobs, and E16 approvals are append-only; authors cannot approve their own E16 releases, and disputed/unchecked observations are excluded before sealing.
+- **Hardened stdlib runtime** — Python 3.12+ with the EDWall Contracts package, **0 `.innerHTML` calls**, strict HTTP `Content-Security-Policy`, XLSX decompression-bomb bounds, and **720 default mutation fuzz iterations** across CSV, JSON, and XLSX (`verification/ew07_audit_fuzz.py`, `verification/ew08_audit_fuzz.py`, 120 × 3 each).
+- **Atlas Light/Dark + bilingual EN/RU UI** — Atlas Light default with persisted Dark toggle (`localStorage`), EN/RU switch updating labels and ARIA metadata, skip-links, `prefers-reduced-motion`, 24×24px checkboxes, `<dialog>` confirmations, and light A4 `@media print`.
 
 ---
 
@@ -39,22 +111,22 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/audit-e16-light.png" alt="EDWall Audit E16 review and export workspace in light Atlas theme" width="100%">
-      <br><sub><b>E16 Review &amp; Export (Light Atlas)</b> — pinned E04/E11 hashes &amp; selective approval</sub>
+      <img src="docs/images/audit-jobs-light.png" alt="EDWall Audit Server job register and details in Atlas Light theme" width="100%">
+      <br><sub><b>Audit Server (Atlas Light)</b> — populated job register, totals &amp; report artifacts</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/audit-e16-ru.png" alt="EDWall Audit E16 review workspace in Russian" width="100%">
-      <br><sub><b>Согласование E16 (RU)</b> — bilingual UI with dynamic ARIA labels</sub>
+      <img src="docs/images/audit-jobs-dark.png" alt="EDWall Audit Server job register and details in Atlas Dark theme" width="100%">
+      <br><sub><b>Audit Server (Atlas Dark)</b> — persisted theme toggle &amp; active state indicators</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/audit-jobs-light.png" alt="EDWall Audit Server light Atlas theme" width="100%">
-      <br><sub><b>Audit Server (Light Atlas)</b> — loopback-only SQLite workbench</sub>
+      <img src="docs/images/audit-e16-light.png" alt="EDWall Audit E16 review and export workspace in Atlas Light theme" width="100%">
+      <br><sub><b>E16 Review &amp; Export (EN)</b> — pinned E04/E11 hashes &amp; selective approval</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/audit-jobs-dark.png" alt="EDWall Audit Server dark Atlas theme" width="100%">
-      <br><sub><b>Audit Server (Dark Atlas)</b> — full theme &amp; keyboard parity</sub>
+      <img src="docs/images/audit-e16-ru.png" alt="EDWall Audit E16 review and export workspace in Russian" width="100%">
+      <br><sub><b>Согласование E16 (RU)</b> — translated statuses, reason &amp; unclipped actions</sub>
     </td>
   </tr>
 </table>
@@ -69,46 +141,58 @@ flowchart LR
     ST["Standard\nE04 Profile"] --> CHK["Reconciliation &\nQuality Rules"]
     IN --> CHK
     CHK --> REV["Reviewer\nE16 Approval"]
-    REV -->|"E11–E13"| D3["EDWall 3D"]
+    REV -->|"E11–E13 (local draft)"| D3["EDWall 3D"]
     REV -->|"immutable E16 ZIP"| HO["EDWall Handover"]
 ```
 
 ---
 
-## Key Features
+## EDWall Ecosystem
 
-- **Immutable source provenance** — exact SHA-256 hashes, file/sheet/row/page locators, and non-destructive revision history (`full` / `delta`).
-- **Contribution reconciliation (`A01 / A02`)** — detects duplicate keys, double counting, orphans, mixed alphabets, leading-zero loss, and unassigned values across joins.
-- **Selective E16 review & export** — separate `author` and `reviewer` accounts; disputed or unchecked observations are excluded before sealing an immutable E16 ZIP.
-- **Safe web UI** — **0 `.innerHTML =` calls**, strict HTTP `Content-Security-Policy`, Atlas light/dark themes, EN/RU toggle, skip-links, `prefers-reduced-motion`, and light `@media print`.
-- **Bounded & hardened** — XLSX bomb protection, 900+ parser fuzz iterations without crashes, loopback-only Server binding.
+[Repository map and cross-module responsibilities](https://github.com/Kivian-hub/EDWall-System#edwall-ecosystem) · Access requires membership while private.
+
+## Audit Portable
+
+Build a single-file, zero-install offline HTML workbench with embedded Atlas tokens, policy, and scripts (`connect-src 'none'`):
+
+```powershell
+python -B src/portable/build.py .local/dist/Audit-Portable.html
+```
+
+**Included offline:** CSV/XLSX reconciliation with profile save/restore, configurable pagination (10/25/50) and tag/key filter, detail CSV comparison, source delivery intake with cell evidence, project copy save/restore, and JSON-pointer extraction preview.
+
+| Capability | Audit Portable | Audit Server |
+|---|---|---|
+| Install / backend | Single local HTML file | Python 3.12+ stdlib + SQLite |
+| Network / binding | None (`connect-src 'none'`) | Loopback `127.0.0.1` only |
+| Roles & separation of duties | Single local user | `author`, `reviewer`, `reader`, `operator` |
+| Source deliveries | Local folder + project JSON copy | Server-side adapters (`--source-root`, `--source-sqlite`) |
+| Extraction preview | JSON Pointer templates | JSON Pointer, XLSX, PDF, DOCX, XML, Regex |
+| E16 review & ZIP export | Not included | Full web/API (requires `EDWall-Contracts`) |
+| Atlas Light/Dark, EN/RU, Print | Yes (`localStorage` + `?theme=&lang=`) | Yes (`localStorage` + `?theme=&lang=`) |
 
 ---
 
-## Quickstart
+## Parser and Contract Scope
 
-**Requirements:** Python 3.12+ (runtime uses stdlib only; `pytest==9.1.1` for tests).
+### Implemented Parser Subsets (honest limits)
 
-```powershell
-# Run CI check, secret scan, and full test suite
-python -B tools/ci_check.py
-python -B tools/scan_secrets.py --tracked
-python -B -m pytest -q
+- **PDF** (`pdf_templates.py`): PDF 1.4, one direct stream per page, optional ASCII85 and Flate, single-byte ToUnicode bfchar maps and positioned Tm/Tj text. Limits are 8 MiB decoded per page and 32 MiB in total. Scans need manual review. No OCR.
+- **DOCX** (`docx_templates.py`): direct body `<w:p>` and `<w:tbl>` elements, 1 non-empty paragraph per cell.
+- **XLSX** (`xlsx_templates.py`, `tabular.py`): values-only cell extraction, `xlsx-two-row` merged-group + leaf header templates, bounded decompression.
+- **XML** (`xml_templates.py`): single namespace, no DTD / external entities, UTF-8 only.
+- **JSON** (`templates.py`): JSON Pointer field provenance with immutable versioned templates.
+- **Regex** (`regex_templates.py`): named capture groups with character offsets and 5 s subprocess timeout.
+- **SQLite** (`source_adapters.py`): read-only snapshot adapter.
 
-# Start local loopback Audit Server
-cd src
-python -B -X utf8 -m tectum.audit.web --db ../audit.sqlite3 --project DEMO --scope demo account demoAuthor author
-python -B -X utf8 -m tectum.audit.web --db ../audit.sqlite3 --project DEMO --scope demo serve --port 8766
-```
+### Contract Coverage
 
-Open `http://127.0.0.1:8766` in Chrome or Edge.
-
-### Review & export E16 for Handover
-
-1. Add `Contracts/src` to `PYTHONPATH` alongside `Audit/src`, create separate `author` and `reviewer` accounts, and pass `--training-e16` for synthetic inputs.
-2. Sign in as `author`, open **E16 review and export**, and submit matching **E04** and **E11** envelope JSON files.
-3. Sign in as `reviewer`, inspect pinned hashes and original-file links, select checked observations, enter a reason, and click **Approve and publish E16** (or **Request changes**).
-4. Download the immutable E16 ZIP (`manifest.json`, `files/data/payload.json`, `files/data/review.json`) and transfer it to **Handover** with its exact E04/E11 parents.
+| Contracts | Status in EDWall Audit |
+|---|---|
+| `E04 + E11 → E16` | Full web/API review & immutable ZIP export (requires external `EDWall-Contracts` on `PYTHONPATH`) |
+| `E02`, `E10`, `E14`, `E15`, `E18`, `E31` | Library-only modules (`e02_intake.py`, `inbound_register.py`, `return_intake.py`, `e31_intake.py`) |
+| `E11–E13` | Local draft projections (`projection.py`) |
+| `E05–E08`, `E22`, `E26` | Not implemented |
 
 ---
 
@@ -116,9 +200,9 @@ Open `http://127.0.0.1:8766` in Chrome or Edge.
 
 - `src/tectum/audit/` — Python package (profiles, reconciliation, reports, templates, E02/E16/E31 intake, loopback web server & Atlas assets)
 - `src/portable/` — self-contained Audit Portable sources and builder
-- `src/tests/` & `tests/EW07/` — full suite (`282 passed`) + clean-CI smoke tests
-- `tools/` — `ci_check.py`, `scan_secrets.py`
-- `.github/` — SHA-pinned read-only CI (`ci.yml`), `dependabot.yml`, `CODEOWNERS`, issue/PR templates
+- `src/tests/` & `tests/` — [standalone, integration and historical test suites](TEST-INPUTS.md)
+- `tools/` — `ci_check.py` (compile + SVG XML check + self-contained pytest), `scan_secrets.py`
+- `.github/` — SHA-pinned read-only CI matrix (`windows-latest` & `ubuntu-latest`, Python `3.12` & `3.14`), `dependabot.yml` (`open-pull-requests-limit: 0`), `CODEOWNERS`, issue/PR templates
 - [`CHANGELOG.md`](CHANGELOG.md) · [`SECURITY.md`](SECURITY.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) · [`SUPPORT.md`](SUPPORT.md) · [`LICENSE`](LICENSE) · [`NOTICE`](NOTICE)
 
 ---
@@ -127,9 +211,13 @@ Open `http://127.0.0.1:8766` in Chrome or Edge.
 
 ## Русский
 
-**EDWall · Audit** — модуль сбора, сверки, контроля качества и согласования инженерных данных СУИД **EDWall**. Сохраняет оригиналы и все ревизии, раскрывает вклад каждой строки при объединении, проверяет правила **Standard** и выпускает неизменяемые пакеты **E16** для **Handover** и **E11–E13** для **3D**.
+> **Статус: закрытый предрелиз / учебно-структурный кандидат.** Не предназначен для промышленной эксплуатации и не сертифицирован. Server слушает только loopback (`127.0.0.1`), использует локальные учётные записи SQLite (без TLS/SSO/LAN) и синтетические данные.
 
-- **Безопасный UI:** 0 вызовов `.innerHTML =`, HTTP-заголовок CSP, светлая/тёмная темы «Атлас», EN/RU, skip-link, `prefers-reduced-motion` и печатный лист (`@media print`).
-- **Проверка:** `python -B tools/ci_check.py`, `python -B tools/scan_secrets.py --tracked`, `python -B -m pytest -q` (`282 passed`).
-- **Ограничения:** Server слушает только loopback (`127.0.0.1`), локальные учётные записи SQLite (без TLS/SSO). Синтетические данные.
+**EDWall · Audit** — модуль сбора, сверки, контроля качества и согласования инженерных данных СУИД **EDWall**. Сохраняет оригиналы и все ревизии без перезаписи истории, раскрывает вклад каждой строки при объединении (`A01 / A02`), проверяет правила **Standard** и выпускает неизменяемые пакеты **E16** (требуется внешний `EDWall-Contracts`).
+
+- **Преимущества:** детерминированная трассируемость до ячейки/страницы, офлайн **Audit Portable** + локальный **Audit Server**, неизменяемые ревизии, 0 вызовов `.innerHTML`, строгий CSP, stdlib Python 3.12+, светлая/тёмная темы «Атлас» (по умолчанию светлая, сохранение в `localStorage`), EN/RU, печатный лист A4.
+- **Экосистема (все 7 репозиториев сейчас закрыты):** [`System`](https://github.com/Kivian-hub/EDWall-System) · [`Standard`](https://github.com/Kivian-hub/EDWall-Standard) · [`Audit`](https://github.com/Kivian-hub/EDWall-Audit) · [`3D`](https://github.com/Kivian-hub/EDWall-3D) · [`Handover`](https://github.com/Kivian-hub/EDWall-Handover) · [`Hub`](https://github.com/Kivian-hub/EDWall-Hub) · [`Contracts`](https://github.com/Kivian-hub/EDWall-Contracts).
+- **Ограничения парсеров и контрактов:** PDF 1.4 (ASCII85, Flate, однобайтовые таблицы ToUnicode bfchar, Tm/Tj, без OCR), DOCX (прямые `<w:p>/<w:tbl>`, 1 непустой абзац/ячейка), XLSX (только значения, `xlsx-two-row`), XML (одно пространство имён, без DTD), JSON Pointer, Regex (таймаут 5 с), SQLite (read-only). Контракты: `E04+E11→E16` (web/API), `E02/E10/E14/E15/E18/E31` (библиотека), `E11–E13` (локальные черновые проекции), `E05–E08/E22/E26` не реализованы.
+- **Проверка:** `python -B tools/ci_check.py` (автономные тесты, UTC, компиляция, SVG XML), `python -B tools/scan_secrets.py --tracked`, полный прогон `python -B tools/verify.py all` требует Contracts 0.1.3, Node.js, Playwright и браузер Chromium. Подлинность архивных материалов проверяется отдельно командой `python -B tools/verify.py historical`. Для адресного E04 задайте `--scope` и независимый `--e04-manifest-sha256` при запуске сервера.
+- **Сборка Portable:** `python -B src/portable/build.py .local/dist/Audit-Portable.html`.
 - **Лицензия:** [Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · [SECURITY.md](SECURITY.md).

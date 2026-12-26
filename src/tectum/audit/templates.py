@@ -90,8 +90,8 @@ _PARSE_LIMITATIONS = {
         "headers, footers and footnotes are not read",
     ],
     "pdf-layout": [
-        "uncompressed, unencrypted PDF-1.4 report subset only",
-        "text is read from Tm/Tj items; compressed streams and other operators are not supported",
+        "unencrypted PDF-1.4 with direct streams, optional ASCII85/Flate filters",
+        "Tm/Tj with single-byte bfchar maps, 8 MiB per decoded page, 32 MiB total",
         "page fields, headers and rows come from extracted text lines",
     ],
 }

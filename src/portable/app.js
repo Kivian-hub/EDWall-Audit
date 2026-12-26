@@ -3,11 +3,24 @@
 const byId = id => document.getElementById(id);
 const ru = {
     theme: "Сменить тему", title: "Сверка источников", inputs: "Входы и профиль",
+    skipToContent: "Перейти к содержимому",
     source: "Исходные CSV или XLSX", right: "Назначения CSV или XLSX",
-    sourceSheet: "Лист исходных данных", rightSheet: "Лист назначений", profile: "Сохранённый профиль JSON",
+    sourceSheet: "Лист исходных данных", rightSheet: "Лист назначений",
+    rightSheetHint: "Имя одного листа или JSON-массив для нескольких файлов назначений.",
+    profile: "Сохранённый профиль JSON",
     scope: "Область", asOf: "Дата и время (UTC)", run: "Рассчитать", saveProfile: "Сохранить профиль",
     saveReport: "Скачать сверку", saveDetails: "Скачать детали CSV",
     register: "Вклады исходных строк", filter: "Распределение", all: "Все", issues: "Открытые замечания",
+    searchKey: "Фильтр по тегу / ключу", pageSizeLabel: "Строк на странице",
+    noRows: "Загрузите данные и нажмите «Рассчитать», чтобы увидеть строки.",
+    noMatchingRows: "Нет строк, подходящих под фильтр.",
+    noEvidence: "Выберите строку в таблице для просмотра доказательств.",
+    noDeliveries: "Зарегистрированных поставок нет.",
+    appTitle: "EDWall · Аудит Портативный",
+    languageLabel: "Язык",
+    workspacesLabel: "Разделы аудита",
+    switchToDark: "Переключить на тёмную тему",
+    switchToLight: "Переключить на светлую тему",
     previous: "Назад", next: "Далее", key: "Исходный ключ", sourceAmount: "Исходное",
     joined: "После соединения", unit: "Ед.", status: "Статус", view: "Проверка витрины", viewFile: "Детали CSV",
     saveComparison: "Скачать сравнение", evidence: "Адреса доказательств", unique: "Однозначно", allocated: "Распределено",
@@ -47,21 +60,73 @@ Object.assign(en, {unique: "Unique", allocated: "Allocated", ambiguous: "Ambiguo
     SELECT_SHEET: "Specify the worksheet", SOURCE_HASH_MISMATCH: "Source file hash changed",
     UNSUPPORTED_PROFILE: "Unsupported profile", INVALID_PROFILE: "Invalid profile"});
 Object.assign(en, {sourceRegistered: "Delivery registered", sourceRepeated: "Delivery repeated",
-    sourceOpened: "Project copy opened", sourceHead: "Chain head", sourceBase: "Full basis"});
+    sourceOpened: "Project copy opened", sourceHead: "Chain head", sourceBase: "Full basis",
+    noRows: "Load inputs and click Calculate to view contributions.",
+    noMatchingRows: "No contributions match the current filter.",
+    noEvidence: "Select a contribution row to view its locators.",
+    noDeliveries: "No deliveries registered yet.",
+    appTitle: "EDWall · Audit Portable",
+    languageLabel: "Language",
+    workspacesLabel: "Audit workspaces",
+    switchToDark: "Switch to dark theme",
+    switchToLight: "Switch to light theme"});
+Object.assign(en, {
+    INVALID_PROFILE_DATE: "Invalid UTC timestamp in the profile. Choose a corrected profile or clear the file.",
+    NEED_SOURCE: "Choose the source CSV or XLSX file.",
+    NEED_ASSIGNMENTS: "Choose at least one assignments CSV or XLSX file.",
+    INVALID_SCOPE_OR_DATE: "Enter a scope and a valid UTC time, for example 2026-01-15T09:30:00Z.",
+    WORKSHEET_MISMATCH: "Match the worksheet names to the selected files in order. Check the saved profile."
+});
+Object.assign(ru, {
+    INVALID_PROFILE_DATE: "В профиле неверная дата UTC. Выберите исправленный профиль или очистите поле файла.",
+    NEED_SOURCE: "Выберите исходную таблицу CSV или XLSX.",
+    NEED_ASSIGNMENTS: "Выберите хотя бы одну таблицу назначений CSV или XLSX.",
+    INVALID_SCOPE_OR_DATE: "Укажите область и время UTC, например 2026-01-15T09:30:00Z.",
+    WORKSHEET_MISMATCH: "Сверьте имена и порядок листов с выбранными файлами и сохранённым профилем."
+});
+Object.assign(ru, {reviewAssignments: "Проверить назначения", sourceCell: "Исходное значение",
+    assignedOnce: "Однозначно", missingCost: "Без назначения", unclearCost: "Несколько назначений"});
+Object.assign(en, {reviewAssignments: "Review assignments", sourceCell: "Source",
+    assignedOnce: "Assigned", missingCost: "Unassigned", unclearCost: "Ambiguous"});
+Object.assign(en, {cancelRun: "Cancel", cancelled: "Calculation cancelled. Files are still selected.",
+    WORKER_FAILED: "Local calculation could not start. Reopen the original HTML in Edge or Chrome."});
+Object.assign(ru, {cancelRun: "Отменить", cancelled: "Расчёт отменён. Выбранные файлы сохранены.",
+    WORKER_FAILED: "Не удалось запустить расчёт. Откройте исходный HTML в Edge или Chrome."});
+Object.assign(en, {sourceFiles: "Or select individual files", sourceFilesHint:
+    "For files in one folder only. Selecting files clears the folder choice and vice versa."});
+Object.assign(ru, {sourceFiles: "Или выберите файлы по отдельности", sourceFilesHint:
+    "Только для файлов без подпапок. Выбор файлов сбросит выбор папки и наоборот."});
 const text = key => (byId("lang").value === "ru" ? ru[key] : en[key]) ?? key;
 let restored = null, report = null, comparison = null, selected = null, page = 0, revision = 0;
 let runMessage = null, viewMessage = null;
-const pageSize = 4;
+let pageSize = 10;
+
+function readPref(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+function writePref(key, value) {
+    try { localStorage.setItem(key, value); } catch {}
+}
+function syncThemeButton() {
+    const isDark = document.documentElement.dataset.theme === "dark";
+    const btn = byId("theme");
+    btn.setAttribute("aria-pressed", String(isDark));
+    btn.setAttribute("aria-label", text(isDark ? "switchToLight" : "switchToDark"));
+}
 
 function status(id, message) {
     const node = byId(id);
     const [key, ...rest] = (message?.text ?? "").split(" · ");
     node.textContent = key ? [text(key), ...rest].join(" · ") : "";
     node.dataset.tone = message?.tone ?? "";
+    node.setAttribute("role", message?.tone === "error" ? "alert" : "status");
 }
 
 function profileLabel() {
-    byId("profile-note").textContent = restored ? restored.profile.profileId + " · " + restored.profile.version : text("defaultProfile");
+    const profile = report?.profile ?? restored?.profile;
+    const revision = profile?.sourceRef?.version;
+    byId("profile-note").textContent = profile ? profile.profileId + " · " + profile.version +
+        (revision ? " · " + text("sourceRevision") + " " + revision : "") : text("defaultProfile");
 }
 
 function viewDetails() {
@@ -76,18 +141,31 @@ function viewDetails() {
 
 function draw() {
     const rows = report?.reconciliation.contributions ?? [];
-    const visible = rows.filter(row => byId("filter").value === "all" || !["unique", "allocated"].includes(row.distribution));
+    const needle = byId("key-filter").value.trim().toLowerCase();
+    const visible = rows.filter(row => {
+        if (byId("filter").value !== "all" && ["unique", "allocated"].includes(row.distribution)) return false;
+        if (needle && !row.id.toLowerCase().includes(needle) && !String(row.distribution).toLowerCase().includes(needle)) return false;
+        return true;
+    });
+    const maxPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1);
+    if (page > maxPage) page = maxPage;
     const tbody = byId("register");
     tbody.replaceChildren();
     for (const row of visible.slice(page * pageSize, (page + 1) * pageSize)) {
         const tr = tbody.insertRow();
         const button = document.createElement("button");
+        button.type = "button";
         button.textContent = row.id;
+        button.setAttribute("aria-pressed", String(selected === row.id));
         button.onclick = () => {
             selected = row.id;
-            byId("evidence").textContent = row.locators.join("\n");
+            draw();
+            byId("register").querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
         };
-        tr.insertCell().append(button);
+        const key = document.createElement("span");
+        key.className = "print-value";
+        key.textContent = row.id;
+        tr.insertCell().append(button, key);
         for (const [value, numeric] of [[row.source, true], [row.joined, true], [row.unit, false],
                                         [text(row.distribution), false]]) {
             const cell = tr.insertCell();
@@ -95,13 +173,26 @@ function draw() {
             cell.textContent = value;
         }
     }
+    if (!visible.length) {
+        const cell = tbody.insertRow().insertCell();
+        cell.colSpan = 5;
+        cell.className = "empty-state";
+        cell.textContent = text(rows.length ? "noMatchingRows" : "noRows");
+    }
     byId("counts").textContent = report ? [
         visible.length + " / " + rows.length,
-        ...report.reconciliation.totals.map(total => total.source + " → " + total.joined + " " + total.id),
+        ...report.reconciliation.totals.map(total => {
+            const parts = [[text("sourceCell"),total.source],[text("assignedOnce"),total.assigned],
+                [text("missingCost"),total.unassigned],[text("unclearCost"),total.ambiguous]];
+            return parts.filter(([,v]) => v != null).map(([k,v]) => k + " " + v + " " + total.id).join(" · ");
+        }),
     ].join(" · ") : "";
     byId("previous").disabled = page === 0;
     byId("next").disabled = (page + 1) * pageSize >= visible.length;
-    byId("evidence").textContent = rows.find(row => row.id === selected)?.locators.join("\n") ?? "";
+    const review = byId("review-assignments");
+    review.hidden = !rows.some(row => !["unique", "allocated"].includes(row.distribution));
+    const activeLocators = visible.find(row => row.id === selected)?.locators;
+    byId("evidence").textContent = activeLocators ? activeLocators.join("\n") : text("noEvidence");
 }
 
 function refresh() {
@@ -119,6 +210,16 @@ function refresh() {
 }
 
 function invalidate() {
+    activeRun?.();
+    setRunning(false);
+    for (const id of ["source", "right", "scope", "asOf", "rightSheet", "profile"]) {
+        const input = byId(id);
+        if (input.getAttribute("aria-describedby") === "run-status") {
+            input.removeAttribute("aria-invalid");
+            if (id === "rightSheet") input.setAttribute("aria-describedby", "rightSheet-hint");
+            else input.removeAttribute("aria-describedby");
+        }
+    }
     revision++;
     report = comparison = runMessage = viewMessage = selected = null;
     page = 0;
@@ -126,13 +227,50 @@ function invalidate() {
     refresh();
 }
 
-function defaultProfile(source, right) {
-    const ref = table => ({path: table.name, address: table.name, version: "R2", sha256: table.sha256});
-    return {profileId: "PS-01", version: "1.0.0", sourceRef: ref(source), grain: ["work_id"],
-            measure: "cost", unitField: "currency", measureKind: "sum", allocation: "single", scale: 2,
-            rounding: "HALF_EVEN", steps: [{rightRef: ref(right), rightRowKey: ["assignment_id"],
-                leftKey: ["work_id"], rightKey: ["work_id"], keyTypes: [{left: "text", right: "text"}],
-                join: "inner", minMatches: 1, maxMatches: 1, recipientKey: ["contractor"], filters: []}]};
+let activeRun = null;
+
+function setRunning(running) {
+    byId("run").disabled = running;
+    byId("cancel-run").hidden = !running;
+    byId("run-progress").hidden = !running;
+    byId("run-progress").removeAttribute("value");
+    byId("run-percent").textContent = "";
+}
+
+function reconcileAsync(message) {
+    const script = new Blob([byId("table-core").textContent, "\n",
+        byId("calculation-worker").textContent], {type: "text/javascript"});
+    const url = URL.createObjectURL(script);
+    return new Promise((resolve, reject) => {
+        let worker;
+        let done = false;
+        const finish = (value, error) => {
+            if (done) return;
+            done = true;
+            worker?.terminate();
+            URL.revokeObjectURL(url);
+            activeRun = null;
+            if (error) reject(new Error(error));
+            else resolve(value);
+        };
+        try {
+            worker = new Worker(url);
+            activeRun = () => finish(null);
+            worker.onerror = worker.onmessageerror = () => finish(null, "WORKER_FAILED");
+            worker.onmessage = ({data}) => {
+                if (done) return;
+                if (data.progress !== undefined) {
+                    byId("run-progress").value = data.progress;
+                    byId("run-percent").textContent = data.progress + "%";
+                } else {
+                    finish(data.result, data.error);
+                }
+            };
+            worker.postMessage(message);
+        } catch {
+            finish(null, "WORKER_FAILED");
+        }
+    });
 }
 
 async function restoreProfile(file) {
@@ -147,6 +285,9 @@ async function restoreProfile(file) {
         if (saved.format && saved.format !== "audit-portable-profile-1") throw new Error("INVALID_PROFILE");
         restored = saved.format ? saved : {profile: saved};
         if (!supportedProfile(restored.profile)) throw new Error("UNSUPPORTED_PROFILE");
+        if (Object.hasOwn(restored, "asOf") && !validAuditUtc(restored.asOf)) {
+            throw new Error("INVALID_PROFILE_DATE");
+        }
         if (restored.inputSelection) {
             byId("sourceSheet").value = restored.inputSelection.sourceSheet ?? "";
             const sheets = restored.inputSelection.rightSheets;
@@ -158,12 +299,23 @@ async function restoreProfile(file) {
         if (current !== revision) return;
         restored = {invalid: true, profile: {profileId: "—", version: "—"}};
         runMessage = {text: error instanceof SyntaxError ? "INVALID_PROFILE" : error.message, tone: "error"};
+        markError("profile");
+        return;
     }
     refresh();
 }
 
+function markError(field) {
+    const input = byId(field);
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", "run-status");
+    refresh();
+    input.focus();
+}
+
 async function calculate() {
     invalidate();
+    setRunning(true);
     const current = revision;
     runMessage = {text: "loading"};
     refresh();
@@ -171,26 +323,23 @@ async function calculate() {
         if (restored?.invalid) throw new Error("INVALID_PROFILE");
         const scope = byId("scope").value.trim();
         const asOf = byId("asOf").value.trim();
-        if (!scope || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(asOf) ||
-            !Number.isFinite(Date.parse(asOf))) throw new Error("INVALID_SCOPE_OR_DATE");
+        if (!scope || !validAuditUtc(asOf)) throw new Error("INVALID_SCOPE_OR_DATE");
         const rightFiles = [...byId("right").files];
+        if (!byId("source").files.length) throw new Error("NEED_SOURCE");
+        if (!rightFiles.length) throw new Error("NEED_ASSIGNMENTS");
         const rightSheet = byId("rightSheet").value;
         const sheets = rightFiles.length <= 1 ? [rightSheet || null] :
             rightSheet ? JSON.parse(rightSheet) : rightFiles.map(() => null);
         if (!Array.isArray(sheets) || sheets.length !== rightFiles.length) throw new Error("WORKSHEET_MISMATCH");
-        const [source, ...rights] = await Promise.all([
-            readInput(byId("source").files[0], byId("sourceSheet").value),
-            ...rightFiles.map((file, index) => readInput(file, sheets[index])),
-        ]);
+        const allSheets = [byId("sourceSheet").value, ...sheets];
+        const inputs = await Promise.all([byId("source").files[0], ...rightFiles].map(async (file, index) =>
+            /\.xlsx$/i.test(file.name) ? {table: await readInput(file, allSheets[index])}
+                : {file, sheet: allSheets[index]}));
         if (current !== revision) return;
-        if (restored?.inputSelection &&
-            (restored.inputSelection.sourceSheet !== source.sheet ||
-             json(restored.inputSelection.rightSheets) !== json(rights.map(table => table.sheet)))) {
-            throw new Error("WORKSHEET_MISMATCH");
-        }
-        if (!restored && rights.length !== 1) throw new Error("UNSUPPORTED_PROFILE");
-        report = reconcilePortable(restored?.profile ?? defaultProfile(source, rights[0]),
-                                   source, rights, scope, asOf, restored?.calculationOptions);
+        const result = await reconcileAsync({inputs, restored, scope, asOf});
+        if (current !== revision) return;
+        report = result;
+        setRunning(false);
         runMessage = {text: report.calculation.approvalBlocked ? "approvalBlocked" : "calculated",
                       tone: report.calculation.approvalBlocked ? "error" : "ok"};
         if (report.calculation.issues.length) {
@@ -198,7 +347,13 @@ async function calculate() {
         }
     } catch (error) {
         if (current !== revision) return;
-        runMessage = {text: error.message, tone: "error"};
+        setRunning(false);
+        const code = error instanceof SyntaxError ? "WORKSHEET_MISMATCH" : error.message;
+        runMessage = {text: code, tone: "error"};
+        const field = new Map([["NEED_SOURCE", "source"], ["NEED_ASSIGNMENTS", "right"],
+            ["WORKSHEET_MISMATCH", "rightSheet"], ["INVALID_PROFILE", "profile"],
+            ["INVALID_SCOPE_OR_DATE", byId("scope").value.trim() ? "asOf" : "scope"]]).get(code);
+        if (field) return markError(field);
     }
     refresh();
 }
@@ -233,31 +388,92 @@ function saveFile(name, value, type = "application/json") {
 }
 
 for (const id of ["source", "right", "sourceSheet", "rightSheet", "scope", "asOf"]) {
-    byId(id).addEventListener("change", invalidate);
+    const field = byId(id);
+    field.addEventListener(field.type === "file" ? "change" : "input", invalidate);
 }
+byId("asOf").addEventListener("change", () => {
+    if (!validAuditUtc(byId("asOf").value.trim())) {
+        invalidate();
+        runMessage = {text: "INVALID_SCOPE_OR_DATE", tone: "error"};
+        markError("asOf");
+    }
+});
 byId("asOf").value = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 byId("profile").onchange = event => restoreProfile(event.target.files[0]);
 byId("run").onclick = calculate;
+byId("cancel-run").onclick = () => {
+    invalidate();
+    runMessage = {text: "cancelled"};
+    refresh();
+    byId("run").focus();
+};
 byId("view").onchange = event => checkView(event.target.files[0]);
-byId("save-profile").onclick = () => saveFile("audit-profile.json", {
+function saveCalculation(...args) {
+    if (!report) return;
+    const meta = report.reconciliation.meta;
+    if (!validAuditUtc(meta.asOf) || meta.asOf !== byId("asOf").value.trim()) {
+        invalidate();
+        runMessage = {text: "INVALID_SCOPE_OR_DATE", tone: "error"};
+        return markError("asOf");
+    }
+    saveFile(...args);
+}
+
+// Print plain text alongside the controls that are hidden on paper.
+window.addEventListener("beforeprint", () => {
+    for (const field of document.querySelectorAll("#reconciliation-page label :is(input, select)")) {
+        const label = field.closest("label");
+        let output = label.querySelector(".print-value");
+        if (!output) {
+            output = document.createElement("span");
+            output.className = "print-value";
+            label.append(output);
+        }
+        const value = field.files ? [...field.files].map(file => file.name).join(", ") :
+            field.selectedOptions ? field.selectedOptions[0]?.textContent : field.value;
+        output.textContent = value || "—";
+    }
+});
+
+byId("save-profile").onclick = () => saveCalculation("audit-profile.json", {
     format: "audit-portable-profile-1", profile: report.profile, inputSelection: report.inputSelection,
     scope: report.reconciliation.meta.scope, asOf: report.reconciliation.meta.asOf,
     ...(restored?.calculationOptions ? {calculationOptions: restored.calculationOptions} : {}),
 });
-byId("save-report").onclick = () => saveFile("reconciliation.json", report.reconciliation);
-byId("save-details").onclick = () => saveFile("detail.csv", writeDetail(report), "text/csv;charset=utf-8");
-byId("save-measures").onclick = () => saveFile("measures.json", report.measures);
-byId("save-comparison").onclick = () => saveFile("comparison.json", comparison);
+byId("save-report").onclick = () => saveCalculation("reconciliation.json", report.reconciliation);
+byId("save-details").onclick = () => saveCalculation("detail.csv", writeDetail(report), "text/csv;charset=utf-8");
+byId("save-measures").onclick = () => saveCalculation("measures.json", report.measures);
+byId("save-comparison").onclick = () => saveCalculation("comparison.json", comparison);
+byId("review-assignments").onclick = () => {
+    byId("key-filter").value = "";
+    byId("filter").value = "issues";
+    page = 0;
+    selected = report.reconciliation.contributions.find(row =>
+        !["unique", "allocated"].includes(row.distribution))?.id;
+    draw();
+    byId("register").querySelector("button")?.focus();
+};
 byId("filter").onchange = () => { page = 0; draw(); };
+byId("key-filter").oninput = () => { page = 0; draw(); };
+byId("page-size").onchange = event => { pageSize = Number(event.target.value) || 10; page = 0; draw(); };
 byId("previous").onclick = () => { page--; draw(); };
 byId("next").onclick = () => { page++; draw(); };
 byId("theme").onclick = () => {
     const root = document.documentElement;
     root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    writePref("auditTheme", root.dataset.theme);
+    syncThemeButton();
 };
 byId("lang").onchange = event => {
-    document.documentElement.lang = event.target.value;
+    const lang = event.target.value === "ru" ? "ru" : "en";
+    document.documentElement.lang = lang;
+    document.title = text("appTitle");
+    writePref("auditLanguage", lang);
+    byId("lang").setAttribute("aria-label", text("languageLabel"));
+    const nav = document.querySelector("main nav");
+    if (nav) nav.setAttribute("aria-label", text("workspacesLabel"));
     for (const node of document.querySelectorAll("[data-msg]")) node.textContent = text(node.dataset.msg);
+    syncThemeButton();
     refresh();
     drawPortableSources();
 };
@@ -265,13 +481,14 @@ initializePortableSources();
 initializePortableTemplates();
 const deepLink = new URLSearchParams(location.search);
 const linkedTheme = deepLink.get("theme");
-if (linkedTheme === "light" || linkedTheme === "dark") {
-    document.documentElement.dataset.theme = linkedTheme;
-}
+const savedTheme = readPref("auditTheme");
+document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme === "dark")
+    ? linkedTheme
+    : (savedTheme === "dark" ? "dark" : "light");
 const linkedLang = deepLink.get("lang");
-if (linkedLang === "en" || linkedLang === "ru") {
-    byId("lang").value = linkedLang;
-    byId("lang").onchange({target: byId("lang")});
-} else {
-    refresh();
-}
+const savedLang = readPref("auditLanguage");
+const initialLang = (linkedLang === "en" || linkedLang === "ru")
+    ? linkedLang
+    : (savedLang === "ru" ? "ru" : "en");
+byId("lang").value = initialLang;
+byId("lang").onchange({target: byId("lang")});

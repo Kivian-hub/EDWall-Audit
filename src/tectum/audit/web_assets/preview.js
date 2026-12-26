@@ -2,6 +2,10 @@
 
 const pvId = id => document.getElementById(id);
 const pvRu = {
+    Jobs: "Задания", "E16 review and export": "Согласование и экспорт E16",
+    "Audit pages": "Страницы аудита", Language: "Язык", "Sign out": "Выйти",
+    "EDWall · Audit Server — Extraction preview": "EDWall · Сервер аудита — Предпросмотр извлечения",
+    "Switch to dark theme": "Переключить на тёмную тему", "Switch to light theme": "Переключить на светлую тему",
     "Back to server": "Назад к серверу",
     "Skip to main content": "Перейти к содержимому",
     "Extraction preview": "Предпросмотр извлечения",
@@ -24,6 +28,11 @@ const pvRu = {
     "No templates in this scope": "В этой области шаблонов нет",
     "No deliveries in this scope": "В этой области поставок нет",
     "No originals in this delivery": "В этой поставке нет оригиналов",
+    "Signed in as author — you can register templates here. Extraction preview requires reader or operator.":
+        "Вы вошли как автор — здесь можно регистрировать шаблоны. Предпросмотр извлечения доступен ролям читателя и оператора.",
+    "Signed in as reviewer — extraction preview requires reader or operator.":
+        "Вы вошли как рецензент — предпросмотр извлечения доступен ролям читателя и оператора.",
+    "Loading...": "Загрузка...",
     "Loading templates": "Загрузка шаблонов", "Loading sources": "Загрузка источников",
     "Template registered": "Шаблон зарегистрирован",
     "Template already present": "Шаблон уже зарегистрирован",
@@ -34,7 +43,7 @@ const pvRu = {
     "Select a template, delivery and original first.": "Сначала выберите шаблон, поставку и оригинал.",
     "No fields were extracted.": "Поля не извлечены.",
     "Template version": "Версия шаблона", "Template SHA-256": "SHA-256 шаблона",
-    "Document kind": "Вид документа", "Delivery": "Поставка", "Original path": "Путь оригинала",
+    "Document kind": "Вид документа", "Original path": "Путь оригинала",
     author: "Автор", reviewer: "Рецензент", reader: "Читатель", operator: "Оператор",
 };
 
@@ -45,11 +54,26 @@ let pvResult = null, pvError = "", pvNoticeText = "", pvNoticeError = false;
 
 const pvTr = key => pvLanguage === "ru" ? (pvRu[key] ?? key) : key;
 
+function pvReadPref(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+function pvWritePref(key, value) {
+    try { localStorage.setItem(key, value); } catch {}
+}
+function pvSyncThemeButton() {
+    const isDark = document.documentElement.dataset.theme === "dark";
+    const btn = pvId("preview-theme");
+    btn.setAttribute("aria-pressed", String(isDark));
+    btn.setAttribute("aria-label", pvTr(isDark ? "Switch to light theme" : "Switch to dark theme"));
+}
+
 function pvSetNotice(text, error = false) {
     pvNoticeText = text;
     pvNoticeError = error;
-    pvId("preview-notice").textContent = text;
-    pvId("preview-notice").dataset.error = String(error);
+    const node = pvId("preview-notice");
+    node.textContent = text;
+    node.dataset.error = String(error);
+    node.setAttribute("role", error ? "alert" : "status");
 }
 
 async function pvRequest(path, options = {}) {
@@ -250,12 +274,20 @@ function pvDrawResult() {
 
 function pvApplyLanguage() {
     document.documentElement.lang = pvLanguage;
+    document.title = pvTr("EDWall · Audit Server — Extraction preview");
     for (const node of document.querySelectorAll("[data-i]")) node.textContent = pvTr(node.dataset.i);
+    for (const node of document.querySelectorAll("[data-i-aria]")) node.setAttribute("aria-label", pvTr(node.dataset.iAria));
+    pvSyncThemeButton();
     if (pvSession) pvId("preview-context").textContent =
         [pvSession.project, pvSession.scope, pvSession.name, pvTr(pvSession.role)].join(" · ");
     pvPopulateTemplates();
     pvPopulateDeliveries();
     pvPopulateSources();
+    if (pvSession?.role === "author") {
+        pvId("preview-role-note").textContent = pvTr("Signed in as author — you can register templates here. Extraction preview requires reader or operator.");
+    } else if (pvSession?.role === "reviewer") {
+        pvId("preview-role-note").textContent = pvTr("Signed in as reviewer — extraction preview requires reader or operator.");
+    }
     pvSetNotice(pvNoticeText, pvNoticeError);
     pvDrawResult();
 }
@@ -291,10 +323,24 @@ function pvBind() {
     pvId("preview-theme").onclick = () => {
         const root = document.documentElement;
         root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+        pvWritePref("auditTheme", root.dataset.theme);
+        pvSyncThemeButton();
     };
     pvId("preview-language").onchange = () => {
-        pvLanguage = pvId("preview-language").value;
+        pvLanguage = pvId("preview-language").value === "ru" ? "ru" : "en";
+        pvWritePref("auditLanguage", pvLanguage);
         pvApplyLanguage();
+    };
+    pvId("preview-logout").onclick = async () => {
+        try { await pvPost("/api/logout", {}); } catch {}
+        pvSession = null;
+        pvTemplates = pvDeliveries = pvSources = [];
+        pvResult = null; pvError = "";
+        pvId("preview-logout").hidden = true;
+        pvId("preview-signin").hidden = false;
+        pvId("preview-app").hidden = true;
+        pvId("preview-context").textContent = "";
+        pvSetNotice("");
     };
     pvId("preview-template").onchange = () => { pvUpdateTemplateSummary(); pvSetError(""); pvResult = null; pvDrawResult(); };
     pvId("preview-source").onchange = () => { pvUpdateSourceSummary(); };
@@ -333,30 +379,52 @@ function pvBind() {
 }
 
 async function pvBoot() {
+    const params = new URLSearchParams(location.search);
+    const linkedTheme = params.get("theme");
+    const linkedLang = params.get("lang");
+    document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme === "dark")
+        ? linkedTheme
+        : (pvReadPref("auditTheme") === "dark" ? "dark" : "light");
+    pvLanguage = (linkedLang === "en" || linkedLang === "ru")
+        ? linkedLang
+        : (pvReadPref("auditLanguage") === "ru" ? "ru" : "en");
+    pvId("preview-language").value = pvLanguage;
+    pvApplyLanguage();
     pvBind();
+    pvSetNotice(pvTr("Loading..."));
     try { pvSession = await pvRequest("/api/me"); }
     catch (error) {
         pvId("preview-signin").hidden = false;
         pvId("preview-app").hidden = true;
+        pvId("preview-logout").hidden = true;
         pvSetNotice(error.message, true);
         return;
     }
+    pvSetNotice("");
     pvId("preview-signin").hidden = true;
     pvId("preview-app").hidden = false;
+    pvId("preview-logout").hidden = false;
     pvId("preview-upload-form").hidden = pvSession.role !== "author";
+    const canExtract = pvSession.role === "reader" || pvSession.role === "operator";
+    pvId("preview-role-note").hidden = canExtract;
+    pvId("preview-run").disabled = !canExtract;
+    pvId("preview-refresh").disabled = !canExtract;
+    if (!canExtract) {
+        pvId("preview-role-note").textContent = pvTr(pvSession.role === "author"
+            ? "Signed in as author — you can register templates here. Extraction preview requires reader or operator."
+            : "Signed in as reviewer — extraction preview requires reader or operator.");
+    }
     pvId("preview-context").textContent =
         [pvSession.project, pvSession.scope, pvSession.name, pvTr(pvSession.role)].join(" · ");
     try {
-        await Promise.all([
-            pvLoadTemplates(),
-            pvLoadDeliveries().catch(error => {
-                if (error.status !== 403 || error.message !== "ACCESS_DENIED") throw error;
-                pvDeliveries = []; pvSources = [];
-                pvPopulateDeliveries();
-                pvPopulateSources();
-                pvSetNotice(error.message, true);
-            }),
-        ]);
+        await pvLoadTemplates();
+        if (canExtract) {
+            await pvLoadDeliveries();
+        } else {
+            pvDeliveries = []; pvSources = [];
+            pvPopulateDeliveries();
+            pvPopulateSources();
+        }
         pvDrawResult();
     } catch (error) {
         pvSetNotice(error.message, true);

@@ -1,0 +1,26 @@
+{
+  "revision": "STD-1",
+  "published": false,
+  "status": "synthetic-au6-l03-fixture-not-published",
+  "class_rules": [
+    {
+      "kind": "pump",
+      "field": "power",
+      "required": true,
+      "unit": "kW",
+      "exclusive_minimum": 0
+    }
+  ],
+  "cross_checks": [
+    {
+      "left": "loads.motor",
+      "right": "equipment.tag",
+      "kind": "motor",
+      "compare": [
+        "power",
+        "unit"
+      ],
+      "relation": "exact_numeric_and_unit"
+    }
+  ]
+}

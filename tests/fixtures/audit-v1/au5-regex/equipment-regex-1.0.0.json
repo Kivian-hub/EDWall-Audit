@@ -1,0 +1,17 @@
+{
+  "id": "equipment-regex",
+  "version": "1.0.0",
+  "documentKind": "load-report",
+  "documentPattern": "^EDWALL AU-5 SYNTHETIC LOAD REPORT$",
+  "recordPattern": "^LOAD[ \\t]+(?P<factId>F-[0-9]{3})[ \\t]+(?P<equipment>EQ-[0-9]{2})[ \\t]+POWER=(?P<power>[0-9]+)[ \\t]+UNIT=(?P<unit>[A-Za-z]+)[ \\t]+CELL=(?P<reportedCell>[A-Z]+[0-9]+)[ \\t]*$",
+  "flags": [
+    "MULTILINE"
+  ],
+  "fields": [
+    "equipment",
+    "power"
+  ],
+  "key": [
+    "equipment"
+  ]
+}

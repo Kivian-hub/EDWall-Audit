@@ -7,7 +7,7 @@ from tectum.audit import ps01_profile
 from tectum.audit.job_lock import WorkerActive
 from tectum.audit.server import AuditServer
 
-INPUT = (Path(__file__).resolve().parents[3] / "legacy" / "impact-1.2" / "Tectum-Impact-1.2"
+INPUT = (Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "audit-v1"
          / "contracts" / "input" / "data")
 
 

@@ -35,7 +35,7 @@ PKG = "http://schemas.openxmlformats.org/package/2006"
 
 
 def template(version="1.1.0"):
-    return json.loads((ROOT / "verification" / "fixtures" / "au5-xlsx" /
+    return json.loads((ROOT / "tests" / "fixtures" / "audit-v1" / "au5-xlsx" /
                        f"equipment-two-row-{version}.json").read_text(encoding="utf-8"))
 
 

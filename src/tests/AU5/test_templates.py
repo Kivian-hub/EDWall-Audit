@@ -163,7 +163,7 @@ def test_registry_versions_are_immutable_and_persistent(tmp_path):
 def test_probe_template_schema_is_accepted_by_product_validator():
     root = Path(__file__).resolve().parents[3]
     for version in ("1.0.0", "1.1.0"):
-        data = json.loads((root / "verification/fixtures/au5-json" /
+        data = json.loads((root / "tests/fixtures/audit-v1/au5-json" /
                            f"equipment-power-{version}.json").read_text(encoding="utf-8"))
         validate_template(data)
         assert template_sha256(data)
