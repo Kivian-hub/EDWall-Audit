@@ -44,14 +44,14 @@ function initializeModelInbox() {
         invalidate();
         byId("scope").value = model.scope;
         byId("asOf").value = asOf;
-        byId("sourceSheet").value = "";
-        byId("rightSheet").value = "Tag Register";
         choose("source", sourceFile);
         choose("right", model.file);
         choose("profile", saved);
         loaded = model;
         if (!works) loaded.countFile = sourceFile;
         restored = settings;
+        restoreSheets(settings.inputSelection);
+        byId("rightSheet").value = "Tag Register";
         report = result;
         handover.bind(handover.snapshot());
         byId("filter").value = "all";

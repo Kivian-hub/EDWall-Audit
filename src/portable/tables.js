@@ -84,7 +84,7 @@ function workbookTarget(link) {
     return path;
 }
 
-async function readWorksheet(bytes, name, requested, model = false) {
+async function openWorkbook(bytes) {
     const member = readZip(bytes);
     async function xml(path) {
         const text = decoder.decode(await member(path));
@@ -94,8 +94,13 @@ async function readWorksheet(bytes, name, requested, model = false) {
         return parsed.documentElement;
     }
     const workbook = await xml("xl/workbook.xml");
-    const sheets = xmlChildren(xmlChildren(workbook, "sheets")[0], "sheet")
-        .filter(sheet => !requested || sheet.getAttribute("name") === requested);
+    const sheets = xmlChildren(xmlChildren(workbook, "sheets")[0], "sheet");
+    return {sheets, xml, member};
+}
+
+async function readWorksheet(bytes, name, requested, model = false) {
+    const {sheets: all, xml, member} = await openWorkbook(bytes);
+    const sheets = all.filter(sheet => !requested || sheet.getAttribute("name") === requested);
     if (sheets.length !== 1) throw new Error("SELECT_SHEET");
     const links = [...(await xml("xl/_rels/workbook.xml.rels")).children];
     const sheetId = sheets[0].getAttributeNS(relNS, "id");

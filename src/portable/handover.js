@@ -141,6 +141,7 @@ function initializeHandover() {
         field("receipt").hidden = !receipt;
         field("proof").hidden = !packet;
         field("proof").textContent = packet ? "SHA-256 · " + packet.sha256 : "";
+        field("panel").hidden = !report && !message;
         status("handover-status", message);
     }
     function clear() {

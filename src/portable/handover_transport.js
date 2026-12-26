@@ -1,7 +1,7 @@
 "use strict";
 
 function handoverInSuite() {
-    return /\/Apps\/Audit\/EDWall-Audit-Portable-0\.1\.0rc[67]\/[^/]+$/i.test(location.pathname);
+    return /\/Apps\/Audit\/EDWall-Audit-Portable-0\.1\.0rc[678]\/[^/]+$/i.test(location.pathname);
 }
 
 function openHandoverSession({onThread, onReceipt, onError, onComment, fresh}) {

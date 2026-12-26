@@ -9,7 +9,7 @@ const {createHash} = require("node:crypto");
 const {chromium} = require("playwright");
 
 const work = process.argv[2];
-const app = path.join(work, "Apps", "Audit", "EDWall-Audit-Portable-0.1.0rc7", "Audit-Portable.html");
+const app = path.join(work, "Apps", "Audit", "EDWall-Audit-Portable-0.1.0rc8", "Audit-Portable.html");
 const receiver = path.join(work, "Apps", "Handover", "Handover.html");
 const sha = value => createHash("sha256").update(value).digest("hex");
 const upload = (name, body) => ({name, mimeType: "text/plain", buffer: Buffer.from(body)});

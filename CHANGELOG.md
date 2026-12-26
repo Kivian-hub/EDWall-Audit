@@ -1,5 +1,9 @@
 # Changelog and release notes — EDWall Audit
 
+## 0.1.0rc8 · 2026-12-27
+
+Choose a worksheet beside each XLSX. The only sheet is selected automatically. For multiple assignment files, keep the saved profile and file order together. CSV has no worksheet selector. Download results, compare detail CSV or send to Handover after calculation. Select a row to inspect evidence. The profile, totals and exchange format remain unchanged.
+
 ## 0.1.0rc7 (2026-12-26)
 
 - Select Atlas or EIMS independently of the system, light or dark theme. Use the same controls in Portable, jobs, extraction preview and E16. The English and Russian interfaces share these preferences.

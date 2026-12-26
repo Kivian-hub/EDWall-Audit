@@ -33,12 +33,16 @@
 
 Portable checks require the source and assignment files. Historical acceptance checks also require their original external evidence. See [test groups](TEST-INPUTS.md).
 
+## 0.1.0rc8 · Working with this update
+
+Choose a worksheet beside each XLSX. The only sheet is selected automatically. For multiple assignment files, keep the saved profile and file order together. CSV has no worksheet selector. Download results, compare detail CSV or send to Handover after calculation. Select a row to inspect evidence. The profile, totals and exchange format remain unchanged.
+
 ## Quickstart
 
-[Audit 0.1.0rc7 downloads](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v0.1.0-rc.7) · [Suite with the other modules](https://github.com/Kivian-hub/EDWall-Hub/releases/tag/v0.3.4)
+[Audit 0.1.0rc8 downloads](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v0.1.0-rc.8) · [Suite with the other modules](https://github.com/Kivian-hub/EDWall-Hub/releases/tag/v0.3.5)
 
-- For local files, extract **EDWall-Audit-Portable-0.1.0rc7.zip** and open **Audit-Portable.html** with Chrome or Edge. Keep the Suite directories together for direct transfers.
-- For accounts, job history and E16 decisions, extract **EDWall-Audit-Server-0.1.0rc7.zip**. Follow the enclosed offline installation steps for the two wheels.
+- For local files, extract **EDWall-Audit-Portable-0.1.0rc8.zip** and open **Audit-Portable.html** with Chrome or Edge. Keep the Suite directories together for direct transfers.
+- For accounts, job history and E16 decisions, extract **EDWall-Audit-Server-0.1.0rc8.zip**. Follow the enclosed offline installation steps for the two wheels.
 
 ### Choose your workspace
 

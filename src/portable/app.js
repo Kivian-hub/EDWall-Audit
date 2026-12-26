@@ -6,7 +6,7 @@ const ru = {
     skipToContent: "Перейти к содержимому",
     source: "Исходные CSV или XLSX", right: "Назначения CSV или XLSX",
     sourceSheet: "Лист исходных данных", rightSheet: "Лист назначений",
-    rightSheetHint: "Имя одного листа или JSON-массив для нескольких файлов назначений.",
+    downloads: "Скачать результаты",
     profile: "Сохранённый профиль JSON",
     scope: "Область", asOf: "Дата и время (UTC)", run: "Рассчитать", saveProfile: "Сохранить профиль",
     saveReport: "Скачать сверку", saveDetails: "Скачать детали CSV",
@@ -52,7 +52,7 @@ const ru = {
     previewField: "Поле", previewValue: "Значение", previewLocator: "Локатор",
 };
 const en = Object.fromEntries([...document.querySelectorAll("[data-msg]")].map(node => [node.dataset.msg, node.textContent]));
-Object.assign(en, {unique: "Unique", allocated: "Allocated", ambiguous: "Ambiguous", unassigned: "Unassigned", loading: "Calculating…",
+Object.assign(en, {sourceSheet:"Source worksheet", rightSheet:"Assignments worksheet", unique: "Unique", allocated: "Allocated", ambiguous: "Ambiguous", unassigned: "Unassigned", loading: "Calculating…",
     MATCH: "Detail view matches", VIEW_MISMATCH: "Detail view mismatch", defaultProfile: "PS-01 profile",
     approvalBlocked: "Approval blocked", calculated: "Calculation complete", SELECT_TABLE: "Select a table up to 32 MiB",
     SELECT_SHEET: "Specify the worksheet", SOURCE_HASH_MISMATCH: "Source file hash changed",
@@ -133,8 +133,9 @@ function draw() {
     handover.rowChanged();
     const rows = report?.reconciliation.contributions ?? [];
     const needle = byId("key-filter").value.trim().toLowerCase();
-    const visible = rows.filter(row => {
-        if (byId("filter").value !== "all" && ["unique", "allocated"].includes(row.distribution)) return false;
+    const all = byId("filter").value === "all";
+    const visible = all && !needle ? rows : rows.filter(row => {
+        if (!all && ["unique", "allocated"].includes(row.distribution)) return false;
         if (needle && !row.id.toLowerCase().includes(needle) && !String(row.distribution).toLowerCase().includes(needle)) return false;
         return true;
     });
@@ -149,9 +150,12 @@ function draw() {
         button.textContent = row.id;
         button.setAttribute("aria-pressed", String(selected === row.id));
         button.onclick = () => {
+            for (const item of tbody.querySelectorAll("button"))
+                item.setAttribute("aria-pressed", String(item === button));
             selected = row.id;
-            draw();
-            byId("register").querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
+            handover.rowChanged();
+            displayEvidence(row.locators);
+            button.focus({preventScroll:true});
         };
         const key = document.createElement("span");
         key.className = "print-value";
@@ -183,10 +187,17 @@ function draw() {
     const review = byId("review-assignments");
     review.hidden = !rows.some(row => !["unique", "allocated"].includes(row.distribution));
     const activeLocators = visible.find(row => row.id === selected)?.locators;
+    displayEvidence(activeLocators);
+}
+
+function displayEvidence(activeLocators) {
+    byId("evidence-panel").hidden = !activeLocators;
     byId("evidence").textContent = activeLocators ? activeLocators.join("\n") : text("noEvidence");
 }
 
 function refresh() {
+    byId("reconciliation-page").classList.toggle("has-results", !!report);
+    for (const id of ["result-files", "comparison-panel"]) byId(id).hidden = !report;
     modelInbox.paint();
     handover.paint();
     profileLabel();
@@ -210,8 +221,7 @@ function invalidate() {
         const input = byId(id);
         if (input.getAttribute("aria-describedby") === "run-status") {
             input.removeAttribute("aria-invalid");
-            if (id === "rightSheet") input.setAttribute("aria-describedby", "rightSheet-hint");
-            else input.removeAttribute("aria-describedby");
+            input.removeAttribute("aria-describedby");
         }
     }
     revision++;
@@ -271,7 +281,7 @@ async function restoreProfile(file) {
     invalidate();
     restored = null;
     const current = revision;
-    if (!file) return refresh();
+    if (!file) { restoreSheets(null); return refresh(); }
     try {
         if (file.size > 1048576) throw new Error("INVALID_PROFILE");
         const saved = JSON.parse(await file.text());
@@ -282,11 +292,11 @@ async function restoreProfile(file) {
         if (Object.hasOwn(restored, "asOf") && !validAuditUtc(restored.asOf)) {
             throw new Error("INVALID_PROFILE_DATE");
         }
-        if (restored.inputSelection) {
-            byId("sourceSheet").value = restored.inputSelection.sourceSheet ?? "";
-            const sheets = restored.inputSelection.rightSheets;
-            byId("rightSheet").value = sheets.length > 1 ? JSON.stringify(sheets) : sheets[0] ?? "";
-        }
+        const sheetName = value => value === null || typeof value === "string";
+        if (restored.inputSelection && (!sheetName(restored.inputSelection.sourceSheet) ||
+            !Array.isArray(restored.inputSelection.rightSheets) || !restored.inputSelection.rightSheets.every(sheetName)))
+            throw new Error("INVALID_PROFILE");
+        restoreSheets(restored.inputSelection);
         if (typeof restored.scope === "string") byId("scope").value = restored.scope;
         if (typeof restored.asOf === "string") byId("asOf").value = restored.asOf;
     } catch (error) {
@@ -311,7 +321,7 @@ async function calculate() {
     invalidate();
     setRunning(true);
     const current = revision;
-    const selection = handover.snapshot();
+
     runMessage = {text: "loading"};
     refresh();
     try {
@@ -322,6 +332,17 @@ async function calculate() {
         const rightFiles = [...byId("right").files];
         if (!byId("source").files.length) throw new Error("NEED_SOURCE");
         if (!rightFiles.length) throw new Error("NEED_ASSIGNMENTS");
+        await awaitSheets();
+        if (current !== revision) return;
+        const selection = handover.snapshot();
+        const missing = document.querySelector("#source-sheets select:has(option:checked[value='']), #right-sheets select:has(option:checked[value=''])");
+        if (missing) {
+            setRunning(false);
+            runMessage = {text: "SELECT_SHEET", tone: "error"};
+            refresh();
+            missing.focus();
+            return;
+        }
         const rightSheet = byId("rightSheet").value;
         const sheets = rightFiles.length <= 1 ? [rightSheet || null] :
             rightSheet ? JSON.parse(rightSheet) : rightFiles.map(() => null);
@@ -347,7 +368,7 @@ async function calculate() {
         const code = error instanceof SyntaxError ? "WORKSHEET_MISMATCH" : error.message;
         runMessage = {text: code, tone: "error"};
         const field = new Map([["NEED_SOURCE", "source"], ["NEED_ASSIGNMENTS", "right"],
-            ["WORKSHEET_MISMATCH", "rightSheet"], ["INVALID_PROFILE", "profile"],
+            ["WORKSHEET_MISMATCH", "right"], ["INVALID_PROFILE", "profile"],
             ["INVALID_SCOPE_OR_DATE", byId("scope").value.trim() ? "asOf" : "scope"]]).get(code);
         if (field) return markError(field);
     }
@@ -386,7 +407,11 @@ function saveFile(name, value, type = "application/json") {
 
 for (const id of ["source", "right", "sourceSheet", "rightSheet", "scope", "asOf"]) {
     const field = byId(id);
-    field.addEventListener(field.type === "file" ? "change" : "input", invalidate);
+    field.addEventListener(field.type === "file" ? "change" : "input", () => {
+        invalidate();
+        if (id === "source") updateSheets(id, [restored?.inputSelection?.sourceSheet]);
+        if (id === "right") updateSheets(id, restored?.inputSelection?.rightSheets);
+    });
 }
 byId("asOf").addEventListener("change", () => {
     if (!validAuditUtc(byId("asOf").value.trim())) {
@@ -464,7 +489,6 @@ byId("lang").onchange = event => {
     const nav = document.querySelector("main nav");
     if (nav) nav.setAttribute("aria-label", text("workspacesLabel"));
     for (const node of document.querySelectorAll("[data-msg]")) node.textContent = text(node.dataset.msg);
-    byId("rightSheet").placeholder = lang === "ru" ? 'Лист1 или ["Лист1","Лист2"]' : 'Sheet1 or ["Sheet1","Sheet2"]';
     appearanceLabels();
     refresh();
     drawPortableSources();

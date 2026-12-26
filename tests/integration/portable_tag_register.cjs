@@ -89,10 +89,15 @@ async function main() {
         await page.goto(pathToFileURL(file("Audit.html")).href);
         await page.setInputFiles("#source", file("Work.csv"));
         await page.setInputFiles("#right", file("Model.xlsx"));
+        await page.waitForSelector("#right-sheet-0");
+        assert.equal(await page.inputValue("#right-sheet-0"), "Tag Register");
+        assert.equal(await page.isVisible("#source-sheets"), false);
+        assert.equal(await page.isVisible("#result-files"), false);
         await page.setInputFiles("#profile", file("profile.json"));
         await page.locator("#profile-note").filter({hasText: "Model"}).waitFor();
         await page.click("#run");
         await page.waitForSelector("#handover-save:enabled");
+        assert.equal(await page.isVisible("#result-files"), true);
         const [download] = await Promise.all([page.waitForEvent("download"), page.click("#handover-save")]);
         const {payload} = JSON.parse(await fs.readFile(await download.path(), "utf8"));
         assert.equal(payload.rows[0].recipients[0].recipient, '["Глобальный & 1201"]');

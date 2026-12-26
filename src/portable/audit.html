@@ -135,6 +135,18 @@ input::placeholder { color: var(--muted); opacity: 1; }
 }
   [aria-invalid=true] { outline: 2px solid var(--bad); outline-offset: 2px; }
 /* APPEARANCE */
+#result-files summary { min-height:44px; padding-block:10px; cursor:pointer; font-weight:600 }
+#source-sheets, #right-sheets { min-width:0; overflow-wrap:anywhere }
+@media screen { #reconciliation-page:not(.has-results) > .layout { grid-template-columns:minmax(0,1fr); max-width:68rem } }
+@media screen and (min-width:680px) {
+  .workbook-inputs { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start }
+  .workbook-inputs label:has(#profile) { grid-column:1 / -1 }
+  #source-sheets { grid-column:1 }
+  #right-sheets { grid-column:2 }
+}
+.workbook-inputs select { width:100%; min-width:0 }
+
+
 </style>
 </head>
 <body>
@@ -180,11 +192,11 @@ input::placeholder { color: var(--muted); opacity: 1; }
           </div>
         </section>
         <h2 data-msg="inputs">Inputs and profile</h2>
-        <div class="inputs">
+        <div class="inputs workbook-inputs">
           <label><span data-msg="source">Source CSV or XLSX</span><input type="file" id="source" accept=".csv,.xlsx"></label>
           <label><span data-msg="right">Assignments CSV or XLSX</span><input type="file" id="right" accept=".csv,.xlsx" multiple></label>
-          <label><span data-msg="sourceSheet">Source worksheet</span><input type="text" id="sourceSheet"></label>
-          <label><span data-msg="rightSheet">Assignments worksheet</span><input type="text" id="rightSheet" placeholder='Sheet1 or ["Sheet1","Sheet2"]' aria-describedby="rightSheet-hint"><small id="rightSheet-hint" class="hint" data-msg="rightSheetHint">Single sheet name, or JSON array matching multiple assignment files.</small></label>
+          <input type="hidden" id="sourceSheet"><input type="hidden" id="rightSheet">
+          <div id="source-sheets" hidden></div><div id="right-sheets" hidden></div>
           <label><span data-msg="profile">Saved profile JSON</span><input type="file" id="profile" accept=".json"></label>
           <label><span data-msg="scope">Scope</span><input type="text" id="scope" value="PS-01"></label>
           <label><span data-msg="asOf">As of (UTC)</span><input type="text" id="asOf" placeholder="YYYY-MM-DDTHH:MM:SSZ"></label>
@@ -194,17 +206,21 @@ input::placeholder { color: var(--muted); opacity: 1; }
         <div class="actions commands">
           <button id="run" type="button" class="primary" data-msg="run">Calculate</button>
           <button id="cancel-run" type="button" data-msg="cancelRun" hidden>Cancel</button>
+        </div>
+        <details id="result-files" hidden><summary data-msg="downloads">Download results</summary>
+        <div class="actions commands">
           <button id="save-profile" type="button" data-msg="saveProfile" disabled>Save profile</button>
           <button id="save-report" type="button" data-msg="saveReport" disabled>Download reconciliation</button>
           <button id="save-details" type="button" data-msg="saveDetails" disabled>Download detail CSV</button>
           <button id="save-measures" type="button" data-msg="saveMeasures" disabled>Download measures</button>
         </div>
+        </details>
         <progress id="run-progress" max="100" hidden aria-labelledby="run-status"></progress>
         <span id="run-percent" aria-hidden="true"></span>
         <p id="run-status" role="status"></p>
         <button id="review-assignments" type="button" data-msg="reviewAssignments" hidden>Review assignments</button>
       </section>
-      <section id="handover-panel" class="panel" aria-labelledby="handover-heading">
+      <section id="handover-panel" hidden class="panel" aria-labelledby="handover-heading">
         <h2 id="handover-heading" data-msg="handoverHeading">Handover Portable</h2>
         <p id="handover-summary" aria-live="polite"></p>
         <p class="hint" data-msg="handoverLimit">Sends the full reconciliation and recipients for review. This does not issue E16 or record customer approval.</p>
@@ -291,14 +307,14 @@ input::placeholder { color: var(--muted); opacity: 1; }
       </section>
     </div>
     <aside>
-      <section class="panel">
+      <section class="panel" id="comparison-panel" hidden>
         <h2 data-msg="view">Compare a detail view</h2>
         <label><span data-msg="viewFile">Detail CSV</span><input type="file" id="view" accept=".csv" disabled></label>
         <p id="view-status" role="status"></p>
         <pre id="differences"></pre>
         <button id="save-comparison" type="button" data-msg="saveComparison" disabled>Download comparison</button>
       </section>
-      <section class="panel">
+      <section class="panel" id="evidence-panel" hidden>
         <h2 data-msg="evidence">Source evidence</h2>
         <pre id="evidence"></pre>
       </section>
