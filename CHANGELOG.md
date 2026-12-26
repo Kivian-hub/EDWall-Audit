@@ -1,6 +1,13 @@
 # Changelog and release notes — EDWall Audit
 
-## Unreleased — audit remediation (post `v0.1.0-ew08-rc.3`)
+## 0.1.0rc4 (2026-12-26)
+
+- Reject contradictory active object classes, empty checked values and missing or invalid original locators before reserving an E11 revision. Recheck selected rows in pending drafts before publishing E16. Previously issued archives retain their original bytes.
+- Return complete access-denied responses for large bounded uploads on Windows.
+- Open Server entry links with query parameters and carry the requested language and theme between pages.
+- The Portable HTML is unchanged. The Server still requires edwall-contracts 0.1.3.
+
+## Previous audit remediation (post `v0.1.0-ew08-rc.3`)
 
 **Status:** private pre-release / training-structural candidate; not production-accepted or certified.
 

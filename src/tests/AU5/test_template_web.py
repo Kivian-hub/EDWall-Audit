@@ -264,5 +264,16 @@ def test_preview_ui_assets_are_routed_and_api_still_requires_auth(web):
     status, content_type, style = raw_get("/preview.css")
     assert status == 200 and content_type.startswith("text/css")
     assert ".preview-summary" in style
+    for route in ("/", "/preview", "/preview.html", "/e16"):
+        status, content_type, _ = raw_get(route + "?lang=ru&theme=dark")
+        assert status == 200 and content_type.startswith("text/html")
+    assert raw_get("/api/me?lang=ru&theme=dark")[0] == 401
     status, _, body = raw_get("/api/templates")
     assert status == 401 and "SIGN_IN_REQUIRED" in body
+
+
+def test_forbidden_large_e16_submission_returns_complete_json(web):
+    token = login(web, "reader")
+    status, result = call(web, "POST", "/api/e16", token, {"E11": "A" * 1_200_000})
+    assert status == 403 and result["error"] == "ACCESS_DENIED"
+    assert web["workspace"].e16.list() == []

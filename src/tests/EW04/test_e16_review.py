@@ -124,3 +124,42 @@ def test_recipient_pin_is_independent_of_request_and_fails_closed(review_case):
         pinned("e" * 64).review(draft["id"], {
             "approved": [0], "reason": "Test", "outcome": "publish"}, "reviewer")
     assert registry.get(draft["id"])["decision"] is None
+
+
+@pytest.mark.parametrize("change,error", [
+    ({"value": " "}, "E16_EMPTY_VALUE"),
+    ({"evidence": {"locator": 7}}, "E16_ORIGINAL_REQUIRED"),
+    ({"evidence": None}, "E16_ORIGINAL_REQUIRED"),
+    ({"evidence": {"locator": "data/input.csv#  ", "fileSha256": sha256(ORIGINAL).hexdigest()}},
+     "E16_ORIGINAL_REQUIRED"),
+    ({"classId": "motor", "propertyId": "speed"}, "E16_OBJECT_CLASS_CONFLICT"),
+])
+def test_invalid_source_cannot_reserve_revision(review_case, change, error):
+    registry, inputs = review_case
+    rows = [observation("P-01"), observation("P-01") | change]
+    with pytest.raises(ValueError, match=error):
+        registry.submit(inputs | {"E11": envelope("E11", "OBS", ["STD"], rows)}, "author")
+    assert registry.list() == []
+    assert registry.submit(inputs, "author")["decision"] is None
+
+
+def test_pending_legacy_draft_rechecked_before_new_release(review_case):
+    registry, inputs = review_case
+    draft = registry.submit(inputs, "author")
+    key = draft["id"]
+    with registry.store.db(write=True) as db:
+        record = json.loads(db.execute("SELECT record FROM e16_review WHERE id=?", (key,)).fetchone()[0])
+        record["observations"][0]["candidate"]["value"] = " "
+        db.execute("UPDATE e16_review SET record=? WHERE id=?", (json.dumps(record), key))
+    with pytest.raises(ValueError, match="E16_EMPTY_VALUE"):
+        registry.review(key, {"approved": [0], "reason": "Review", "outcome": "publish"}, "reviewer")
+    assert registry.get(key)["decision"] is None
+    with pytest.raises(ValueError, match="E16_NOT_PUBLISHED"):
+        registry.archive(key)
+
+
+def test_non_checked_blank_is_retained_for_review_only(review_case):
+    registry, inputs = review_case
+    rows = [observation("P-01", status="candidate") | {"value": ""}, observation("P-02")]
+    draft = registry.submit(inputs | {"E11": envelope("E11", "OBS", ["STD"], rows)}, "author")
+    assert [item["eligible"] for item in draft["observations"]] == [False, True]

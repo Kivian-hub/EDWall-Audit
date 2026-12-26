@@ -32,6 +32,8 @@ const ru = {
     "Record changes requested for this E16 submission?": "Зафиксировать запрос исправлений для этой подачи E16?",
     E16_CONTRACTS_REQUIRED: "Подключите закреплённую версию Contracts",
     E16_INVALID_OBSERVATION: "Неверный формат наблюдения E11",
+    E16_OBJECT_CLASS_CONFLICT: "Для одного объекта указаны разные классы. Исправьте исходные данные.",
+    E16_EMPTY_VALUE: "Для проверенного атрибута не указано значение.",
     E16_ORIGINAL_REQUIRED: "Оригинал отсутствует или отличается от описи",
     E16_INPUT_SCOPE_OR_COMPLETENESS: "Не совпадает область проекта или пакет неполон",
     E16_REVISION_CONFLICT: "Для этой ревизии уже записаны другие данные или решение",
@@ -48,6 +50,9 @@ const ru = {
 const enErrorNotes = {
     INVALID_BODY_SIZE: "Files exceed the request size limit",
     STALE_JOB_REVISION: "Revision is stale; refresh and try again",
+    E16_OBJECT_CLASS_CONFLICT: "An object has conflicting classes. Correct the source data.",
+    E16_EMPTY_VALUE: "A checked attribute is missing its value.",
+    E16_ORIGINAL_REQUIRED: "The original file or its source locator is missing or invalid.",
     E16_INVALID_ENVELOPE: "Invalid E04 or E11 envelope structure",
     E16_INVALID_REVIEW: "Invalid E16 review payload",
     E16_CONTRACTS_REQUIRED: "EDWall Contracts package is required for E16",
@@ -230,6 +235,8 @@ async function refresh() {
 const params = new URLSearchParams(location.search);
 const linkedLang = params.get("lang");
 const linkedTheme = params.get("theme");
+if (linkedLang === "en" || linkedLang === "ru") writePref("auditLanguage", linkedLang);
+if (linkedTheme === "dark" || linkedTheme === "light") writePref("auditTheme", linkedTheme);
 byId("language").value = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang
     : (readPref("auditLanguage") === "ru" ? "ru" : "en");

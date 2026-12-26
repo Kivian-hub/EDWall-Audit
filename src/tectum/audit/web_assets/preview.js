@@ -382,6 +382,8 @@ async function pvBoot() {
     const params = new URLSearchParams(location.search);
     const linkedTheme = params.get("theme");
     const linkedLang = params.get("lang");
+    if (linkedLang === "en" || linkedLang === "ru") pvWritePref("auditLanguage", linkedLang);
+    if (linkedTheme === "dark" || linkedTheme === "light") pvWritePref("auditTheme", linkedTheme);
     document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme === "dark")
         ? linkedTheme
         : (pvReadPref("auditTheme") === "dark" ? "dark" : "light");

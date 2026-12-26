@@ -465,6 +465,8 @@ document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme
     ? linkedTheme
     : (savedTheme === "dark" ? "dark" : "light");
 const linkedLang = deepLink.get("lang");
+if (linkedLang === "en" || linkedLang === "ru") writePref("auditLanguage", linkedLang);
+if (linkedTheme === "dark" || linkedTheme === "light") writePref("auditTheme", linkedTheme);
 const savedLang = readPref("auditLanguage");
 byId("language").value = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang

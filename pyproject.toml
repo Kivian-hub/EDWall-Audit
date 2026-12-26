@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "edwall-audit"
-version = "0.1.0rc3"
+version = "0.1.0rc4"
 description = "EDWall Audit — deterministic source extraction, revision ledger, reconciliation, and E16 review"
 readme = "README.md"
 license = "Apache-2.0"

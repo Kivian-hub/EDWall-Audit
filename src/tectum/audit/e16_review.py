@@ -30,6 +30,19 @@ def reference(packet):
             "revision": packet.revision, "kind": packet.kind, "manifestSha256": packet.manifest_sha256}
 
 
+def _check_handover_rows(rows):
+    """Keep one class per object and never turn a missing value into an agreement."""
+    classes = {}
+    for row in rows:
+        if row["status"] == "rejected":
+            continue
+        if classes.setdefault(row["objectId"], row["classId"]) != row["classId"]:
+            raise ValueError("E16_OBJECT_CLASS_CONFLICT")
+        if row["status"] in ("checked", "agreed") and "value" in row:
+            if not isinstance(row["value"], str) or not row["value"].strip():
+                raise ValueError("E16_EMPTY_VALUE")
+
+
 def prepare_observations(packed, packet, members):
     rows = json.loads(packed)["observations"]
     if not 0 < len(rows) <= MAX_OBSERVATIONS:
@@ -46,9 +59,11 @@ def prepare_observations(packed, packet, members):
                 or row.get("decisionId") is not None):
             raise ValueError("E16_INVALID_OBSERVATION")
         evidence = row["evidence"]
+        if not isinstance(evidence, dict) or not isinstance(evidence.get("locator"), str):
+            raise ValueError("E16_ORIGINAL_REQUIRED")
         locator = evidence["locator"]
         path, separator, position = locator.partition("#")
-        if (path == PAYLOAD or not separator or not position or path not in members
+        if (path == PAYLOAD or not separator or not position.strip() or path not in members
                 or evidence.get("fileSha256") != hashes[path]):
             raise ValueError("E16_ORIGINAL_REQUIRED")
         candidate = {key: row[key] for key in {"objectId", "classId", "status"} | fields}
@@ -58,6 +73,7 @@ def prepare_observations(packed, packet, members):
                else (row["objectId"], row["propertyId"]))
         candidates.append({"index": index, "key": key, "sourceLocator": locator, "candidate": candidate})
     build_local_projection([row["candidate"] for row in candidates], purpose="E11")
+    _check_handover_rows(row["candidate"] for row in candidates)
     counts = Counter(tuple(row["key"]) for row in candidates if row["candidate"]["status"] != "rejected")
     for entry in candidates:
         candidate = entry["candidate"]
@@ -71,6 +87,9 @@ def export_package(record, decision, inspect):
     approved = set(decision["approved"])
     candidates = [row["candidate"] | {"status": "agreed", "decisionId": decision["id"]}
                   if row["index"] in approved else row["candidate"] for row in record["observations"]]
+    # Drafts can predate the intake guard. Validate the selected rows again
+    # before persisting a decision, without rewriting any existing archive.
+    _check_handover_rows(row for row in candidates if row["status"] == "agreed")
     payload = to_contracts_payload(build_local_projection(candidates, purpose="E16"))
     files = {PAYLOAD: encode(payload).encode(), "data/review.json": encode(decision).encode()}
     parent = record["observationsPin"]

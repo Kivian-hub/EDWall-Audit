@@ -291,6 +291,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(413, "INVALID_BODY_SIZE")
         if self.headers.get_content_type() != "application/json":
             raise Refused(415, "JSON_REQUIRED")
+        self._body_read = True
         result = json.loads(self.rfile.read(size))
         if not isinstance(result, dict):
             raise ValueError("JSON_OBJECT_REQUIRED")
@@ -303,6 +304,7 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(403, "ACCESS_DENIED")
         if post and self.headers.get("Origin") != origin:
             raise Refused(403, "ACCESS_DENIED")
+        self._origin_checked = True
         route = self.path
         assets = {"/": ("index.html", "text/html"), "/preview": ("preview.html", "text/html"),
                   "/e16": ("e16.html", "text/html"), "/e16.js": ("e16.js", "text/javascript"),
@@ -314,8 +316,9 @@ class Handler(BaseHTTPRequestHandler):
                   "/sources.js": ("sources.js", "text/javascript")}
         if not post and route == "/favicon.ico":
             return self.send(204, b"", "image/x-icon")
-        if not post and route in assets:
-            name, content_type = assets[route]
+        asset_path = route.partition("?")[0]
+        if not post and asset_path in assets:
+            name, content_type = assets[asset_path]
             return self.send(200, (ASSETS / name).read_bytes(), content_type + "; charset=utf-8")
         if post and route == "/api/login":
             token = workspace.login(self.payload())
@@ -496,6 +499,19 @@ class Handler(BaseHTTPRequestHandler):
         try:
             self.dispatch(post)
         except Refused as exc:
+            # A role check precedes JSON parsing. Closing a Windows socket with
+            # unread upload bytes can reset it before the client sees the 403.
+            if (post and exc.status == 403 and getattr(self, "_origin_checked", False)
+                    and not getattr(self, "_body_read", False) and not self.headers.get("Expect")):
+                length = self.headers.get("Content-Length", "")
+                if length.isascii() and length.isdecimal() and len(length) <= 9:
+                    remaining = int(length)
+                    if 0 < remaining <= MAX_BODY:
+                        while remaining:
+                            chunk = self.rfile.read(min(remaining, 65536))
+                            if not chunk:
+                                break
+                            remaining -= len(chunk)
             self.reply({"error": exc.code}, exc.status)
         except PermissionError as exc:
             if str(exc) == "E16_SELF_REVIEW":
