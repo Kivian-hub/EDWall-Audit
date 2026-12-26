@@ -77,6 +77,8 @@ aside section + section { margin-top: 16px; }
 .review-thread li p, .review-thread li button { white-space: pre-wrap; unicode-bidi: plaintext; }
 .review-thread li button { max-width: 100%; overflow-wrap: anywhere; }
 @media print { .review-thread { display: none; } }
+#handover-compose { margin-top: 16px; }
+#handover-compose .actions { margin-top: 8px; }
 #handover-reply { width: 100%; font: inherit; resize: vertical; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); }
 #handover-import { margin-top: 12px; }
 #handover-import label { margin-top: 8px; }
@@ -226,7 +228,8 @@ input::placeholder { color: var(--muted); opacity: 1; }
           </div>
         </section>
         <section id="handover-compose" hidden>
-          <label><span data-msg="handoverReply">Comment on selected row (1–1,000 characters)</span> · <code id="handover-reply-id"></code>
+          <label><span data-msg="handoverReply">Comment on selected row (1–1,000 characters)</span>
+            <code id="handover-reply-id"></code>
             <textarea id="handover-reply" rows="3"></textarea></label>
           <div class="actions"><button type="button" class="primary" id="handover-reply-send" data-msg="handoverReplySend" disabled>Send comment</button></div>
         </section>
