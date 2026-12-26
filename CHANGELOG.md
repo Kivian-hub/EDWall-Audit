@@ -1,5 +1,12 @@
 # Changelog and release notes — EDWall Audit
 
+## 0.1.0rc5 (2026-12-26)
+
+- Send the current offline reconciliation with recipients to Handover Portable. Save a packet for manual transfer, verify receipts and return one row comment with a link to its evidence.
+- Keep blocked results review-only and allow an optional local reviewer note on clean results. E16 remains a separate Server workflow.
+- Stream large EDWall 3D Tag Register worksheets and preserve valid millisecond UTC timestamps in Portable. The original 32 MiB upload limit is unchanged.
+- Server packaging now identifies 0.1.0rc5 and still uses EDWall Contracts 0.1.3. The Server runtime has no behavioral changes.
+
 ## 0.1.0rc4 (2026-12-26)
 
 - Reject contradictory active object classes, empty checked values and missing or invalid original locators before reserving an E11 revision. Recheck selected rows in pending drafts before publishing E16. Previously issued archives retain their original bytes.

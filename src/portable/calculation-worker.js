@@ -8,12 +8,13 @@ function defaultProfile(source, right) {
 }
 
 // CSV parsing and reconciliation run off the UI thread.
-// XLSX workbooks need the window's DOMParser, so those tables arrive pre-parsed.
+// The window resolves workbook relationships. Large Tag Register sheets are
+// inflated only here so cancellation also stops parsing and releases the rows.
 self.onmessage = async ({data}) => {
     try {
         const {inputs, scope, asOf, restored} = data;
         const [source, ...rights] = await Promise.all(inputs.map(input =>
-            input.table ?? readInput(input.file, input.sheet)));
+            input.table?.tagSheet ? readTagRegister(input.table) : input.table ?? readInput(input.file, input.sheet)));
         if (restored?.inputSelection &&
             (restored.inputSelection.sourceSheet !== source.sheet ||
              json(restored.inputSelection.rightSheets) !== json(rights.map(table => table.sheet)))) {

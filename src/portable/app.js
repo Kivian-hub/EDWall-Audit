@@ -196,6 +196,7 @@ function draw() {
 }
 
 function refresh() {
+    handover.paint();
     profileLabel();
     status("run-status", runMessage);
     viewDetails();
@@ -210,6 +211,7 @@ function refresh() {
 }
 
 function invalidate() {
+    handover.reset();
     activeRun?.();
     setRunning(false);
     for (const id of ["source", "right", "scope", "asOf", "rightSheet", "profile"]) {
@@ -317,6 +319,7 @@ async function calculate() {
     invalidate();
     setRunning(true);
     const current = revision;
+    const selection = handover.snapshot();
     runMessage = {text: "loading"};
     refresh();
     try {
@@ -333,12 +336,13 @@ async function calculate() {
         if (!Array.isArray(sheets) || sheets.length !== rightFiles.length) throw new Error("WORKSHEET_MISMATCH");
         const allSheets = [byId("sourceSheet").value, ...sheets];
         const inputs = await Promise.all([byId("source").files[0], ...rightFiles].map(async (file, index) =>
-            /\.xlsx$/i.test(file.name) ? {table: await readInput(file, allSheets[index])}
+            /\.xlsx$/i.test(file.name) ? {table: await readInput(file, allSheets[index], true)}
                 : {file, sheet: allSheets[index]}));
         if (current !== revision) return;
         const result = await reconcileAsync({inputs, restored, scope, asOf});
         if (current !== revision) return;
         report = result;
+        handover.bind(selection);
         setRunning(false);
         runMessage = {text: report.calculation.approvalBlocked ? "approvalBlocked" : "calculated",
                       tone: report.calculation.approvalBlocked ? "error" : "ok"};
@@ -359,6 +363,7 @@ async function calculate() {
 }
 
 async function checkView(file) {
+    handover.viewChanged();
     comparison = viewMessage = null;
     refresh();
     if (!report || !file) return;
@@ -477,6 +482,7 @@ byId("lang").onchange = event => {
     refresh();
     drawPortableSources();
 };
+const handover = initializeHandover();
 initializePortableSources();
 initializePortableTemplates();
 const deepLink = new URLSearchParams(location.search);

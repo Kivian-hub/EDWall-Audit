@@ -20,7 +20,7 @@ Use a fresh environment and an authorized local wheel directory containing edwal
 ```powershell
 # Optional when you already have the two wheels
 python -m pip wheel --no-index --no-build-isolation --wheel-dir "$env:EDWALL_WHEELS" ../Contracts .
-python -m pip install --no-index --find-links "$env:EDWALL_WHEELS" edwall-audit==0.1.0rc4 pytest==9.1.1
+python -m pip install --no-index --find-links "$env:EDWALL_WHEELS" edwall-audit==0.1.0rc5 pytest==9.1.1
 
 # Set NODE_PATH to local node_modules containing the Playwright package.
 # This example assumes it has already been provisioned under .local/browser.
@@ -42,6 +42,8 @@ Use Node.js 20+ and the JavaScript package `playwright` (tested with 1.62.1). To
 * [Conflict review](tests/integration/test_conflict_review.py) reconstructs two E11 revisions and the training return. It verifies scene roots, distinct numeric values, missing units and values, decision roles and evidence links. Repackaged independent or adjudicated claims are rejected.
 * [R4 projection](tests/integration/test_r4_projection.py) rebuilds R2 through R4 from observations, checks immutable manifest and payload pins, and permits only the agreed 90 kW value and the existing link. Missing and changed parents and disputed agreements fail.
 * [Portable](tests/integration/test_portable_cycle.py) builds the current HTML, checks interrupted R2 intake and replay, relocates the project and compares downloaded bytes with the Python registry. Every run creates fresh evidence.
+* [Portable handoff](tests/integration/test_portable_handover.py) uses an independent local test peer to check packet integrity, a receipt, a returned comment, manual fallback and invalidation after an input change. A release-pair browser check still requires the actual receiver.
+* [3D tag register](tests/integration/test_portable_tag_register.py) generates an inline-text workbook with a worksheet larger than 32 MiB and checks the final row and rejection boundaries. It requires no original project file.
 * The STD-1/STD-2 scenario and two equipment/load revisions exercise data and rule changes, reopenings, absence review and separation of duties.
 
 ## Historical evidence

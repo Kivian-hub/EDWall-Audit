@@ -161,6 +161,20 @@ python -B src/portable/build.py .local/dist/Audit-Portable.html
 
 **Included offline:** CSV/XLSX reconciliation with profile save/restore, configurable pagination (10/25/50) and tag/key filter, detail CSV comparison, source delivery intake with cell evidence, project copy save/restore, and JSON-pointer extraction preview.
 
+### Send a reconciliation to Handover Portable
+
+1. Use verified release files. Keep the suite directory layout intact, or place a compatible **Handover.html** beside **Audit-Portable.html** in the same local folder. Open Audit in a current desktop Chrome or Edge browser.
+2. Choose the source and assignment tables, check the scope and UTC timestamp, then select **Calculate**. The packet includes every row in source order, even with a filter active. It contains recipients, locators, totals and input names and hashes. It excludes the original documents.
+3. Unresolved assignments, nonzero split rounding remainders, calculation blockers or failed detail comparisons restrict the result to review. For a clean result you may add your own reviewer name and reason. This local note provides no identity verification.
+4. Select **Send to Handover**. Allow the local window to open. Audit checks the receipt against the packet hash and row count. Handover can return one comment through that window. In Audit select **Show source row** to inspect the exact row and its evidence. Save the receipt and comment before changing inputs or leaving the page. Neither alters source data or grants customer approval.
+5. For a manual transfer select **Save packet**, then **Open Audit packet** in Handover. Download a receipt or comment there and open it in the matching Audit panel. Keep the saved files private. A missing receipt means delivery is unconfirmed. Check the receiver before trying again.
+
+The compact UTF-8 format `edwall.audit.review.v1` supports 1–100,000 rows and a maximum file size of 128 MiB. Amounts stay decimal strings. The checksum covers the exact UTF-8 encoding of `JSON.stringify(payload)`. The sender checks the opened file window and a random nonce before using the private message port. Local files must be trusted independently. Checksums detect data changes and do not authenticate either user. E16 approval and customer delivery remain separate Server operations.
+
+### Large 3D tag registers
+
+Choose the matching profile with the 3D workbook in the specified input order. For a **Tag Register** worksheet from EDWall 3D with the eleven standard columns from Tag through 3D, the Portable reader accepts up to 100,000 data rows of inline text. Worksheets above 32 MiB use a dedicated streaming reader capped at 128 MiB expanded. It rejects formulas, unsupported markup, non-contiguous cells and invalid references. The workbook file and other XML members retain their 32 MiB limits. A generic large Excel workbook, formatted report or formula workbook may require a values-only export in a supported layout.
+
 | Capability | Audit Portable | Audit Server |
 |---|---|---|
 | Install / backend | Single local HTML file | Python 3.12+ stdlib + SQLite |

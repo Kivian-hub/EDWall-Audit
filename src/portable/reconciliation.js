@@ -317,9 +317,9 @@ function reconcilePortable(...args) {
 
 // Date.parse normalizes impossible dates (e.g. 30 February). Require UTC identity.
 function validAuditUtc(value) {
-    if (typeof value !== "string" || !/^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)) return false;
+    if (typeof value !== "string" || !/^(?!0000)\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return false;
     const instant = new Date(value);
-    return Number.isFinite(instant.valueOf()) && instant.toISOString() === value.slice(0, -1) + ".000Z";
+    return Number.isFinite(instant.valueOf()) && instant.toISOString() === (value.length === 20 ? value.slice(0, -1) + ".000Z" : value);
 }
 
 // Worker callers may yield between batches to service cancellation requests.

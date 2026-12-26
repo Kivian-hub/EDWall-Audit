@@ -55,6 +55,21 @@ td button { min-height: 36px; padding: 4px 8px; text-align: left; }
 .subtle { color: var(--muted); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 var(--mono); }
 aside section + section { margin-top: 16px; }
+#handover-panel { margin-top: 16px; overflow-wrap: anywhere; }
+#handover-panel h2 { margin-bottom: 8px; }
+#handover-panel .actions { align-items: stretch; }
+#handover-panel .actions button { flex: 1 1 auto; }
+#handover-panel .attestation { display: flex; gap: 9px; align-items: center; margin: 12px 0; }
+#handover-panel .attestation span { color: var(--ink); }
+#handover-panel [data-tone=review] { color: var(--warn); background: var(--warnbg); padding: 6px 8px; }
+#handover-review { margin-bottom: 12px; }
+#handover-status:empty { display: none; }
+#handover-proof { font: 12px/1.5 var(--mono); user-select: all; }
+#handover-feedback { background: var(--wash); padding: 12px; border-left: 3px solid var(--accent); margin-top: 12px; }
+#handover-comment, #handover-comment-id { white-space: pre-wrap; unicode-bidi: plaintext; }
+#handover-comment-id { font: 14px/1.5 var(--mono); }
+#handover-import { margin-top: 12px; }
+#handover-import label { margin-top: 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 
@@ -156,6 +171,44 @@ input::placeholder { color: var(--muted); opacity: 1; }
         <span id="run-percent" aria-hidden="true"></span>
         <p id="run-status" role="status"></p>
         <button id="review-assignments" type="button" data-msg="reviewAssignments" hidden>Review assignments</button>
+      </section>
+      <section id="handover-panel" class="panel" aria-labelledby="handover-heading">
+        <h2 id="handover-heading" data-msg="handoverHeading">Handover Portable</h2>
+        <p id="handover-summary" aria-live="polite"></p>
+        <p class="hint" data-msg="handoverLimit">Sends the full reconciliation and recipients for review. This does not issue E16 or record customer approval.</p>
+        <label class="attestation" id="handover-choice" hidden>
+          <input type="checkbox" id="handover-attest" aria-controls="handover-review">
+          <span data-msg="handoverChoice">Include my local review note (optional)</span>
+        </label>
+        <div class="inputs" id="handover-review" hidden>
+          <label><span data-msg="handoverReviewer">Reviewer</span><input type="text" id="handover-reviewer" maxlength="512" required autocomplete="off"></label>
+          <label><span data-msg="handoverReason">Reason for review</span><input type="text" id="handover-reason" maxlength="512" required autocomplete="off"></label>
+        </div>
+        <div class="actions commands">
+          <button type="button" id="handover-send" class="primary" data-msg="handoverSend" disabled>Send to Handover</button>
+          <button type="button" id="handover-save" data-msg="handoverSave" disabled>Save packet</button>
+          <button type="button" id="handover-receipt" data-msg="handoverReceipt" hidden>Save receipt</button>
+        </div>
+        <p id="handover-status" role="status" aria-live="polite"></p>
+        <p id="handover-proof" hidden></p>
+        <p class="hint" id="handover-location"></p>
+        <section id="handover-feedback" hidden aria-labelledby="handover-comment-heading">
+          <strong id="handover-comment-heading" data-msg="handoverCommentHeading">Comment from Handover</strong>
+          <p id="handover-comment-id"></p>
+          <p id="handover-comment"></p>
+          <div class="actions">
+            <button type="button" id="handover-show-row" data-msg="handoverShowRow">Show source row</button>
+            <button type="button" id="handover-save-comment" data-msg="handoverSaveComment">Save comment</button>
+          </div>
+        </section>
+        <div id="handover-import" class="inputs" hidden>
+          <label><span data-msg="handoverReturn">Open a matching receipt from Handover</span>
+            <input type="file" id="handover-load-receipt" accept=".json,application/json">
+          </label>
+          <label id="handover-comment-file"><span data-msg="handoverReturnComment">Open a matching comment from Handover</span>
+            <input type="file" id="handover-load-comment" accept=".json,application/json">
+          </label>
+        </div>
       </section>
       <section class="panel register">
         <h2 id="contributions-heading" data-msg="register">Source contributions</h2>

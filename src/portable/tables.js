@@ -27,34 +27,42 @@ function readZip(bytes) {
                            local: long(offset + 42)});
         offset += 46 + length + short(offset + 30) + short(offset + 32);
     }
-    return async name => {
+    async function readMember(name, consume) {
         const entry = entries.get(name);
-        if (!entry || entry.size > limit || entry.flags & 1 ||
+        const max = consume && /^xl\/worksheets\/sheet[1-9][0-9]*\.xml$/.test(name) ? tagSheetLimit : limit;
+        if (!entry || entry.size > max || entry.flags & 1 ||
             entry.local + 30 > bytes.length || long(entry.local) !== 0x04034b50) {
             throw new Error("INVALID_XLSX");
         }
         const start = entry.local + 30 + short(entry.local + 26) + short(entry.local + 28);
         if (start + entry.compressed > bytes.length) throw new Error("INVALID_XLSX");
         const payload = bytes.subarray(start, start + entry.compressed);
-        if (entry.method === 0 && payload.length === entry.size) return payload;
+        if (entry.method === 0 && payload.length === entry.size) {
+            if (!consume) return payload;
+            for (let i = 0; i < payload.length; i += 65536) consume(payload.subarray(i, i + 65536));
+            return;
+        }
         if (entry.method !== 8) throw new Error("INVALID_XLSX");
         const reader = new Blob([payload]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
-        const output = new Uint8Array(entry.size);
+        const output = consume ? null : new Uint8Array(entry.size);
         let position = 0;
         try {
             while (true) {
                 const {value, done} = await reader.read();
                 if (done) break;
-                if (position + value.length > output.length) throw new Error("INVALID_XLSX");
-                output.set(value, position);
+                if (position + value.length > entry.size) throw new Error("INVALID_XLSX");
+                if (consume) consume(value);
+                else output.set(value, position);
                 position += value.length;
             }
         } finally {
             await reader.cancel();
         }
-        if (position !== output.length) throw new Error("INVALID_XLSX");
+        if (position !== entry.size) throw new Error("INVALID_XLSX");
         return output;
-    };
+    }
+    readMember.size = name => entries.get(name)?.size;
+    return readMember;
 }
 
 function xmlChildren(node, name) {
@@ -93,10 +101,15 @@ async function readWorksheet(bytes, name, requested) {
     const sheetId = sheets[0].getAttributeNS(relNS, "id");
     const link = links.find(item => item.getAttribute("Id") === sheetId &&
                            item.getAttribute("Type") === relNS + "/worksheet");
-    const worksheet = await xml(workbookTarget(link));
+    const sheet = sheets[0].getAttribute("name");
+    const path = workbookTarget(link);
+    if (member.size(path) > limit && sheet === "Tag Register") {
+        if (member.size(path) > tagSheetLimit) throw new Error("INVALID_XLSX");
+        return {sheet, tagSheet: {bytes, path}};
+    }
+    const worksheet = await xml(path);
     const stringsLink = links.find(item => item.getAttribute("Type") === relNS + "/sharedStrings");
     const strings = stringsLink ? xmlChildren(await xml(workbookTarget(stringsLink)), "si").map(xlsxText) : [];
-    const sheet = sheets[0].getAttribute("name");
     const prefix = name + "#" + sheet + "!";
     const records = new Map();
     for (const row of xmlChildren(xmlChildren(worksheet, "sheetData")[0], "row")) {
@@ -153,12 +166,15 @@ function validateColumns(columns) {
     }
 }
 
-async function readInput(file, sheetName) {
+async function readInput(file, sheetName, deferTagSheet = false) {
     if (!file || file.size > limit) throw new Error("SELECT_TABLE");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const sha = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const sha256 = Array.from(sha, byte => byte.toString(16).padStart(2, "0")).join("");
-    if (/\.xlsx$/i.test(file.name)) return {name: file.name, sha256, ...await readWorksheet(bytes, file.name, sheetName)};
+    if (/\.xlsx$/i.test(file.name)) {
+        const table = {name: file.name, sha256, ...await readWorksheet(bytes, file.name, sheetName)};
+        return table.tagSheet && !deferTagSheet ? readTagRegister(table) : table;
+    }
     if (!/\.csv$/i.test(file.name) || sheetName) throw new Error("UNSUPPORTED_TABLE");
     const [columns, ...records] = csvRecords(decoder.decode(bytes));
     validateColumns(columns);
