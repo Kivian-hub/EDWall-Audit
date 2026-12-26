@@ -25,7 +25,10 @@ function bindAppearance() {
         let stored;
         try { stored = localStorage.getItem(key); } catch { /* Storage may be blocked on file URLs. */ }
         field.value = values.includes(linked) ? linked : values.includes(stored) ? stored : fallback;
+        // Distinguish an explicit choice from the default on a first standalone visit.
+        if (values.includes(stored)) field.dataset.chosen = "true";
         function change() {
+            field.dataset.chosen = "true";
             apply(field.value);
             try { localStorage.setItem(key, field.value); } catch { /* Keep this tab working. */ }
         }

@@ -50,7 +50,7 @@ async function main() {
         const page = await ctx.newPage();
         page.setDefaultTimeout(9000);
         await fs.mkdir(path.dirname(receiver), {recursive: true});
-        await page.goto(pathToFileURL(app).href + "?lang=en&theme=dark&target=https%3A%2F%2Fexample.invalid");
+        await page.goto(pathToFileURL(app).href + "?lang=en&theme=dark&ui=atlas&target=https%3A%2F%2Fexample.invalid");
         const source = "work_id,cost,currency\nB,12345678901234567.09,RUB\nA,0.01,RUB\n";
         const header = "assignment_id,work_id,contractor\n";
         const right = header + '0002,A,Группа\n0001,B,"Design, LLC"\n';
@@ -70,20 +70,24 @@ async function main() {
             assert.equal(raw, JSON.stringify(data));
             return data;
         }
-        async function send(mode) {
+        async function send(mode, ui) {
             await fs.writeFile(receiver, peer(mode));
             const next = page.waitForEvent("popup");
             await button("send").focus();
             await page.keyboard.press("Enter");
             const popup = await next;
             await popup.waitForLoadState("domcontentloaded");
-            assert.match(popup.url(), /\/Apps\/Handover\/Handover\.html\?lang=en&theme=dark&ui=eims#audit=[a-f0-9]{32}$/);
+            assert.match(popup.url(), /\/Apps\/Handover\/Handover\.html\?lang=en&theme=dark&ui=(?:atlas|eims)#audit=[a-f0-9]{32}$/);
+            assert.equal(new URL(popup.url()).searchParams.get("ui"), ui);
             return popup;
         }
 
         assert(await button("send").isDisabled());
         await calculate(right);
         assert.equal(await page.getAttribute("html", "data-interface"), "atlas");
+        const initial = await send("accept", "atlas");
+        await status("confirmed receipt");
+        await initial.close();
         await page.selectOption("#interface", "eims");
         await page.selectOption("#theme", "auto");
         await page.emulateMedia({colorScheme: "light"});
@@ -111,11 +115,11 @@ async function main() {
         assert.deepEqual(rows[0].recipients, [{assignment: "0001", recipient: '["Design, LLC"]', amount: "12345678901234567.09"}]);
         assert.equal(saved.payload.totals[0].source, "12345678901234567.10");
         assert.deepEqual(review, {reviewer: "Reviewer", reason: "Checked assignments"});
-        const corrupt = await send("corrupt");
+        const corrupt = await send("corrupt", "eims");
         await status("does not match");
         assert(await button("receipt").isHidden());
         await corrupt.close();
-        const popup = await send("accept");
+        const popup = await send("accept", "eims");
         await status("confirmed receipt");
         assert.deepEqual(JSON.parse(await popup.innerText("body")), saved);
         const receipt = await download("receipt");
@@ -179,7 +183,8 @@ async function main() {
         assert.equal(await button("history").locator("li").count(), 2);
         await button("history").locator("button").first().click();
         assert.equal(await page.innerText('#register [aria-pressed="true"]'), "A");
-        const hold = await send("hold");
+        await page.selectOption("#interface", "atlas");
+        const hold = await send("hold", "atlas");
         await page.fill("#scope", "changed");
         await hold.evaluate(() => window.resume());
         await page.waitForTimeout(100);

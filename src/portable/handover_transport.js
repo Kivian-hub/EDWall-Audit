@@ -13,7 +13,8 @@ function openHandoverSession({onThread, onReceipt, onError, onComment, fresh}) {
     const target = new URL(relative, location.href);
     target.searchParams.set("lang", document.documentElement.lang);
     target.searchParams.set("theme", document.documentElement.dataset.theme);
-    if (document.documentElement.dataset.interface === "eims") target.searchParams.set("ui", "eims");
+    const layout = document.getElementById("interface");
+    if (layout.dataset.chosen === "true") target.searchParams.set("ui", layout.value);
     target.hash = "audit=" + nonce;
 
     let port, packet, child, timer, discussion = false, sent = false, closed = false;

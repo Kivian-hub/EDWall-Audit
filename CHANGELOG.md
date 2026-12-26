@@ -4,7 +4,7 @@
 
 - Select Atlas or EIMS independently of the system, light or dark theme. Use the same controls in Portable, jobs, extraction preview and E16. The English and Russian interfaces share these preferences.
 - Jump to the contribution filter or job search with Ctrl+K or Command+K. Identify repeated profile runs by the job ID prefix. Printed registers keep their row identifiers.
-- Keep the EIMS preference when opening Handover. The Portable transfer supports both the rc6 and rc7 Suite directory names.
+- Pass explicit Atlas and EIMS choices to Handover, including changes made after launch. The Portable transfer supports both the rc6 and rc7 Suite directory names.
 - Updated the README, screenshots and animated E16 review with synthetic data from the release candidate.
 
 ## 0.1.0rc6 (2026-12-26)
