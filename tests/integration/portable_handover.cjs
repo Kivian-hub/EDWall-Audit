@@ -9,7 +9,7 @@ const {createHash} = require("node:crypto");
 const {chromium} = require("playwright");
 
 const work = process.argv[2];
-const app = path.join(work, "Apps", "Audit", "EDWall-Audit-Portable-0.1.0rc6", "Audit-Portable.html");
+const app = path.join(work, "Apps", "Audit", "EDWall-Audit-Portable-0.1.0rc7", "Audit-Portable.html");
 const receiver = path.join(work, "Apps", "Handover", "Handover.html");
 const sha = value => createHash("sha256").update(value).digest("hex");
 const upload = (name, body) => ({name, mimeType: "text/plain", buffer: Buffer.from(body)});
@@ -77,12 +77,24 @@ async function main() {
             await page.keyboard.press("Enter");
             const popup = await next;
             await popup.waitForLoadState("domcontentloaded");
-            assert.match(popup.url(), /\/Apps\/Handover\/Handover\.html\?lang=en&theme=dark#audit=[a-f0-9]{32}$/);
+            assert.match(popup.url(), /\/Apps\/Handover\/Handover\.html\?lang=en&theme=dark&ui=eims#audit=[a-f0-9]{32}$/);
             return popup;
         }
 
         assert(await button("send").isDisabled());
         await calculate(right);
+        assert.equal(await page.getAttribute("html", "data-interface"), "atlas");
+        await page.selectOption("#interface", "eims");
+        await page.selectOption("#theme", "auto");
+        await page.emulateMedia({colorScheme: "light"});
+        await page.waitForSelector('html[data-interface="eims"][data-theme="light"]');
+        await page.emulateMedia({colorScheme: "dark"});
+        await page.waitForSelector('html[data-theme="dark"]');
+        await page.selectOption("#theme", "dark");
+        await page.click("#workspace-preview");
+        await page.keyboard.press("Control+k");
+        assert.equal(await page.evaluate(() => document.activeElement.id), "key-filter");
+        assert.equal(await page.locator("#register tr").count(), 2);
         await page.fill("#key-filter", "A");
         await button("attest").check();
         await button("save").click();

@@ -52,6 +52,14 @@ dialog::backdrop { background: rgba(16, 31, 32, 0.55); }
 @media (max-width: 830px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { header, main { padding: 14px; } .panel { padding: 12px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+@media screen {
+  #search-form #search-submit { flex: 0 0 auto; min-width: min(8rem,100%); }
+  #jobs button { font-variant-numeric: tabular-nums; }
+  dialog { max-width: min(30rem,92vw); color: var(--ink); background: var(--surface);
+    border: 1px solid var(--rule); border-radius: var(--radius); }
+  dialog::backdrop { background: #09152188; }
+  @media (max-width: 32rem) { #search-form #search-submit { width: 100%; } }
+}
 @media print {
   :root, :root[data-theme="dark"] {
     color-scheme: light;
@@ -62,9 +70,17 @@ dialog::backdrop { background: rgba(16, 31, 32, 0.55); }
     --bad: #a93633; --badbg: #ffebe8; --sheet: #fff; --dim: #8a3118; --focus: #126f9c;
   }
   body { background: #fff; color: #132c28; }
-  header nav, header .actions, .skip-link, #login, #search-form, #search-panel,
+  .server-shell > nav, header .actions, .skip-link, #login, #search-form, #search-panel,
   #section-tabs, #submission, #source-intake, #review, #e16-intake, #e16-review,
   #source-cell, #preview-upload-form, button, dialog { display: none !important; }
   header, main { padding: 0; }
+  .layout { display: block; }
+  .scroll { overflow: visible; }
+  td, th { overflow-wrap: anywhere; }
+  td button[aria-pressed], #jobs button[data-job], #register button[data-review-id] {
+    display: inline !important; min-height: 0; border: 0; padding: 0;
+    color: inherit; background: transparent; box-shadow: none; font: inherit;
+  }
+  td button[aria-pressed=true] { text-decoration: underline; }
   .panel { border-color: #aabeb4; break-inside: avoid; }
 }

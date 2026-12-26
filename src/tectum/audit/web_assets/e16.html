@@ -1,24 +1,33 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-interface="atlas" data-theme="light">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EDWall · Audit Server — E16</title>
 <link rel="stylesheet" href="/atlas.css">
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/appearance.css">
+<script src="/appearance.js" defer></script>
 <script src="/e16.js" defer></script>
 <a class="skip-link" href="#main-content" data-i="Skip to main content">Skip to main content</a>
 <header>
   <strong>EDWall · Audit Server</strong>
   <div class="actions">
-    <nav class="actions" aria-label="Audit pages" data-i-aria="Audit pages">
-      <a class="navlink" href="/" data-i="Jobs">Jobs</a>
-      <a class="navlink" href="/preview" data-i="Extraction preview">Extraction preview</a>
-    </nav>
     <select id="language" aria-label="Language" data-i-aria="Language"><option value="en">EN</option><option value="ru">RU</option></select>
-    <button id="theme" type="button" aria-pressed="false" data-i="Theme">Theme</button>
+    <label class="preference"><span id="interface-label">Interface</span>
+      <select id="interface"><option value="atlas">Atlas</option><option value="eims">EIMS</option></select>
+    </label>
+    <label class="preference"><span id="theme-label">Theme</span>
+      <select id="theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </label>
     <button id="logout" type="button" hidden data-i="Sign out">Sign out</button>
   </div>
 </header>
+<div class="server-shell">
+<nav class="actions" aria-label="Audit pages" data-i-aria="Audit pages">
+  <a href="/" class="navlink" data-i="Jobs">Jobs</a>
+  <a href="/preview" class="navlink" data-i="Extraction preview">Extraction preview</a>
+  <span class="navlink" aria-current="page" data-i="E16 review and export">E16 review and export</span>
+</nav>
 <main id="main-content">
   <h1 data-i="E16 review and export">E16 review and export</h1>
   <p id="notice" role="status" aria-live="polite"></p>
@@ -59,6 +68,7 @@
     </section>
   </div>
 </main>
+</div>
 <dialog id="confirm-dialog" aria-labelledby="confirm-title">
   <h2 id="confirm-title" data-i="Confirm decision">Confirm decision</h2>
   <p id="confirm-message"></p>

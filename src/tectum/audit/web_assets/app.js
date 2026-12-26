@@ -2,9 +2,7 @@
 
 const byId = id => document.getElementById(id);
 const ru = {
-    Theme: "Тема", "Dark theme": "Тёмная тема", "Light theme": "Светлая тема",
-    "Switch to dark theme": "Переключить на тёмную тему", "Switch to light theme": "Переключить на светлую тему",
-    "Audit pages": "Страницы аудита", Language: "Язык",
+    Jobs: "Задания", "Audit pages": "Страницы аудита", Language: "Язык",
     "EDWall · Audit Server": "EDWall · Сервер аудита",
     "Sign out": "Выйти", "Reconciliation jobs": "Задания сверки", "Sign in": "Войти",
     "Skip to main content": "Перейти к содержимому",
@@ -100,19 +98,13 @@ function readPref(key) {
 function writePref(key, value) {
     try { localStorage.setItem(key, value); } catch {}
 }
-function syncThemeButton() {
-    const isDark = document.documentElement.dataset.theme === "dark";
-    const btn = byId("theme");
-    btn.setAttribute("aria-pressed", String(isDark));
-    btn.setAttribute("aria-label", label(isDark ? "Switch to light theme" : "Switch to dark theme"));
-}
 function applyLanguage() {
     const lang = byId("language").value === "ru" ? "ru" : "en";
     document.documentElement.lang = lang;
     document.title = label("EDWall · Audit Server");
     for (const node of document.querySelectorAll("[data-i]")) node.textContent = label(node.dataset.i);
     for (const node of document.querySelectorAll("[data-i-aria]")) node.setAttribute("aria-label", label(node.dataset.iAria));
-    syncThemeButton();
+    appearanceLabels();
     notice(lastNotice, lastNoticeIsError, lastNoticeRawError);
     draw();
 }
@@ -193,6 +185,10 @@ function selectDelivery(id) {
     return refreshSources();
 }
 
+function jobLabel(job) {
+    return job.profile_id + " · " + job.profile_revision + " · " + job.id.slice(0, 8);
+}
+
 function drawSearch() {
     const list = byId("search-results"), status = byId("search-status");
     list.replaceChildren();
@@ -201,7 +197,7 @@ function drawSearch() {
     status.textContent = count ? label("Search results") + ": " + count : label("No matches");
     for (const job of searchHits.jobs) {
         const item = document.createElement("li"), button = namedNode("button",
-            label("Open job") + ": " + job.profile_id + " · " + job.profile_revision + " · " + label(job.state));
+            label("Open job") + ": " + jobLabel(job) + " · " + label(job.state));
         button.type = "button";
         button.dataset.searchJob = job.id;
         button.onclick = action(() => selectJob(job.id));
@@ -243,7 +239,8 @@ function draw() {
     rows.replaceChildren();
     for (const job of jobs) {
         const row = rows.insertRow();
-        const button = namedNode("button", job.profile_id + " · " + job.profile_revision);
+        const button = namedNode("button", jobLabel(job));
+        button.title = job.id;
         button.type = "button";
         button.dataset.job = job.id;
         button.setAttribute("aria-pressed", String(selected === job.id));
@@ -437,12 +434,6 @@ byId("search-form").onsubmit = action(async () => {
     searchHits = await api("search?q=" + encodeURIComponent(byId("search").value.trim()));
     drawSearch();
 });
-byId("theme").onclick = () => {
-    const root = document.documentElement;
-    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    writePref("auditTheme", root.dataset.theme);
-    syncThemeButton();
-};
 byId("language").onchange = () => {
     const lang = byId("language").value === "ru" ? "ru" : "en";
     writePref("auditLanguage", lang);
@@ -459,14 +450,9 @@ async function awaitSession() {
 }
 initSources();
 const deepLink = new URLSearchParams(location.search);
-const linkedTheme = deepLink.get("theme");
-const savedTheme = readPref("auditTheme");
-document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme === "dark")
-    ? linkedTheme
-    : (savedTheme === "dark" ? "dark" : "light");
+bindAppearance();
 const linkedLang = deepLink.get("lang");
 if (linkedLang === "en" || linkedLang === "ru") writePref("auditLanguage", linkedLang);
-if (linkedTheme === "dark" || linkedTheme === "light") writePref("auditTheme", linkedTheme);
 const savedLang = readPref("auditLanguage");
 byId("language").value = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang

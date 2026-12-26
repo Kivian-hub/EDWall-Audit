@@ -11,12 +11,15 @@ PORTABLE = Path(__file__).resolve().parent
 def build(output):
     template = (PORTABLE / "audit.html").read_text(encoding="utf-8")
     atlas = (ROOT / "src/tectum/audit/web_assets/atlas.css").read_text(encoding="utf-8")
+    assets = ROOT / "src/tectum/audit/web_assets"
+    template = template.replace("/* APPEARANCE */", (assets / "appearance.css").read_text(encoding="utf-8"))
     core = "\n".join((PORTABLE / name).read_text(encoding="utf-8") for name in
                      ("csv.js", "tables.js", "tag_register.js", "decimal.js", "reconciliation.js"))
     worker = "\n".join((PORTABLE / file).read_text(encoding="utf-8") for file in
                        ("model_profile.js", "calculation-worker.js"))
     template = template.replace("/* TABLE_CORE */", core).replace("/* CALCULATION_WORKER */", worker)
     code = "\n".join(path.read_text(encoding="utf-8") for path in [
+        assets / "appearance.js",
         PORTABLE / "sources.js", PORTABLE / "sources_ui.js",
         PORTABLE / "templates.js", PORTABLE / "templates_ui.js",
         PORTABLE / "handover_packet.js", PORTABLE / "handover_transport.js",

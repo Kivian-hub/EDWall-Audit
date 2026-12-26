@@ -5,7 +5,6 @@ const pvRu = {
     Jobs: "Задания", "E16 review and export": "Согласование и экспорт E16",
     "Audit pages": "Страницы аудита", Language: "Язык", "Sign out": "Выйти",
     "EDWall · Audit Server — Extraction preview": "EDWall · Сервер аудита — Предпросмотр извлечения",
-    "Switch to dark theme": "Переключить на тёмную тему", "Switch to light theme": "Переключить на светлую тему",
     "Back to server": "Назад к серверу",
     "Skip to main content": "Перейти к содержимому",
     "Extraction preview": "Предпросмотр извлечения",
@@ -24,7 +23,7 @@ const pvRu = {
     "Preview result": "Результат извлечения",
     "Choose a template and a registered original, then preview.":
         "Выберите шаблон и зарегистрированный оригинал, затем запустите предпросмотр.",
-    "Field": "Поле", "Value": "Значение", "Locator": "Локатор", "Theme": "Тема",
+    "Field": "Поле", "Value": "Значение", "Locator": "Локатор",
     "No templates in this scope": "В этой области шаблонов нет",
     "No deliveries in this scope": "В этой области поставок нет",
     "No originals in this delivery": "В этой поставке нет оригиналов",
@@ -59,12 +58,6 @@ function pvReadPref(key) {
 }
 function pvWritePref(key, value) {
     try { localStorage.setItem(key, value); } catch {}
-}
-function pvSyncThemeButton() {
-    const isDark = document.documentElement.dataset.theme === "dark";
-    const btn = pvId("preview-theme");
-    btn.setAttribute("aria-pressed", String(isDark));
-    btn.setAttribute("aria-label", pvTr(isDark ? "Switch to light theme" : "Switch to dark theme"));
 }
 
 function pvSetNotice(text, error = false) {
@@ -277,7 +270,7 @@ function pvApplyLanguage() {
     document.title = pvTr("EDWall · Audit Server — Extraction preview");
     for (const node of document.querySelectorAll("[data-i]")) node.textContent = pvTr(node.dataset.i);
     for (const node of document.querySelectorAll("[data-i-aria]")) node.setAttribute("aria-label", pvTr(node.dataset.iAria));
-    pvSyncThemeButton();
+    appearanceLabels();
     if (pvSession) pvId("preview-context").textContent =
         [pvSession.project, pvSession.scope, pvSession.name, pvTr(pvSession.role)].join(" · ");
     pvPopulateTemplates();
@@ -320,12 +313,6 @@ async function pvRun() {
 }
 
 function pvBind() {
-    pvId("preview-theme").onclick = () => {
-        const root = document.documentElement;
-        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-        pvWritePref("auditTheme", root.dataset.theme);
-        pvSyncThemeButton();
-    };
     pvId("preview-language").onchange = () => {
         pvLanguage = pvId("preview-language").value === "ru" ? "ru" : "en";
         pvWritePref("auditLanguage", pvLanguage);
@@ -380,13 +367,9 @@ function pvBind() {
 
 async function pvBoot() {
     const params = new URLSearchParams(location.search);
-    const linkedTheme = params.get("theme");
+    bindAppearance();
     const linkedLang = params.get("lang");
     if (linkedLang === "en" || linkedLang === "ru") pvWritePref("auditLanguage", linkedLang);
-    if (linkedTheme === "dark" || linkedTheme === "light") pvWritePref("auditTheme", linkedTheme);
-    document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme === "dark")
-        ? linkedTheme
-        : (pvReadPref("auditTheme") === "dark" ? "dark" : "light");
     pvLanguage = (linkedLang === "en" || linkedLang === "ru")
         ? linkedLang
         : (pvReadPref("auditLanguage") === "ru" ? "ru" : "en");

@@ -2,7 +2,7 @@
 
 const byId = id => document.getElementById(id);
 const ru = {
-    theme: "Сменить тему", title: "Сверка источников", inputs: "Входы и профиль",
+    title: "Сверка источников", inputs: "Входы и профиль",
     skipToContent: "Перейти к содержимому",
     source: "Исходные CSV или XLSX", right: "Назначения CSV или XLSX",
     sourceSheet: "Лист исходных данных", rightSheet: "Лист назначений",
@@ -19,8 +19,6 @@ const ru = {
     appTitle: "EDWall · Аудит Портативный",
     languageLabel: "Язык",
     workspacesLabel: "Разделы аудита",
-    switchToDark: "Переключить на тёмную тему",
-    switchToLight: "Переключить на светлую тему",
     previous: "Назад", next: "Далее", key: "Исходный ключ", sourceAmount: "Исходное",
     joined: "После соединения", unit: "Ед.", status: "Статус", view: "Проверка витрины", viewFile: "Детали CSV",
     saveComparison: "Скачать сравнение", evidence: "Адреса доказательств", unique: "Однозначно", allocated: "Распределено",
@@ -67,9 +65,7 @@ Object.assign(en, {sourceRegistered: "Delivery registered", sourceRepeated: "Del
     noDeliveries: "No deliveries registered yet.",
     appTitle: "EDWall · Audit Portable",
     languageLabel: "Language",
-    workspacesLabel: "Audit workspaces",
-    switchToDark: "Switch to dark theme",
-    switchToLight: "Switch to light theme"});
+    workspacesLabel: "Audit workspaces"});
 Object.assign(en, {
     INVALID_PROFILE_DATE: "Invalid UTC timestamp in the profile. Choose a corrected profile or clear the file.",
     NEED_SOURCE: "Choose the source CSV or XLSX file.",
@@ -106,12 +102,6 @@ function readPref(key) {
 }
 function writePref(key, value) {
     try { localStorage.setItem(key, value); } catch {}
-}
-function syncThemeButton() {
-    const isDark = document.documentElement.dataset.theme === "dark";
-    const btn = byId("theme");
-    btn.setAttribute("aria-pressed", String(isDark));
-    btn.setAttribute("aria-label", text(isDark ? "switchToLight" : "switchToDark"));
 }
 
 function status(id, message) {
@@ -465,12 +455,6 @@ byId("key-filter").oninput = () => { page = 0; draw(); };
 byId("page-size").onchange = event => { pageSize = Number(event.target.value) || 10; page = 0; draw(); };
 byId("previous").onclick = () => { page--; draw(); };
 byId("next").onclick = () => { page++; draw(); };
-byId("theme").onclick = () => {
-    const root = document.documentElement;
-    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    writePref("auditTheme", root.dataset.theme);
-    syncThemeButton();
-};
 byId("lang").onchange = event => {
     const lang = event.target.value === "ru" ? "ru" : "en";
     document.documentElement.lang = lang;
@@ -480,7 +464,8 @@ byId("lang").onchange = event => {
     const nav = document.querySelector("main nav");
     if (nav) nav.setAttribute("aria-label", text("workspacesLabel"));
     for (const node of document.querySelectorAll("[data-msg]")) node.textContent = text(node.dataset.msg);
-    syncThemeButton();
+    byId("rightSheet").placeholder = lang === "ru" ? 'Лист1 или ["Лист1","Лист2"]' : 'Sheet1 or ["Sheet1","Sheet2"]';
+    appearanceLabels();
     refresh();
     drawPortableSources();
 };
@@ -489,11 +474,7 @@ const modelInbox = initializeModelInbox();
 initializePortableSources();
 initializePortableTemplates();
 const deepLink = new URLSearchParams(location.search);
-const linkedTheme = deepLink.get("theme");
-const savedTheme = readPref("auditTheme");
-document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme === "dark")
-    ? linkedTheme
-    : (savedTheme === "dark" ? "dark" : "light");
+bindAppearance();
 const linkedLang = deepLink.get("lang");
 const savedLang = readPref("auditLanguage");
 const initialLang = (linkedLang === "en" || linkedLang === "ru")

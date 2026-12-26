@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-interface="atlas" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -134,9 +134,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
   .panel { border-color: #aabeb4; break-inside: avoid; }
 }
   [aria-invalid=true] { outline: 2px solid var(--bad); outline-offset: 2px; }
-  @media (max-width: 700px), (pointer:coarse) {
-    button, select, input { min-height:44px; }
-  }
+/* APPEARANCE */
 </style>
 </head>
 <body>
@@ -145,7 +143,12 @@ input::placeholder { color: var(--muted); opacity: 1; }
   <strong>EDWall · Audit Portable</strong>
   <div class="tools">
     <select id="lang" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option></select>
-    <button id="theme" type="button" aria-pressed="false" data-msg="theme">Change theme</button>
+    <label class="preference"><span id="interface-label">Interface</span>
+      <select id="interface"><option value="atlas">Atlas</option><option value="eims">EIMS</option></select>
+    </label>
+    <label class="preference"><span id="theme-label">Theme</span>
+      <select id="theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </label>
   </div>
 </header>
 <main id="main-content">
@@ -153,6 +156,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
     <button id="workspace-reconciliation" type="button" aria-pressed="true" data-msg="title">Reconciliation</button>
     <button id="workspace-sources" type="button" aria-pressed="false" data-msg="sourcesTitle">Source deliveries</button>
     <button id="workspace-preview" type="button" aria-pressed="false" data-msg="previewTitle">Extraction preview</button>
+    <button id="jump-filter" type="button" aria-controls="key-filter" aria-keyshortcuts="Control+k Meta+k">
+      <span data-msg="searchKey">Filter tag / key</span> <kbd>Ctrl K</kbd>
+    </button>
   </nav>
   <section id="reconciliation-page">
   <h1 data-msg="title">Reconciliation</h1>

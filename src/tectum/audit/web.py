@@ -311,6 +311,8 @@ class Handler(BaseHTTPRequestHandler):
                   "/preview.html": ("preview.html", "text/html"),
                   "/app.js": ("app.js", "text/javascript"),
                   "/preview.js": ("preview.js", "text/javascript"),
+                  "/appearance.css": ("appearance.css", "text/css"),
+                  "/appearance.js": ("appearance.js", "text/javascript"),
                   "/atlas.css": ("atlas.css", "text/css"), "/app.css": ("app.css", "text/css"),
                   "/preview.css": ("preview.css", "text/css"),
                   "/sources.js": ("sources.js", "text/javascript")}

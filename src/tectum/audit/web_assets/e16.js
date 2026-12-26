@@ -5,7 +5,6 @@ const ru = {
     Jobs: "Задания", "Extraction preview": "Предпросмотр извлечения",
     "Audit pages": "Страницы аудита", Language: "Язык",
     "EDWall · Audit Server — E16": "EDWall · Сервер аудита — E16",
-    Theme: "Тема", "Switch to dark theme": "Переключить на тёмную тему", "Switch to light theme": "Переключить на светлую тему",
     "Sign out": "Выйти", "E16 review and export": "Согласование и экспорт E16",
     "Skip to main content": "Перейти к содержимому",
     "Sign in": "Войти", "Submit for review": "Передать на согласование",
@@ -78,12 +77,6 @@ function readPref(key) {
 function writePref(key, value) {
     try { localStorage.setItem(key, value); } catch {}
 }
-function syncThemeButton() {
-    const isDark = document.documentElement.dataset.theme === "dark";
-    const btn = byId("theme");
-    btn.setAttribute("aria-pressed", String(isDark));
-    btn.setAttribute("aria-label", local(isDark ? "Switch to light theme" : "Switch to dark theme"));
-}
 function setNotice(text, isError = false) {
     lastNotice = text;
     lastNoticeError = isError;
@@ -153,7 +146,7 @@ function render() {
     document.title = local("EDWall · Audit Server — E16");
     document.querySelectorAll("[data-i]").forEach(item => { item.textContent = local(item.dataset.i); });
     document.querySelectorAll("[data-i-aria]").forEach(item => { item.setAttribute("aria-label", local(item.dataset.iAria)); });
-    syncThemeButton();
+    appearanceLabels();
     const isOperator = session?.role === "operator";
     byId("signed-out").hidden = Boolean(session);
     byId("logout").hidden = !session;
@@ -205,7 +198,10 @@ function render() {
         input.checked = selected.decision?.approved.includes(item.index) ?? marked.has(item.index);
         input.setAttribute("aria-label", local("Include") + " " + row.objectId + " " + (row.propertyId ?? row.relationId));
         input.addEventListener("change", () => input.checked ? marked.add(item.index) : marked.delete(item.index));
-        tr.insertCell().append(input);
+        const target = document.createElement("label");
+        target.className = "observation-choice";
+        target.append(input);
+        tr.insertCell().append(target);
         tr.insertCell().textContent = row.objectId;
         tr.insertCell().textContent = row.propertyId ?? row.relationId;
         tr.insertCell().textContent = row.targetId ?? [row.value, row.unit].filter(Boolean).join(" ");
@@ -234,28 +230,18 @@ async function refresh() {
 
 const params = new URLSearchParams(location.search);
 const linkedLang = params.get("lang");
-const linkedTheme = params.get("theme");
+bindAppearance();
 if (linkedLang === "en" || linkedLang === "ru") writePref("auditLanguage", linkedLang);
-if (linkedTheme === "dark" || linkedTheme === "light") writePref("auditTheme", linkedTheme);
 byId("language").value = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang
     : (readPref("auditLanguage") === "ru" ? "ru" : "en");
 document.documentElement.lang = byId("language").value;
-document.documentElement.dataset.theme = (linkedTheme === "light" || linkedTheme === "dark")
-    ? linkedTheme
-    : (readPref("auditTheme") === "dark" ? "dark" : "light");
 byId("language").addEventListener("change", () => {
     const lang = byId("language").value === "ru" ? "ru" : "en";
     document.documentElement.lang = lang;
     writePref("auditLanguage", lang);
     render();
     setNotice(lastNotice, lastNoticeError);
-});
-byId("theme").addEventListener("click", () => {
-    const root = document.documentElement;
-    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-    writePref("auditTheme", root.dataset.theme);
-    syncThemeButton();
 });
 byId("logout").addEventListener("click", run(async () => {
     await api("/logout", {});

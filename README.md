@@ -11,7 +11,7 @@
   <a href="#quickstart"><strong>Quickstart</strong></a> ·
   <a href="#audit-portable">Portable</a> ·
   <a href="#screenshots">Screenshots</a> ·
-  <a href="#ecosystem">Ecosystem</a> ·
+  <a href="#edwall-ecosystem">Ecosystem</a> ·
   <a href="#parser-and-contract-scope">Scope</a> ·
   <a href="#russian">Русский</a>
 </p>
@@ -34,6 +34,21 @@
 Portable checks require the source and assignment files. Historical acceptance checks also require their original external evidence. See [test groups](TEST-INPUTS.md).
 
 ## Quickstart
+
+[Audit 0.1.0rc7 downloads](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v0.1.0-rc.7) · [Suite with the other modules](https://github.com/Kivian-hub/EDWall-Hub/releases/tag/v0.3.4)
+
+- For local files, extract **EDWall-Audit-Portable-0.1.0rc7.zip** and open **Audit-Portable.html** with Chrome or Edge. Keep the Suite directories together for direct transfers.
+- For accounts, job history and E16 decisions, extract **EDWall-Audit-Server-0.1.0rc7.zip**. Follow the enclosed offline installation steps for the two wheels.
+
+### Choose your workspace
+
+Use **Interface** in the header at any time. **Atlas** starts with a document layout and horizontal navigation. **EIMS** uses compact panels and a persistent left navigator on wide screens. On small screens, controls wrap and tables scroll inside their panels. Switching layouts keeps the current selection and inputs.
+
+Choose **Theme** independently. **System** follows changes to the operating system. **Light** and **Dark** override it. Switch English and Russian separately. Audit remembers these choices when browser storage is available. A launch link such as `?ui=eims&theme=dark&lang=ru` takes precedence. The interface values are `atlas` and `eims`. The theme values are `auto`, `light` and `dark`.
+
+Press **Ctrl+K** or **Command+K** to focus the contribution filter in Portable or the signed-in job search in Server. The filter affects the display only. Direct handoff to Handover includes the full reconciliation.
+
+### Development checks
 
 **Requirements:** Python 3.12+, `pytest==9.1.1` for tests and Node.js 20+ for CI. Wheel installations require `edwall-contracts==0.1.3` from the authorized distribution. See [offline installation and test suites](TEST-INPUTS.md).
 
@@ -96,13 +111,20 @@ Open `http://127.0.0.1:8766` in Chrome or Edge.
 - **Zero-install offline Portable + loopback Server** — run a single self-contained HTML file (`Audit Portable`) directly in Chrome/Edge with no server, or run the multi-role SQLite **Audit Server** locally on `127.0.0.1`.
 - **Immutable revisions & separation of duties** — source deliveries, templates, jobs, and E16 approvals are append-only; authors cannot approve their own E16 releases, and disputed/unchecked observations are excluded before sealing.
 - **Hardened stdlib runtime** — Python 3.12+ with the EDWall Contracts package, **0 `.innerHTML` calls**, strict HTTP `Content-Security-Policy`, XLSX decompression-bomb bounds, and **720 default mutation fuzz iterations** across CSV, JSON, and XLSX (`verification/ew07_audit_fuzz.py`, `verification/ew08_audit_fuzz.py`, 120 × 3 each).
-- **Atlas Light/Dark + bilingual EN/RU UI** — Atlas Light default with persisted Dark toggle (`localStorage`), EN/RU switch updating labels and ARIA metadata, skip-links, `prefers-reduced-motion`, 24×24px checkboxes, `<dialog>` confirmations, and light A4 `@media print`.
+- **Two bilingual interfaces** with labelled controls, keyboard shortcuts, visible focus, reduced motion and light print views for both color schemes.
 
 ---
 
 ## Walkthrough
 
-![EDWall Audit walkthrough: jobs login, dark Atlas theme, E16 review register, observation selection and Russian locale](docs/images/demo-walkthrough.gif)
+The reviewer selects a checked observation in Atlas and switches to EIMS. The selection survives theme and language changes. The final frames show the confirmation and release of a synthetic E16 case.
+
+<details>
+<summary>Play the eight-step review (animated GIF)</summary>
+
+![Audit Server E16 review in Atlas and EIMS with English and Russian controls](docs/images/demo-walkthrough.gif)
+
+</details>
 
 ---
 
@@ -115,18 +137,28 @@ Open `http://127.0.0.1:8766` in Chrome or Edge.
       <br><sub><b>Audit Server (Atlas Light)</b> — populated job register, totals &amp; report artifacts</sub>
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/audit-jobs-dark.png" alt="EDWall Audit Server job register and details in Atlas Dark theme" width="100%">
-      <br><sub><b>Audit Server (Atlas Dark)</b> — persisted theme toggle &amp; active state indicators</sub>
+      <img src="docs/images/audit-jobs-dark.png" alt="EDWall Audit Server job register and details in EIMS Dark" width="100%">
+      <br><sub><b>Audit Server (EIMS Dark)</b> — navigation, search and job history</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/images/audit-e16-light.png" alt="EDWall Audit E16 review and export workspace in Atlas Light theme" width="100%">
-      <br><sub><b>E16 Review &amp; Export (EN)</b> — pinned E04/E11 hashes &amp; selective approval</sub>
+      <br><sub><b>E16 in Atlas Light (EN)</b> — pinned E04/E11 hashes &amp; selective approval</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/images/audit-e16-ru.png" alt="EDWall Audit E16 review and export workspace in Russian" width="100%">
-      <br><sub><b>Согласование E16 (RU)</b> — translated statuses, reason &amp; unclipped actions</sub>
+      <br><sub><b>E16 в EIMS Dark (RU)</b> — translated statuses, reason &amp; unclipped actions</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/audit-portable-atlas.png" alt="Atlas Dark with source and assignment files loaded in Portable" width="100%">
+      <br><sub><b>Portable (Atlas Dark)</b> — reconcile local CSV files</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/audit-portable-eims.png" alt="EIMS Light with a completed reconciliation in Portable" width="100%">
+      <br><sub><b>Portable (EIMS Light)</b> — the same calculation and handoff controls</sub>
     </td>
   </tr>
 </table>
@@ -153,7 +185,7 @@ flowchart LR
 
 ## Audit Portable
 
-Build a single-file, zero-install offline HTML workbench with embedded Atlas tokens, policy, and scripts (`connect-src 'none'`):
+Build a single-file, zero-install offline HTML workbench with embedded Atlas and EIMS styles, policy, and scripts (`connect-src 'none'`):
 
 ```powershell
 python -B src/portable/build.py .local/dist/Audit-Portable.html
@@ -166,7 +198,7 @@ python -B src/portable/build.py .local/dist/Audit-Portable.html
 1. Use verified release files. Keep the suite directory layout intact, or place a compatible **Handover.html** beside **Audit-Portable.html** in the same local folder. Open Audit in a current desktop Chrome or Edge browser.
 2. Choose the source and assignment tables, check the scope and UTC timestamp, then select **Calculate**. The packet includes every row in source order, even with a filter active. It contains recipients, locators, totals and input names and hashes. It excludes the original documents.
 3. Unresolved assignments, nonzero split rounding remainders, calculation blockers or failed detail comparisons restrict the result to review. For a clean result you may add your own reviewer name and reason. This local note provides no identity verification.
-4. Select **Send to Handover**. Allow the local window to open. Audit checks the receipt against the packet hash and row count. Keep both windows open. With Handover 0.6.3, select a row in either register, enter a comment and send it. Repeat for any row. Click a row ID in the discussion to inspect evidence. Save the receipt and discussion before changing inputs or leaving the page. Neither alters source data or grants customer approval.
+4. Select **Send to Handover**. Allow the local window to open. Audit checks the receipt against the packet hash and row count. Keep both windows open. With Handover 0.6.3 or later, select a row in either register, enter a comment and send it. Repeat for any row. Click a row ID in the discussion to inspect evidence. Save the receipt and discussion before changing inputs or leaving the page. Neither alters source data or grants customer approval.
 5. For a manual transfer select **Save packet**, then **Open Audit packet** in Handover. Download a receipt or comment there and open it in the matching Audit panel. Keep the saved files private. A missing receipt means delivery is unconfirmed. Check the receiver before trying again.
 
 The compact UTF-8 format `edwall.audit.review.v1` supports 1–100,000 rows and a maximum file size of 128 MiB. Amounts stay decimal strings. The checksum covers the exact UTF-8 encoding of `JSON.stringify(payload)`. The sender checks the opened file window and a random nonce before using the private message port. Local files must be trusted independently. Checksums detect data changes and do not authenticate either user. E16 approval and customer delivery remain separate Server operations.
@@ -195,7 +227,7 @@ Choose the matching profile with the 3D workbook in the specified input order. F
 | Source deliveries | Local folder + project JSON copy | Server-side adapters (`--source-root`, `--source-sqlite`) |
 | Extraction preview | JSON Pointer templates | JSON Pointer, XLSX, PDF, DOCX, XML, Regex |
 | E16 review & ZIP export | Not included | Full web/API (requires `EDWall-Contracts`) |
-| Atlas Light/Dark, EN/RU, Print | Yes (`localStorage` + `?theme=&lang=`) | Yes (`localStorage` + `?theme=&lang=`) |
+| Atlas and EIMS, system/light/dark theme, EN/RU, print | Yes | Yes |
 
 ---
 
@@ -224,7 +256,7 @@ Choose the matching profile with the 3D workbook in the specified input order. F
 
 ## Repository Layout
 
-- `src/tectum/audit/` — Python package (profiles, reconciliation, reports, templates, E02/E16/E31 intake, loopback web server & Atlas assets)
+- `src/tectum/audit/` — Python package (profiles, reconciliation, reports, templates, E02/E16/E31 intake, loopback web server and shared appearance controls)
 - `src/portable/` — self-contained Audit Portable sources and builder
 - `src/tests/` & `tests/` — [standalone, integration and historical test suites](TEST-INPUTS.md)
 - `tools/` — `ci_check.py` (compile + SVG XML check + self-contained pytest), `scan_secrets.py`
@@ -241,9 +273,10 @@ Choose the matching profile with the 3D workbook in the specified input order. F
 
 **EDWall · Audit** — модуль сбора, сверки, контроля качества и согласования инженерных данных СУИД **EDWall**. Сохраняет оригиналы и все ревизии без перезаписи истории, раскрывает вклад каждой строки при объединении (`A01 / A02`), проверяет правила **Standard** и выпускает неизменяемые пакеты **E16** (требуется внешний `EDWall-Contracts`).
 
-- **Преимущества:** детерминированная трассируемость до ячейки/страницы, офлайн **Audit Portable** + локальный **Audit Server**, неизменяемые ревизии, 0 вызовов `.innerHTML`, строгий CSP, stdlib Python 3.12+, светлая/тёмная темы «Атлас» (по умолчанию светлая, сохранение в `localStorage`), EN/RU, печатный лист A4.
+- **Преимущества:** детерминированная трассируемость до ячейки/страницы, офлайн **Audit Portable** + локальный **Audit Server**, неизменяемые ревизии, 0 вызовов `.innerHTML`, строгий CSP, stdlib Python 3.12+, интерфейсы Atlas и EIMS с системной, светлой или тёмной темой, EN/RU, печатный лист A4.
 - **Экосистема (все 7 репозиториев сейчас закрыты):** [`System`](https://github.com/Kivian-hub/EDWall-System) · [`Standard`](https://github.com/Kivian-hub/EDWall-Standard) · [`Audit`](https://github.com/Kivian-hub/EDWall-Audit) · [`3D`](https://github.com/Kivian-hub/EDWall-3D) · [`Handover`](https://github.com/Kivian-hub/EDWall-Handover) · [`Hub`](https://github.com/Kivian-hub/EDWall-Hub) · [`Contracts`](https://github.com/Kivian-hub/EDWall-Contracts).
 - **Ограничения парсеров и контрактов:** PDF 1.4 (ASCII85, Flate, однобайтовые таблицы ToUnicode bfchar, Tm/Tj, без OCR), DOCX (прямые `<w:p>/<w:tbl>`, 1 непустой абзац/ячейка), XLSX (только значения, `xlsx-two-row`), XML (одно пространство имён, без DTD), JSON Pointer, Regex (таймаут 5 с), SQLite (read-only). Контракты: `E04+E11→E16` (web/API), `E02/E10/E14/E15/E18/E31` (библиотека), `E11–E13` (локальные черновые проекции), `E05–E08/E22/E26` не реализованы.
 - **Проверка:** `python -B tools/ci_check.py` (автономные тесты, UTC, компиляция, SVG XML), `python -B tools/scan_secrets.py --tracked`, полный прогон `python -B tools/verify.py all` требует Contracts 0.1.3, Node.js, Playwright и браузер Chromium. Подлинность архивных материалов проверяется отдельно командой `python -B tools/verify.py historical`. Для адресного E04 задайте `--scope` и независимый `--e04-manifest-sha256` при запуске сервера.
+- **Выбор вида.** В шапке выберите «Интерфейс» и «Тема». В Atlas разделы расположены сверху. В EIMS на широком экране разделы доступны слева. Клавиши Ctrl+K открывают фильтр по тегу в Portable или поиск по заданиям в Server. При смене вида сохраняются выбранные строки и введённые данные.
 - **Сборка Portable:** `python -B src/portable/build.py .local/dist/Audit-Portable.html`.
 - **Лицензия:** [Apache License 2.0](LICENSE) · [NOTICE](NOTICE) · [SECURITY.md](SECURITY.md).
