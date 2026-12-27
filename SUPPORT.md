@@ -1,7 +1,7 @@
-# Support
+# Audit support
 
-EDWall Audit is a local synthetic training-structural candidate. There is no production support or uptime commitment.
+For an unexpected total, check the worksheet selected for each file and the order of the assignment files. A saved profile expects the same order. See [the reconciliation guide](README.md#quickstart).
 
-- Start with [README.md](README.md), [CHANGELOG.md](CHANGELOG.md) and [SECURITY.md](SECURITY.md).
-- For reproducible defects, open a GitHub issue using the bug-report template after the repository is published.
-- For suspected vulnerabilities, follow [SECURITY.md](SECURITY.md) and report privately without secrets or real project data.
+For a reproducible calculation error, use the bug report form. Include the version, edition, expected total and the smallest example that gives a different result. Create sample rows from scratch. Project copies can contain the original documents.
+
+Report security concerns privately as described in [SECURITY.md](SECURITY.md). Keep credentials and real project data out of issues and logs. There is no production service agreement for this build.

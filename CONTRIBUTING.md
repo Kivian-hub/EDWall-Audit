@@ -1,6 +1,6 @@
 # Contributing to EDWall Audit
 
-Thank you for considering a contribution. This is a training-structural candidate; never claim production acceptance, publication or security certification.
+Use synthetic records when reproducing an issue. Local tests cover the evaluation build. They cannot establish production readiness or security certification.
 
 ## Ground rules
 
@@ -22,6 +22,6 @@ The public CI runs only self-contained smoke checks. The full working-copy test 
 
 ## Pull requests
 
-Use the pull-request template. Explain exact commands, exits, scope and residual limits. Do not modify accepted EW-06/EW-07 release evidence.
+In the pull request, include the commands, exit codes, results and remaining limits. Preserve the accepted reports from earlier releases.
 
 By contributing, you agree your contribution is provided under Apache-2.0 (see [LICENSE](LICENSE)).
