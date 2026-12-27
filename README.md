@@ -1,8 +1,8 @@
 # EDWall Audit
 
-**Alpha build for testing.** Approved synthetic exercises only. Keep source archives inside the development team.
+**Alpha build for testing.** This repository contains the source code and development releases. This version is not intended for production use. Use only approved synthetic data.
 
-[Workstation downloads](https://github.com/Kivian-hub/EDWall-Audit-Alpha/releases/latest) · [IT review](SECURITY.md)
+[Test distributions for workstations](https://github.com/Kivian-hub/EDWall-Audit-Test/releases/latest) · [IT review](SECURITY.md)
 
 [Portable ZIP](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v0.1.0-rc.8/EDWall-Audit-Portable-0.1.0rc8.zip) · [Server and Python packages](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) · [Русский](#русский)
 
@@ -29,9 +29,9 @@ Scanned PDFs require manual review. Audit does not perform OCR.
 
 ## Русский
 
-**Альфа-версия для тестирования.** Только согласованные испытания на учебных данных. Архивы исходников остаются внутри команды разработки.
+**Альфа-версия для тестирования.** Здесь опубликованы исходный код и сборки для разработчиков. Эта версия не предназначена для промышленной эксплуатации. Используйте только согласованные учебные данные.
 
-[Версии для рабочего места](https://github.com/Kivian-hub/EDWall-Audit-Alpha/releases/latest) · [Проверка ИТ](SECURITY.md)
+[Дистрибутивы Test для рабочего места](https://github.com/Kivian-hub/EDWall-Audit-Test/releases/latest) · [Проверка ИТ](SECURITY.md)
 
 [Скачайте Portable](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v0.1.0-rc.8/EDWall-Audit-Portable-0.1.0rc8.zip), распакуйте архив и откройте `Audit-Portable.html` в Edge или Chrome. Выберите лист рядом с каждой книгой Excel. Если лист один, Audit выберет его сам. При повторном расчёте с сохранённым профилем оставьте файлы в прежнем порядке.
 
