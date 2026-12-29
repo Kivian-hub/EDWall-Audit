@@ -1,5 +1,11 @@
 const standardLabels = {
     en: {
+        linkTitle:"Compare a numeric property with another register (optional)",
+        linkHelp:"Check each row in a second register against the equipment tag, class, value and unit in the first. The extra rows appear in the report only. A missing or ambiguous link blocks handover.",
+        linkFile:"Related register · CSV or Excel",equipmentRef:"Column referring to the equipment tag",unlink:"Remove related register",
+        chooseLink:"Select the equipment class, mapped property, tag reference and value column. Use the same unit convention in both registers.",
+        noReference:"Equipment tag not found",manyReferences:"More than one equipment row",differentClass:"Reference points to a different class",
+        linkedValue:"Numeric values differ or are missing",linkedUnit:"Units differ or are missing",linkRows:"Related rows",
         docFile:"Choose the document you inspected. Its name must match the reference. Enter the reviewer and a note.",
         documentCheck:"Record manual document check",docError:"Check the document name, size (up to 32 MiB), reviewer and comment.",documentChecked:"Document reviewed",
         title:"Check against a standard",intro:"Compare equipment data with the published requirements for a project stage. Open any result to see the original row and leave a comment.",
@@ -27,6 +33,12 @@ const standardLabels = {
         restored:"History opened. Load the original files to repeat the checks.",historyWarning:"Save the current history before replacing it.",reviewSheet:"Register",columnMissing:"No source column",standard:"Standard"
     },
     ru: {
+        linkTitle:"Сверить числовую характеристику с другим реестром (необязательно)",
+        linkHelp:"Для каждой строки второго реестра проверьте тег, класс, значение и единицу по реестру оборудования. Дополнительные строки попадут только в отчёт. Если связь потеряна или неоднозначна, выдача приостанавливается.",
+        linkFile:"Связанный реестр · CSV или Excel",equipmentRef:"Столбец со ссылкой на тег оборудования",unlink:"Убрать связанный реестр",
+        chooseLink:"Выберите класс, сопоставленное свойство, столбец со ссылкой на тег и столбец значения. Проверьте столбцы единиц в обоих реестрах.",
+        noReference:"Тег оборудования не найден",manyReferences:"Тег встречается в нескольких строках",differentClass:"Ссылка ведёт к другому классу",
+        linkedValue:"Числа расходятся или отсутствуют",linkedUnit:"Единицы расходятся или отсутствуют",linkRows:"Строк связанного реестра",
         docFile:"Выберите проверенный документ с именем из реестра. Укажите проверяющего и добавьте замечание.",
         documentCheck:"Зафиксировать ручную проверку документа",docError:"Проверьте имя и размер файла (до 32 МиБ), укажите проверяющего и заполните замечание.",documentChecked:"Документ проверен вручную",
         title:"Проверка по стандарту",intro:"Сопоставьте сведения об оборудовании с требованиями для выбранной стадии проекта. Из результата можно открыть исходную строку и оставить замечание.",

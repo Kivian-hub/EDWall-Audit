@@ -12,6 +12,7 @@ EDWall Audit checks incoming engineering data against the project standard. You 
 
 - **Equipment and project stage.** Match the supplier’s columns to the published definitions. Audit uses the equipment class and selected stage to determine which values are required, optional or inapplicable.
 - **Data quality.** Find duplicate or malformed tags, unknown classes, missing properties, incorrect units and values outside the permitted range or list. Columns without a match are listed separately so you know what the check left out.
+- **Cross-check a second register.** Compare one numeric property and its unit using the equipment tag. Audit flags conflicting values, missing or ambiguous references and links to the wrong class.
 - **Evidence for corrections.** Open a finding to see the original row, the cell address and the expected value. Leave a comment and return a CSV report to the supplier. Recheck the revised register to see which findings remain.
 - **Handover.** Once all findings are resolved, record who reviewed the data and why. Save the reviewed values, units and source references for [Handover](https://github.com/Kivian-hub/EDWall-Handover) to prepare equipment passports. The original register stays intact.
 
@@ -47,6 +48,7 @@ EDWall Audit проверяет инженерные данные на соот�
 
 - **Требования для конкретного оборудования.** Сопоставьте столбцы реестра со свойствами из стандарта. По классу оборудования и стадии проекта Audit определит, какие данные уже обязательны, какие можно уточнить позже и какие здесь неприменимы.
 - **Список отклонений.** Audit находит повторяющиеся теги и ошибки в обозначениях, неизвестные классы, пропуски, неверные единицы измерения и значения за пределами диапазона или допустимого перечня. Отдельно видны столбцы, которые остались вне проверки.
+- **Проверка данных из другой ведомости.** Сравните числовую характеристику и единицу измерения по тегу оборудования. Audit покажет расхождения, отсутствующие и неоднозначные связи, а также ссылки на оборудование другого класса.
 - **Обоснованные замечания поставщику.** Из результата можно открыть исходную строку, увидеть адрес ячейки и сравнить значение с требованием. Добавьте комментарий, верните отчёт в CSV и проверьте следующую редакцию реестра. Так видно, какие замечания устранены.
 - **Данные для паспортов.** Когда замечаний больше нет, укажите, кто проверил реестр и на каком основании принял решение. Проверенные значения вместе с единицами и ссылками на источники можно передать в [Handover](https://github.com/Kivian-hub/EDWall-Handover#русский). Исходный файл останется без изменений.
 
