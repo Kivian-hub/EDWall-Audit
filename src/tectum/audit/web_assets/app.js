@@ -100,6 +100,7 @@ const errorDescriptions = {
         ACCESS_DENIED: "You do not have permission for this action",
         INVALID_LOGIN: "Invalid account name or password",
         SIGN_IN_REQUIRED: "Sign in to continue",
+        MODEL_PROJECT: "Select the same project as the 3D model. Check the project on every row.",
         REQUEST_FAILED: "Server request failed",
     },
     ru: {
@@ -122,6 +123,7 @@ const errorDescriptions = {
         ACCESS_DENIED: "Недостаточно прав для этого действия",
         INVALID_LOGIN: "Неверное имя учётной записи или пароль",
         SIGN_IN_REQUIRED: "Войдите в систему для продолжения",
+        MODEL_PROJECT: "Выберите проект модели 3D. Проверьте, что во всех строках указан один и тот же проект.",
         REQUEST_FAILED: "Ошибка запроса к серверу",
     },
 };

@@ -6,6 +6,8 @@ const tagSheetLimit = 128 * 1024 * 1024;
 const tagRowLimit = 256 * 1024;
 const tagColumns = ["Tag", "Name", "Category", "IFC Class", "Discipline", "Module", "PBS",
     "Storey", "Status", "GlobalId", "3D"];
+const tagColumnsRu = ["Тег", "Наименование", "Класс", "IFC-класс", "Дисциплина", "Модуль", "PBS",
+    "Уровень", "Статус", "GlobalId", "3D"];
 
 function checkTagSheet(ok) {
     if (!ok) throw new Error("INVALID_XLSX");
@@ -59,14 +61,15 @@ function tagText(raw) {
 // Keep values once per row. Only construct cell evidence for the columns used
 // by the chosen profile or by the source-delivery cell inspector.
 class TagCells {
-    constructor(values, prefix, index) {
+    constructor(values, prefix, index, columns) {
+        this.columns = columns;
         this.values = values;
         this.prefix = prefix;
         this.index = index;
     }
 
     get(column) {
-        const i = tagColumns.indexOf(column);
+        const i = this.columns.indexOf(column);
         if (i < 0) return undefined;
         return {value: this.values[i], numeric: false, address: this.prefix + columnLabel(i) + this.index};
     }
@@ -75,21 +78,24 @@ class TagCells {
 function tagRow(xml, index) {
     const start = '<row r="' + index + '">';
     checkTagSheet(xml.length <= tagRowLimit && xml.startsWith(start));
-    const cell = /<c r="([A-K])([1-9]\d{0,5})" t="inlineStr"(?: s="\d{1,3}")?><is><t(?: xml:space="preserve")?>([^<]*)<\/t><\/is><\/c>/y;
+    const cell = /<c r="([A-L])([1-9]\d{0,5})" t="inlineStr"(?: s="\d{1,3}")?><is><t(?: xml:space="preserve")?>([^<]*)<\/t><\/is><\/c>/y;
     cell.lastIndex = start.length;
     const values = [];
-    for (let i = 0; i < tagColumns.length; i++) {
+    for (let i = 0; i < 12 && cell.lastIndex < xml.length; i++) {
         const match = cell.exec(xml);
         checkTagSheet(match && match[1] === columnLabel(i) && Number(match[2]) === index);
         values.push(tagText(match[3]));
     }
-    checkTagSheet(cell.lastIndex === xml.length);
+    checkTagSheet(cell.lastIndex === xml.length && values.length >= tagColumns.length);
     return values;
 }
 
 async function readTagRegister({name, sha256, sheet, tagSheet}) {
     const {bytes, path} = tagSheet;
-    checkTagSheet(sheet === "Tag Register" && /^xl\/worksheets\/sheet[1-9][0-9]*\.xml$/.test(path));
+    const ru = sheet === "Реестр тегов";
+    const expected = ru ? tagColumnsRu : tagColumns;
+    let columns;
+    checkTagSheet((ru || sheet === "Tag Register") && /^xl\/worksheets\/sheet[1-9][0-9]*\.xml$/.test(path));
     const decode = new TextDecoder("utf-8", {fatal: true});
     const prefix = name + "#" + sheet + "!";
     const rows = [];
@@ -108,8 +114,13 @@ async function readTagRegister({name, sha256, sheet, tagSheet}) {
         while ((end = pending.indexOf("</row>", offset)) !== -1) {
             checkTagSheet(++index <= 100001);
             const values = tagRow(pending.slice(offset, end).trimStart(), index);
-            if (index === 1) checkTagSheet(values.every((value, i) => value === tagColumns[i]));
-            else rows.push({index, address: prefix + index, cells: new TagCells(values, prefix, index)});
+            if (index === 1) {
+                columns = values.length === expected.length ? expected : [...expected, ru ? "Проект модели" : "Model project"];
+                checkTagSheet(values.every((value, i) => value === columns[i]));
+            } else {
+                checkTagSheet(values.length === columns.length);
+                rows.push({index, address: prefix + index, cells: new TagCells(values, prefix, index, columns)});
+            }
             offset = end + "</row>".length;
         }
         pending = pending.slice(offset);
@@ -117,7 +128,7 @@ async function readTagRegister({name, sha256, sheet, tagSheet}) {
     }
     await readZip(bytes)(path, chunk => consume(decode.decode(chunk, {stream: true})));
     consume(decode.decode());
-    const tail = /^<\/sheetData>\s*(?:<autoFilter ref="A1:K(\d{1,6})"\/>\s*)?<\/worksheet>$/.exec(pending.trim());
-    checkTagSheet(started && index && tail && (!tail[1] || Number(tail[1]) === index));
-    return {name, sha256, sheet, columns: tagColumns, rows};
+    const tail = /^<\/sheetData>\s*(?:<autoFilter ref="A1:([KL])(\d{1,6})"\/>\s*)?<\/worksheet>$/.exec(pending.trim());
+    checkTagSheet(started && index && tail && (!tail[1] || (tail[1] === columnLabel(columns.length - 1) && Number(tail[2]) === index)));
+    return {name, sha256, sheet, columns, rows};
 }

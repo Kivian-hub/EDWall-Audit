@@ -108,7 +108,7 @@ async function readWorksheet(bytes, name, requested, model = false) {
                            item.getAttribute("Type") === relNS + "/worksheet");
     const sheet = sheets[0].getAttribute("name");
     const path = workbookTarget(link);
-    if ((model || member.size(path) > limit) && sheet === "Tag Register") {
+    if ((model || member.size(path) > limit) && (sheet === "Tag Register" || (!model && sheet === "Реестр тегов"))) {
         if (member.size(path) > tagSheetLimit) throw new Error("INVALID_XLSX");
         return {sheet, tagSheet: {bytes, path}};
     }

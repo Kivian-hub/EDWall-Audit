@@ -1,7 +1,8 @@
 "use strict";
 
 // Called inside the disposable calculation worker, before changing any form fields.
-async function modelProfile(table, {count, standard, works}) {
+async function modelProfile(table, {count, standard, works, project}) {
+    if (project && !modelProjectColumns(table.columns).length) throw new Error("modelInvalid");
     if (table.rows.length !== count) throw new Error("modelInvalid");
     const tags = new Set();
     const lines = ["work_id,quantity,unit"];

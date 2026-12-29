@@ -14,6 +14,7 @@ from uuid import uuid4
 
 from .job_lock import WorkerActive, acquire
 from .profile import validate_profile
+from .tabular import check_model_project, load_table
 
 
 ARTIFACTS = ("report.json", "reconciliation.json", "detail.csv")
@@ -151,6 +152,14 @@ class AuditServer:
         db.execute("INSERT INTO event(job_id,kind,actor,at,detail) VALUES (?,?,?,?,?)",
                    (job_id, kind, actor, now(), encode(detail)))
 
+    def _model_project(self, scope):
+        # A web workspace has a separate access scope. A standalone job
+        # uses its local comparison scope as its project identifier.
+        with self.db() as db:
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_workspace'").fetchone():
+                return db.execute("SELECT project FROM web_workspace WHERE singleton=1").fetchone()[0]
+            return scope
+
     def enqueue(self, key, revision, source, right, *, actor, scope, as_of, compare=None, shares=None,
                 idempotency_key=None, authorize=None):
         if idempotency_key is not None and (type(idempotency_key) is not str
@@ -161,7 +170,11 @@ class AuditServer:
         parsed = datetime.strptime(as_of, "%Y-%m-%dT%H:%M:%SZ")
         if parsed.strftime("%Y-%m-%dT%H:%M:%SZ") != as_of:
             raise ValueError("Expected canonical UTC time")
-        profile = self.profile(key, revision)["body"]["profile"]
+        saved = self.profile(key, revision)["body"]
+        profile = saved["profile"]
+        selection = saved["inputSelection"]
+        sheets = [selection["sourceSheet"], *selection["rightSheets"]]
+        project = self._model_project(scope)
         rows = []
         for index, (path, ref) in enumerate(zip(
                 [source, *right], [profile["sourceRef"], *(step["rightRef"] for step in profile["steps"])],
@@ -169,6 +182,12 @@ class AuditServer:
             name, sha, content = read_input(path)
             if sha != ref["sha256"]:
                 raise ValueError(f"SOURCE_HASH_MISMATCH: {name}")
+            # Validate the same bytes we are about to persist, including
+            # when the source path is replaced by another process.
+            table = load_table(path, version=ref["version"], sheet=sheets[index] or None)
+            if table.sha256 != sha:
+                raise ValueError(f"SOURCE_HASH_MISMATCH: {name}")
+            check_model_project(table, project)
             rows.append((index, name, sha, content))
         for index, optional in ((-1, compare), (-2, shares)):
             if optional is not None:
@@ -385,7 +404,8 @@ class AuditServer:
             profile_path.write_text(encode(saved), encoding="utf-8")
             output = root / "output"
             command = [sys.executable, "-B", "-X", "utf8", "-m", "tectum.audit.report",
-                       str(profile_path), str(paths[0]), str(output)]
+                       str(profile_path), str(paths[0]), str(output),
+                       "--project=" + self._model_project(job["scope"])]
             for index in sorted(key for key in paths if key > 0):
                 command.extend(("--right", str(paths[index])))
             for index, option in ((-1, "--compare"), (-2, "--shares")):

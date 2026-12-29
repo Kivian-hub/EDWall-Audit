@@ -131,6 +131,7 @@ Object.assign(en, {
     RIGHT_ORPHAN: "An assignment has no matching source row.", INVALID_SHARES: "Check the allocation shares.",
     MULTIPLE_GLOBAL_IDS: "Several identifiers match the same row.", INVALID_UNIT: "Enter a unit as text.",
     RIGHT_ID_CONFLICT: "Use a unique assignment identifier.", COLUMN_MISSING: "Add the missing column.",
+    MODEL_PROJECT: "Select the same project as the 3D model. Check the project on every row.",
     INVALID_XLSX: "Choose a readable Excel workbook.", INVALID_VIEW: "Choose the saved comparison file.",
     inputError: "Check the selected files and the column mapping, then try again."
 });
@@ -150,6 +151,7 @@ Object.assign(ru, {
     RIGHT_ORPHAN: "Для назначения нет строки в исходной таблице.", INVALID_SHARES: "Проверьте доли распределения.",
     MULTIPLE_GLOBAL_IDS: "Строке соответствуют несколько идентификаторов.", INVALID_UNIT: "Укажите единицу измерения текстом.",
     RIGHT_ID_CONFLICT: "Укажите уникальный номер назначения.", COLUMN_MISSING: "Добавьте недостающий столбец.",
+    MODEL_PROJECT: "Выберите проект модели 3D. Проверьте, что во всех строках указан один и тот же проект.",
     INVALID_XLSX: "Выберите доступную для чтения книгу Excel.", INVALID_VIEW: "Выберите сохранённый файл сравнения.",
     inputError: "Проверьте файлы и сопоставление столбцов, затем повторите попытку."
 });

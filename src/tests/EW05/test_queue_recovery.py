@@ -151,3 +151,30 @@ def test_incomplete_or_failed_run_never_exposes_a_result(workspace, monkeypatch,
     monkeypatch.setattr(workspace.store,"_calculate",lambda *args: (code,files))
     result = workspace.store.work_one(actor="author", job_id=job_id)
     assert result["state"] == "failed" and result["report_sha"] is None and not result["artifacts"]
+
+
+@pytest.mark.parametrize("heading", ["Model project", "Проект модели"])
+def test_model_input_uses_workspace_project_before_persisting(workspace, tmp_path, heading):
+    store = workspace.store
+    source = INPUT / "work.csv"
+    right = tmp_path / "tags.csv"
+    rows = (INPUT / "assignments.csv").read_text(encoding="utf-8").splitlines()
+    for i, last in enumerate(["Other", "", "S", "Project"]):
+        data = [f"{rows[0]},GlobalId,3D,{heading}"]
+        data.extend(f"{line},id,Yes,Project" for line in rows[1:-1])
+        data.append(f"{rows[-1]},id,Yes,{last}")
+        right.write_text("\n".join(data), encoding="utf-8")
+        profile = ps01_profile(source, right, version=f"1.0.{i}")
+        saved = store.register(profile, expected=i, actor="author")
+
+        def submit_tags():
+            return store.enqueue(saved["id"], saved["revision"], source, [right],
+                                 actor="author", scope="S", as_of=TIME)
+
+        if last != "Project":
+            with pytest.raises(ValueError, match="MODEL_PROJECT"):
+                submit_tags()
+            assert not workspace.jobs()
+        else:
+            job = submit_tags()
+            assert store.status(job)["state"] == "queued"

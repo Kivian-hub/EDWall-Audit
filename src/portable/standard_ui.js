@@ -54,6 +54,8 @@ function initializeStandardReview() {
         projectNames();
         const name = value("project");
         AuditPDF.publication(pub,name);
+        if (![table, related].every(item => matchesModelProject(item, name))) display("modelProject",true);
+        else if (!pending && $("other").files.length && !related) void loadRelated(false);
     });
     const display = (key, error = false) => {
         noticeKey = t(key) ? key : "invalid";
@@ -195,6 +197,7 @@ function initializeStandardReview() {
             }
             const data=await readInput(file,$("other-sheet").value||null);
             requireThat(data.rows.length && data.rows.length<=2000 && data.columns.length<=250,"tooLarge");
+            requireThat(matchesModelProject(data,value("project")),"modelProject");
             if(changes.get("other")===ticket)related=data;
         } catch(e){error=e.message;}
         finally {
@@ -237,6 +240,7 @@ function initializeStandardReview() {
                 if (changes.get(type) !== ticket) return;
                 requireThat(loaded.meta.project_id.length <= $("project").maxLength &&
                     loaded.meta.project_id === loaded.meta.project_id.trim(),"invalid");
+                requireThat([table,related].every(item => matchesModelProject(item,loaded.meta.project_id)),"modelProject");
                 pub = loaded;
                 updateStages();
                 $("project").value = pub.meta.project_id;
@@ -251,6 +255,7 @@ function initializeStandardReview() {
                 }
                 const parsed = await readInput(file, $("sheet").value || null);
                 requireThat(parsed.rows.length && parsed.rows.length <= 2000 && parsed.columns.length <= 250,"tooLarge");
+                requireThat(matchesModelProject(parsed,value("project")),"modelProject");
                 if (changes.get(type) === ticket) table = parsed;
             }
         } catch (e) {
@@ -260,7 +265,18 @@ function initializeStandardReview() {
         finally {
             pending--;
             setup();
-            if (error && changes.get(type) === ticket) display(error,true);
+            if (error && changes.get(type) === ticket) {
+                // A rejected file can be chosen again after correcting the
+                // project, even if the browser suppresses same-file changes.
+                if (error === "modelProject") {
+                    $(type).value = "";
+                    if (type === "table") {
+                        $("sheet").replaceChildren();
+                        $("sheets").hidden = true;
+                    }
+                }
+                display(error,true);
+            }
         }
     }
     async function sample() {
@@ -309,6 +325,7 @@ function initializeStandardReview() {
         const project=value("project"),revision=value("revision");
         if (!project || !revision) return display("fill",true);
         try {
+            requireThat([table,related].every(item => matchesModelProject(item,project)),"modelProject");
             const map=mapping();
             const results=StandardCheck.evaluate(pub,table,$("stage").value,map);
             let link;
