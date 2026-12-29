@@ -141,6 +141,28 @@ def _read_xlsx(path, version, sheet_name):
     return Table(path.name, columns, rows, str(path), version, sha256(raw).hexdigest())
 
 
+def model_project_columns(columns):
+    if "GlobalId" not in columns or "3D" not in columns:
+        return []
+    return [key for key in columns if key in ("Model project", "Проект модели")]
+
+
+def model_project_value(value, csv):
+    if csv and isinstance(value, str) and value.startswith(("''", "'=", "'+", "'@", "'-")):
+        return value[1:]
+    return value
+
+
+def check_model_project(table, project):
+    keys = model_project_columns(table.columns)
+    if not keys:
+        return
+    csv = table.name.lower().endswith(".csv")
+    if (len(keys) != 1 or not project or not table.rows or
+            any(model_project_value(row.values.get(keys[0]), csv) != project for row in table.rows)):
+        raise ValueError("MODEL_PROJECT")
+
+
 def load_table(path, *, version, sheet=None):
     """Load a values-only worksheet or CSV with explicit source version."""
     path = Path(path)

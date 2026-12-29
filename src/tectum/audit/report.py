@@ -16,7 +16,7 @@ from tectum.contracts.validation import SCHEMAS, validate
 from .contributions import audit_contributions
 from .measures import DirectRate, audit_ratio, convert_total
 from .profile import ProfileError, validate_profile
-from .tabular import load_table
+from .tabular import check_model_project, load_table
 
 
 FIELDS = ("record", "sourceKey", "step", "path", "assignment", "recipient", "unit",
@@ -183,6 +183,7 @@ def main():
     parser.add_argument("--source-sheet")
     parser.add_argument("--right-sheet", action="append")
     parser.add_argument("--scope")
+    parser.add_argument("--project", help="Exact model project name for EDWall 3D input files")
     parser.add_argument("--as-of")
     parser.add_argument("--compare", type=Path)
     parser.add_argument("--shares", type=Path, help="JSON array of path ID and decimal share pairs")
@@ -209,6 +210,8 @@ def main():
         source = load_table(args.source, version=profile["sourceRef"]["version"], sheet=source_sheet)
         right = [load_table(path, version=step["rightRef"]["version"], sheet=sheet or None)
                  for path, step, sheet in zip(args.right, profile["steps"], sheets, strict=True)]
+        for table in (source, *right):
+            check_model_project(table, args.project if args.project is not None else scope)
         options = saved.get("calculationOptions", {}) if portable else {}
         shares = json.loads(args.shares.read_text(encoding="utf-8-sig")) if args.shares else options.get("shares", ())
         report = calculate_report(profile, source, right, scope=scope, as_of=as_of, shares=shares, options=options)

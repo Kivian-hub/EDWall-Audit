@@ -9,6 +9,24 @@ const json = value => JSON.stringify(value, (_, item) => {
     return Object.fromEntries(Object.entries(item).sort(([a], [b]) => a < b ? -1 : Number(a > b)));
 });
 
+// Only EDWall model exports reserve these headings. Other spreadsheets
+// keep their original columns, including a user's own project field.
+function modelProjectColumns(columns) {
+    if (!columns?.includes("GlobalId") || !columns.includes("3D")) return [];
+    return columns.filter(key => key === "Model project" || key === "Проект модели");
+}
+
+function modelProjectValue(value, csv) {
+    return csv && typeof value === "string" ? value.replace(/^'(?=['=+@-])/, "") : value;
+}
+
+function matchesModelProject(table, project) {
+    const keys = modelProjectColumns(table?.columns);
+    if (!keys.length) return true;
+    return keys.length === 1 && !!project && !!table.rows.length &&
+        table.rows.every(row => modelProjectValue(row.cells.get(keys[0])?.value, table.sheet == null) === project);
+}
+
 function supportedProfile(profile) {
     const types = ["text", "integer", "decimal", "boolean"];
     const keyList = list => Array.isArray(list) && list.length > 0 &&
@@ -347,6 +365,7 @@ function validAuditUtc(value) {
 
 // Worker callers may yield between batches to service cancellation requests.
 function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}, reportProgress = false) {
+    if (![source, ...rights].every(table => matchesModelProject(table, scope))) throw Error("MODEL_PROJECT");
     if (!validAuditUtc(asOf)) throw new Error("INVALID_SCOPE_OR_DATE");
     if (!supportedProfile(profile) || rights.length !== profile.steps.length) throw new Error("UNSUPPORTED_PROFILE");
     if (profile.measureKind === "ratio" && (typeof options.denominator !== "string" || !options.denominator.trim())) {

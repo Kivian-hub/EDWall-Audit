@@ -50,7 +50,14 @@ function initializeModelInbox() {
         files.items.add(file);
         byId(id).files = files.files;
     }
+    const projectField = byId("std-project");
+    const selectedProject = () => projectField.value.trim();
     function commit(model, works, {result, sourceFile, restored: profile}, asOf) {
+        if (model.project && !selectedProject()) {
+            projectField.value = model.project;
+            projectField.dispatchEvent(new Event("input"));
+            projectField.dispatchEvent(new Event("change"));
+        }
         const settings = {format: "audit-portable-profile-1", scope: model.scope, asOf, ...profile};
         const saved = new File([JSON.stringify(settings)], "3D-profile.json", {type: "application/json"});
         invalidate();
@@ -81,9 +88,12 @@ function initializeModelInbox() {
         try {
             if (works && !/\.csv$/i.test(works.name)) throw new Error("modelWorksError");
             const asOf = new Date().toISOString();
-            const {table, standard, count, scope} = model;
-            const staged = await reconcileAsync({model: {table, standard, count, works}, scope, asOf, inputs: []});
+            const {table, standard, count, scope, project} = model;
+            const selected = selectedProject();
+            if (selected && selected !== project) throw Error("modelInvalid");
+            const staged = await reconcileAsync({model: {table, standard, count, works, project}, scope, asOf, inputs: []});
             if (checkpoint !== revision || !staged) return false;
+            if (selected !== selectedProject()) throw Error("modelInvalid");
             if (!works && model.registry) {
                 const permitted = new Set(staged.result.reconciliation.contributions.map(row => row.id));
                 if (model.registry.events.some(entry => !permitted.has(entry.tag))) throw Error("modelInvalid");
@@ -134,20 +144,24 @@ function initializeModelInbox() {
         const sha256 = typeof data?.sha256 === "string" && /^[0-9a-f]{64}$/.test(data.sha256) ? data.sha256 : "";
         let accepted = false;
         try {
-            const {type, sender, receiver, count, bytes, standard} = data;
+            const {type, sender, receiver, count, bytes, standard, project} = data;
+            const identified = Object.hasOwn(data, "project");
             if (type !== "edwall.portable.send.v1" || sender !== "3D" || receiver !== "Audit" ||
-                data.nonce !== nonce || data.source !== "model" || Object.keys(data).length !== 9 || Object.hasOwn(data,"documentLinks") || !sha256 ||
+                data.nonce !== nonce || data.source !== "model" || Object.keys(data).length !== (identified ? 10 : 9) || Object.hasOwn(data,"documentLinks") || !sha256 ||
+                (identified && (!clean(project) || project.length > projectField.maxLength)) ||
+                (selectedProject() && selectedProject() !== project) ||
                 !Number.isInteger(count) || count < 1 || count > 100000 ||
                 !(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > limit ||
                 (standard !== null && (!clean(standard.project) || !clean(standard.revision) ||
                 Object.keys(standard).length !== 2))) throw new Error();
-            const scope = standard ? standard.project + "/" + standard.revision : "3D/" + sha256;
+            // Older senders have no project field. Only open those in an empty workspace.
+            const scope = project ?? (standard ? standard.project + "/" + standard.revision : "3D/" + sha256);
             const raw = new Uint8Array(bytes);
             if (scope.length > 512 || await shaBytes(raw) !== sha256) throw new Error();
             const file = new File([raw], "Model.xlsx",
                 {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
             const table = {name: file.name, sha256, ...await readWorksheet(raw, file.name, "Tag Register", true)};
-            accepted = await apply({table, file, sha256, count, scope, standard}, null, checkpoint);
+            accepted = await apply({table, file, sha256, count, scope, standard, project}, null, checkpoint);
         } catch {
             if (checkpoint === revision) show("modelInvalid", true);
         } finally {
