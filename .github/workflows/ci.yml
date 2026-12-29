@@ -1,4 +1,4 @@
-name: Audit candidate checks
+name: Audit checks
 
 on:
   push:

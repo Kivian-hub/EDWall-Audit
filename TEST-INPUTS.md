@@ -6,12 +6,12 @@ Run from the Audit root with Python 3.12 or later. The full current suite uses t
 |---|---|---|
 | `python -B -m pytest -rs` | pytest 9.1.1 | Standalone reconciliation, readers, ledger, review and security |
 | `python -B tools/ci_check.py` | Same plus Node.js 20+ | Standalone tests, compilation, SVG parsing and Portable date boundaries |
-| `python -B tools/verify.py integration` | Contracts 0.1.4 and browser tools | E02, E04, E11, E16, conflict review and offline Portable |
+| `python -B tools/verify.py integration` | Contracts 0.1.4 and browser tools | Package exchange, conflict review and offline Portable |
 | `python -B tools/verify.py all` | All current dependencies | Standalone and integration together |
 | `python -B tools/verify.py historical` | Original verification pack with the sibling layout | Authenticity and legacy reproductions |
 | `python -B tools/verify.py with-archives` | All of the above | Both runs with independent exit codes, nonzero if either fails |
 
-Append `--junitxml PATH` to a verify command. The combined run uses PATH for current tests and adds `-historical` before the suffix for the archive report. Preserve raw logs and exit codes as well. The explicit [archive list](tools/archive-tests.txt) prevents accidentally treating new tests as historical. AU6 standard rules and AU7 issue lifecycle use the same assertions in both runs. The runner explicitly selects the two input sets in separate processes. No missing artifact, dependency or browser is treated as a passing or skipped check.
+Append `--junitxml PATH` to a verify command. The combined run uses PATH for current tests and adds `-historical` before the suffix for the archive report. Preserve raw logs and exit codes as well. The explicit [archive list](tools/archive-tests.txt) prevents accidentally treating new tests as historical. Standard rules and issue lifecycle checks use the same assertions in both runs. The runner explicitly selects the two input sets in separate processes. No missing artifact, dependency or browser is treated as a passing or skipped check.
 
 ## Required release checks
 
@@ -40,12 +40,12 @@ Use Node.js 20+ and the JavaScript package `playwright` (tested with 1.62.1). To
 
 ## Current fixtures and invariants
 
-[Inventory v1](tests/fixtures/manifest-v1.json) pins synthetic work tables, reader samples and the addressed E04/E11 pair. The independent test pin is separate from both envelopes. Never derive production trust from an incoming envelope. For comparisons, claims accept `valueType` of `text` (default) or `decimal` and an optional `unit`. Text preserves leading zeroes. Distinct units require review. Conflict records retain raw inputs and locators.
+[Inventory v1](tests/fixtures/manifest-v1.json) pins synthetic work tables, reader samples and the requirements and model packages. The independent test pin is separate from both envelopes. Never derive production trust from an incoming envelope. For comparisons, claims accept `valueType` of `text` (default) or `decimal` and an optional `unit`. Text preserves leading zeroes. Distinct units require review. Conflict records retain raw inputs and locators.
 
 [Inventory v2](tests/fixtures/manifest-v2.json) pins the following additional synthetic inputs. The new fixture hashes identify this rehearsal only.
 
 * [Passport](tests/integration/test_passport.py) checks E03 → E02, full Standard 1.1.0 tables in R2/R3 XLSX against an R1 CSV ZIP, exact snapshot changes, the prior receipt and the distinction between acknowledgment and acceptance. Missing parents, swapped attachments and training access fail closed.
-* [Conflict review](tests/integration/test_conflict_review.py) reconstructs two E11 revisions and the training return. It verifies scene roots, distinct numeric values, missing units and values, decision roles and evidence links. Repackaged independent or adjudicated claims are rejected.
+* [Conflict review](tests/integration/test_conflict_review.py) reconstructs two model revisions and the training return. It verifies scene roots, distinct numeric values, missing units and values, decision roles and evidence links. Repackaged independent or adjudicated claims are rejected.
 * [R4 projection](tests/integration/test_r4_projection.py) rebuilds R2 through R4 from observations, checks immutable manifest and payload pins, and permits only the agreed 90 kW value and the existing link. Missing and changed parents and disputed agreements fail.
 * [Portable](tests/integration/test_portable_cycle.py) builds the current HTML, checks interrupted R2 intake and replay, relocates the project and compares downloaded bytes with the Python registry. Every run creates fresh evidence.
 * [Portable handoff](tests/integration/test_portable_handover.py) uses an independent local test peer to check packet integrity, a receipt, a returned comment, manual fallback and invalidation after an input change. A release-pair browser check still requires the actual receiver.
@@ -54,6 +54,6 @@ Use Node.js 20+ and the JavaScript package `playwright` (tested with 1.62.1). To
 
 ## Historical evidence
 
-Use a fresh sibling layout for each rehearsal. The separate evidence pack supplies Audit/verification, legacy, .local/checks, the Standard publication, Contracts fixtures and 3D returns. Keep originals read-only. Record independent hashes for the source tree, test environment, historical application, manifests, decisions, screenshots and receipts before replay.
+Use a fresh sibling layout for each rehearsal. Long-term replay needs the archived audit evidence, a matching Standard publication, exchange fixtures and the corresponding 3D responses. Keep originals read-only. Record independent hashes for the source tree, test environment, historical application, manifests, decisions, screenshots and receipts before replay.
 
-The EW03 headless cycle records absolute file URLs. After relocation, replay it in a fresh copy with the exact historical application bytes and store the new output separately. A new screenshot, synthetic decision or newly approved revision cannot replace the original evidence for the headed Chrome, R3, conflict or E16 R4 gates. The archive command retains the original assertions and hashes.
+The archived browser run records absolute file URLs. After relocation, replay it in a fresh copy with the exact historical application bytes and store the new output separately. A new screenshot, synthetic decision or newly approved revision cannot replace the original evidence for the interactive Chrome, revision, conflict or publication checks. The archive command retains the original assertions and hashes.
