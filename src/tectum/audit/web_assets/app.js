@@ -312,6 +312,13 @@ function draw() {
     byId("page-title").textContent = label(supplier ? "Issue register" : tab === "sources" ? "Source deliveries" : "Reconciliation jobs");
     byId("login").hidden = Boolean(session);
     byId("logout").hidden = byId("workspace").hidden = !session;
+    byId("project-selection")?.remove();
+    if(session){
+        const panel=document.createElement("div");
+        panel.id="project-selection";
+        byId("workspace").prepend(panel);
+        EDWallLinks.projectPicker(panel,session.project,session.connection,document.documentElement.lang==="ru");
+    }
     byId("submission").hidden = session?.role !== "author";
     byId("section-tabs").hidden = session?.role !== "reader";
     byId("sources-section").hidden = !session || tab !== "sources";
