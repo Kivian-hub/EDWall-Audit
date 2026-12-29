@@ -22,7 +22,7 @@ from threading import Lock, Thread
 from time import monotonic
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import exchange_register, review_support
+from . import document_links, exchange_register, review_support
 from .exchange import ExchangeError
 from .e16_review import E16Register
 from .issue_register import IssueRegister
@@ -98,6 +98,7 @@ class Workspace:
             elif bound[0] != requested:
                 raise ValueError("ORGANIZATION_MISMATCH")
             review_support.initialize(db)
+            document_links.initialize(db)
 
         self.issues = IssueRegister(self.store, project, scope)
 
@@ -312,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
-                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src blob:; "
                          "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         for name, value in headers.items():
             self.send_header(name.replace("_", "-"), value)
@@ -410,6 +411,9 @@ class Handler(BaseHTTPRequestHandler):
         route = self.path
         assets = {"/": ("index.html", "text/html"), "/preview": ("preview.html", "text/html"),
                   "/review": ("e16.html", "text/html"), "/review.js": ("e16.js", "text/javascript"),
+                  "/document-register.js": ("document-register.js", "text/javascript"),
+                  "/pdf-reader.js": ("pdf-reader.js", "text/javascript"),
+                  "/pdf-review.js": ("pdf-review.js", "text/javascript"),
                   "/review_details.js": ("review_details.js", "text/javascript"),
                   "/e16": ("e16.html", "text/html"), "/e16.js": ("e16.js", "text/javascript"),
                   "/preview.html": ("preview.html", "text/html"),
@@ -477,6 +481,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.dispatch_templates(workspace, account, post)
         if account["role"] == "operator":
             raise Refused(403, "ACCESS_DENIED")
+        if route == "/api/document-links":
+            return self.reply(document_links.access(workspace, account, self.payload() if post else None))
         exchange = re.fullmatch(r"/api/(inbound|outbound)(/preview)?", parsed_route.path)
         if exchange:
             return self.dispatch_exchange(workspace, account, post, exchange, parsed_route.query)

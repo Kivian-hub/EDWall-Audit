@@ -70,7 +70,7 @@ function initializeHandover() {
 
     const drafts = new Map(), reply = field("reply");
     const navigation = initializeSourceNavigation({fresh, showRow, repaint:paint, getPacket: () =>
-        packet ?? buildHandoverPacket(report, fileInputs(), issues(), note())});
+        packet ?? buildHandoverPacket(report, fileInputs(), issues(), note(), documentLinks.selected(report))});
     const thread = reviewThread({prefix: "handover", role: "Audit", fresh, select: showRow,
         incoming: item => {
             comment = {type: "edwall.audit.comment.v1", nonce: "", sha256: packet.sha256,
@@ -233,7 +233,7 @@ function initializeHandover() {
             }
             message = {text: "handoverPreparing"};
             paint();
-            const built = await buildHandoverPacket(report, fileInputs(), issues(), review);
+            const built = await buildHandoverPacket(report, fileInputs(), issues(), review, documentLinks.selected(report));
             if (operation !== task) return;
             if (!fresh()) return stale();
             packet = built;
@@ -331,5 +331,5 @@ function initializeHandover() {
             field("status").focus();
         }
     }
-    return {reset, rowChanged, snapshot, bind(value) { inputs = value; }, viewChanged, paint, discuss};
+    return {reset, rowChanged, snapshot, linksChanged() {clear(); paint();}, bind(value) { inputs = value; }, viewChanged, paint, discuss};
 }

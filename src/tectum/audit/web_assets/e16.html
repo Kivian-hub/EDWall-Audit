@@ -9,6 +9,9 @@
 <script src="/appearance.js" defer></script>
 <script src="/session_guard.js" defer></script>
 <script src="/review_details.js" defer></script>
+<script src="/document-register.js" defer></script>
+<script src="/pdf-reader.js" defer></script>
+<script src="/pdf-review.js" defer></script>
 <script src="/review.js" defer></script>
 <a class="skip-link" href="#main-content" data-i="Skip to main content">Skip to main content</a>
 <header>
@@ -44,6 +47,11 @@
   <p id="operator-notice" class="panel" hidden data-i="Signed in as operator — data review requires author, reviewer, or reader.">Signed in as operator — data review requires author, reviewer, or reader.</p>
   <div id="workspace" hidden>
     <p id="identity" class="context"></p>
+    <div class="actions">
+      <span id="register-documents"></span>
+      <span id="review-pdf"></span>
+      <button type="button" id="source-documents" hidden data-i="Add references from this review">Add references from this review</button>
+    </div>
     <form id="e16-intake" class="panel" hidden>
       <h2 data-i="Submit for review">Submit for review</h2>
       <div class="fields">

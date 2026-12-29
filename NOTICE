@@ -3,4 +3,6 @@ Copyright 2026 EDWall Audit contributors
 
 EDWall Audit is licensed under the Apache License, Version 2.0. See LICENSE.
 
-No third-party runtime packages are intentionally bundled. The in-repository tectum.contracts package is the project-local training copy used by Audit; the Portable build embeds project-authored code and Atlas design tokens.
+The PDF tag reader contains PDF.js 6.5.438, Copyright Mozilla Foundation,
+distributed under the Apache License, Version 2.0. Its license is included
+with the embedded reader. See LICENSE for the complete terms.

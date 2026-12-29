@@ -25,7 +25,10 @@ def build(output):
                        ("model_profile.js", "calculation-worker.js"))
     template = template.replace("/* TABLE_CORE */", core).replace("/* CALCULATION_WORKER */", worker)
     code = "\n".join(path.read_text(encoding="utf-8") for path in [
-        assets / "appearance.js", assets / "review_export.js", assets / "preview_fields.js",
+        assets / "appearance.js", assets / "document-register.js",
+        assets / "pdf-reader.js", assets / "pdf-review.js",
+        PORTABLE / "document_links.js", PORTABLE / "pdf_intake.js",
+        assets / "review_export.js", assets / "preview_fields.js",
         PORTABLE / "sources.js", PORTABLE / "sources_ui.js",
         PORTABLE / "templates_office.js", PORTABLE / "templates_pdf.js",
         PORTABLE / "templates.js", PORTABLE / "templates_ui.js",

@@ -96,3 +96,72 @@ for (const cap of [bytes-1,bytes,bytes+1]) {
     assert.equal(output.sourceLinkIssue,cap<bytes ? "sourceLinkSize" : undefined);
 }
 console.log("Portable source fields, exclusions, controls and catalog byte boundary passed.",bytes);
+
+// The reviewed values and a reconciliation may use different primary keys.
+// Keep links for the actual tags, even when a Cyrillic look-alike key exists.
+async function documentChecks() {
+    const {webcrypto,createHash} = require("node:crypto");
+    sandbox.crypto = webcrypto;
+    sandbox.shaBytes = async b => createHash("sha256").update(b).digest("hex");
+    const js = name => fs.readFileSync(path.resolve(__dirname, "../src",name),"utf8");
+    for (const file of ["tectum/audit/web_assets/document-register.js","portable/document_links.js",
+        "portable/handover_packet.js"]) vm.runInNewContext(js(file),sandbox);
+    const L = sandbox.EDWallLinks;
+    const root = L.add(L.empty("North"), {tag:"M-102",document:"Drawing.pdf",revision:"R2",
+        module:"3D",origin:"mention",page:2,fragment:"M-102",id:"drawing"});
+    const reviewed = L.decide(root,"drawing","confirm",{module:"Audit",author:"Engineer",note:"On page 2"});
+    const mixed = L.add(reviewed, {module:"Hub",origin:"manual",tag:"M-103",document:"Other.pdf"});
+    const out = {...projection,profile,details:projection.reconciliation.contributions.map(row => {
+        Object.assign(row,{source:"1",joined:"0",unit:"m",matches:0,distribution:"unassigned"});
+        row.locators.push("Source.csv#A2");
+        return {record:"source",unit:"m",amount:"1",distribution:"unassigned"};
+    })};
+    const files = [{name:"Source.csv"},{name:"Right.csv"}];
+    const plain = await sandbox.buildHandoverPacket(out,files,["UNASSIGNED"],null);
+    assert(!Object.hasOwn(plain.payload,"documentLinks"));
+    const signed = await sandbox.buildHandoverPacket(out,files,["UNASSIGNED"],null,mixed);
+    assert.equal(signed.payload.rows[1].id,"М-102");
+    assert.equal(signed.payload.rows[1].tag,"M-102");
+    assert.equal(signed.sha256,await sandbox.shaBytes(Buffer.from(JSON.stringify(signed.payload))));
+    const links = await L.open(signed.payload.documentLinks);
+    assert.equal(links.events.length,2);
+    assert.equal(links.events.at(-1).action,"confirm");
+    assert.equal(links.events[0].page,2);
+    assert.equal(L.merge(links,links).events.length,2);
+    assert.throws(()=>L.merge(links,L.empty("South")),/project/);
+    signed.payload.documentLinks.registry.events[1].note = "Changed";
+    await assert.rejects(L.open(signed.payload.documentLinks),/digest/);
+    console.log("Document link transfer, scoped tags, history and checksums passed.");
+
+    sandbox.TextDecoder = TextDecoder;
+    vm.runInNewContext(js("tectum/audit/web_assets/pdf-review.js"),sandbox);
+    const pdf = sandbox.EDWallPDF;
+    const standard = {
+        Manifest:[{table_name:"Manifest",package_id:"A",project_id:"North",revision:"R2"}],
+        Classes:[{id:"pump",code:"PUMP",name:"Pump"}],
+        ClassRules:[{class_id:"pump",role:"tag",dialect:"ECMAScript",match_mode:"full",
+            case_sensitive:"true",expression:"^P-[0-9]{3}$"}]
+    };
+    const draft = pdf.scan({name:"Drawing.pdf",sha256:"c".repeat(64),origin:"3D",standard,
+        locations:[{page:1,text:"P-101 P-1O2"},{page:2,text:""}]});
+    const doc = draft.documents[0];
+    assert.equal(doc.items.length,2);
+    assert.equal(doc.items[0].kind,"exact");
+    assert.equal(doc.items[1].kind,"near");
+    assert.equal(doc.unreadable.join(","),"2");
+    const correction = {action:"correct",author:"Engineer",note:"Check the second digit",
+        at:"2026-10-14T01:02:03Z",suggestion:"P-102"};
+    assert.throws(()=>pdf.review(draft,0,1,{...correction,suggestion:"X-102"}),/correction/);
+    const edited = pdf.review(draft,0,1,correction);
+    const decision = pdf.review(edited,0,0,{...correction,action:"confirm",suggestion:""});
+    const loaded = await pdf.unpack(await pdf.pack(decision));
+    assert.equal(loaded.documents[0].items[1].tag,"P-1O2");
+    assert.equal(loaded.documents[0].items[1].reviews[0].suggestion,"P-102");
+    const register = L.merge(pdf.toLinks(draft,"3D"),pdf.toLinks(loaded,"Audit"));
+    assert.equal(register.events.length,3);
+    assert.equal(register.events[0].module,"3D");
+    assert.equal(register.events[2].action,"confirm");
+    assert.equal(register.events[2].module,"Audit");
+    console.log("PDF draft, class mask deviations, corrected name and shared review history passed.");
+}
+documentChecks().catch(error=>{ console.error(error); process.exitCode=1; });

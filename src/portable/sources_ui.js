@@ -42,6 +42,7 @@ function drawPortableSources() {
         button.setAttribute("aria-pressed", String(portableDelivery?.id === row.id));
         button.onclick = () => {
             portableDelivery = row;
+            AuditPDF.delivery(portableSources,portableSources.receipt(row));
             clearPortableCell();
             drawPortableSources();
         };
@@ -179,6 +180,7 @@ function initializePortableSources() {
             return new Uint8Array(await file.arrayBuffer());
         });
         portableDelivery = result.row;
+        AuditPDF.delivery(portableSources,portableSources.receipt(portableDelivery));
         portableCell = null;
         return result.repeated ? "sourceRepeated" : "sourceRegistered";
     });
@@ -188,6 +190,11 @@ function initializePortableSources() {
         const replacement = await PortableSources.restore(byId("intake-project").files[0]);
         portableSources = replacement;
         portableDelivery = replacement.deliveries.at(-1) ?? null;
+        for (const row of replacement.deliveries) {
+            if (row.stream.context.project === portableDelivery.stream.context.project) {
+                AuditPDF.delivery(replacement,replacement.receipt(row));
+            }
+        }
         portableCell = null;
         portablePreviewRequest++;
         portablePreviewResult = portablePreviewNotice = portablePreviewDeliveryId = portablePreviewOriginalId = null;

@@ -1,5 +1,11 @@
 const standardLabels = {
     en: {
+        tagDocuments:"Documents for this tag",docRevision:"Document revision (if known)",
+        linkError:"Check the document, tag, project and review history. No changes were applied.",
+        keepLinks:"Save document links for all projects with the review history",
+        sendLinks:"Include document links for the reviewed tags, with excerpts and comments",
+        logOnly:"Saved the review history only. Save each project's document links separately.",
+        historySize:"The history with document links exceeds 8 MiB. Export the register separately before continuing.",
         linkTitle:"Compare a numeric property with another register (optional)",
         linkHelp:"Check each row in a second register against the equipment tag, class, value and unit in the first. The extra rows appear in the report only. A missing or ambiguous link blocks handover.",
         linkFile:"Related register · CSV or Excel",equipmentRef:"Column referring to the equipment tag",unlink:"Remove related register",
@@ -33,6 +39,12 @@ const standardLabels = {
         restored:"History opened. Load the original files to repeat the checks.",historyWarning:"Save the current history before replacing it.",reviewSheet:"Register",columnMissing:"No source column",standard:"Standard"
     },
     ru: {
+        tagDocuments:"Документы этого тега",docRevision:"Редакция документа, если известна",
+        linkError:"Проверьте документ, тег, проект и историю проверки. Изменения не применены.",
+        keepLinks:"Сохранить в истории связи с документами всех проектов",
+        sendLinks:"Передать связи проверенных тегов с документами, включая фрагменты и замечания",
+        logOnly:"Сохранена только история проверок. Сохраните связи с документами каждого проекта отдельно.",
+        historySize:"История со связями превышает 8 МиБ. Перед продолжением сохраните реестр отдельно.",
         linkTitle:"Сверить числовую характеристику с другим реестром (необязательно)",
         linkHelp:"Для каждой строки второго реестра проверьте тег, класс, значение и единицу по реестру оборудования. Дополнительные строки попадут только в отчёт. Если связь потеряна или неоднозначна, выдача приостанавливается.",
         linkFile:"Связанный реестр · CSV или Excel",equipmentRef:"Столбец со ссылкой на тег оборудования",unlink:"Убрать связанный реестр",

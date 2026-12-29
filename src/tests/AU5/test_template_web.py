@@ -352,3 +352,40 @@ def test_issue_retirement_requires_evidence_and_current_observation(web):
     assert result["state"] == "retired" and result["timeline"][-1]["text"] == "Removed by approved design"
     result, = ws.issues.access(author, dict(first, run="R2", observations=[dict(missing, outcome="fail")]))
     assert result["state"] == "reopened" and result["timeline"][1]["action"] == "retire"
+
+
+def test_document_register_access_atomicity_and_replay(web):
+    route = "/api/document-links"
+    author, reader, operator = (login(web, role) for role in ("author", "reader", "operator"))
+    assert call(web, "GET", route)[0] == 401
+    assert call(web, "GET", route, operator)[0] == 403
+    state = {"project": "JSON-01", "schema": "edwall.document-links.v1", "events": []}
+    assert call(web, "GET", route, reader) == (200, state)
+    link = dict(id="L1", parent="", tag="T-01", document="Pump Data.pdf", revision="B", locator="section 2",
+                origin="mention", action="found", module="3D", sha256="a"*64, page=3, fragment="T-01 and T-02",
+                note="", author="", at="")
+    second = dict(link, id="L2", tag="T-02")
+    batch = dict(project="JSON-01", expected=0, events=[link, second])
+    assert call(web, "POST", route, reader, batch)[0] == 403
+    assert call(web, "POST", route, author, dict(batch, project="Other"))[0] == 400
+    assert call(web, "POST", route, author, dict(batch, events=[link, dict(second, page=True)]))[0] == 400
+    assert call(web, "GET", route, reader) == (200, state)
+    for _ in range(2):
+        assert call(web, "POST", route, author, batch) == (200, dict(state, events=batch["events"]))
+    decision = dict(link, parent="L1", id="C1", action="confirm", module="Audit",
+                    author="Inspector", at="2026-12-29T08:00:00Z", note="Confirmed on page 3.")
+    assert call(web, "POST", route, author, dict(batch, events=[decision]))[0] == 409
+    for tampered in (dict(decision, tag="Other"), dict(decision, page=4), dict(decision, parent="absent"),
+                     dict(decision, sha256="b"*64), dict(decision, at=""), dict(decision, id="L2")):
+        assert call(web, "POST", route, author, dict(batch, expected=2, events=[tampered]))[0] == 400
+    assert call(web, "POST", route, author, dict(batch, expected=2, events=[decision]))[0] == 200
+    assert call(web, "GET", route, reader) == (200, dict(state, events=[link, second, decision]))
+    # Restart the service against the same workspace and verify the private audit trail.
+    reopened = Workspace(web["database"], "JSON-01", "equipment")
+    try:
+        with reopened.store.db() as db:
+            records = db.execute("SELECT recorded_by,body FROM document_link_event ORDER BY sequence").fetchall()
+            assert [x["recorded_by"] for x in records] == ["author"] * 3
+            assert [json.loads(x["body"]) for x in records] == [link, second, decision]
+    finally:
+        reopened.worker.shutdown(cancel_futures=True)
