@@ -362,10 +362,11 @@ def test_document_register_access_atomicity_and_replay(web):
     state = {"project": "JSON-01", "schema": "edwall.document-links.v1", "events": []}
     assert call(web, "GET", route, reader) == (200, state)
     link = dict(id="L1", parent="", tag="T-01", document="Pump Data.pdf", revision="B", locator="section 2",
-                origin="mention", action="found", module="3D", sha256="a"*64, page=3, fragment="T-01 and T-02",
+                origin="mention", action="found", module="Audit", sha256="a"*64, page=3, fragment="T-01 and T-02",
                 note="", author="", at="")
     second = dict(link, id="L2", tag="T-02")
     batch = dict(project="JSON-01", expected=0, events=[link, second])
+    assert call(web, "POST", route, author, dict(batch, events=[link, dict(second, module="3D")]))[0] == 400
     assert call(web, "POST", route, reader, batch)[0] == 403
     assert call(web, "POST", route, author, dict(batch, project="Other"))[0] == 400
     assert call(web, "POST", route, author, dict(batch, events=[link, dict(second, page=True)]))[0] == 400

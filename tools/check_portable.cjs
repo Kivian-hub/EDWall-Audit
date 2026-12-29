@@ -108,7 +108,7 @@ async function documentChecks() {
         "portable/handover_packet.js"]) vm.runInNewContext(js(file),sandbox);
     const L = sandbox.EDWallLinks;
     const root = L.add(L.empty("North"), {tag:"M-102",document:"Drawing.pdf",revision:"R2",
-        module:"3D",origin:"mention",page:2,fragment:"M-102",id:"drawing"});
+        module:"Audit",origin:"mention",page:2,fragment:"M-102",id:"drawing"});
     const reviewed = L.decide(root,"drawing","confirm",{module:"Audit",author:"Engineer",note:"On page 2"});
     const mixed = L.add(reviewed, {module:"Hub",origin:"manual",tag:"M-103",document:"Other.pdf"});
     const out = {...projection,profile,details:projection.reconciliation.contributions.map(row => {
@@ -142,7 +142,7 @@ async function documentChecks() {
         ClassRules:[{class_id:"pump",role:"tag",dialect:"ECMAScript",match_mode:"full",
             case_sensitive:"true",expression:"^P-[0-9]{3}$"}]
     };
-    const draft = pdf.scan({name:"Drawing.pdf",sha256:"c".repeat(64),origin:"3D",standard,
+    const draft = pdf.scan({name:"Drawing.pdf",sha256:"c".repeat(64),origin:"Audit",standard,
         locations:[{page:1,text:"P-101 P-1O2"},{page:2,text:""}]});
     const doc = draft.documents[0];
     assert.equal(doc.items.length,2);
@@ -157,9 +157,12 @@ async function documentChecks() {
     const loaded = await pdf.unpack(await pdf.pack(decision));
     assert.equal(loaded.documents[0].items[1].tag,"P-1O2");
     assert.equal(loaded.documents[0].items[1].reviews[0].suggestion,"P-102");
-    const register = L.merge(pdf.toLinks(draft,"3D"),pdf.toLinks(loaded,"Audit"));
+    const register = L.merge(pdf.toLinks(draft,"Audit"),pdf.toLinks(loaded,"Audit"));
     assert.equal(register.events.length,3);
-    assert.equal(register.events[0].module,"3D");
+    assert.equal(register.events[0].module,"Audit");
+    const mixedHistory = L.add(register,{module:"3D",origin:"mention",document:"Local.pdf",tag:"P-101"});
+    await assert.rejects(L.seal(mixedHistory));
+    assert.throws(()=>pdf.validate({...draft,documents:[{...draft.documents[0],origin:"3D"}]}));
     assert.equal(register.events[2].action,"confirm");
     assert.equal(register.events[2].module,"Audit");
     const captured = pdf.manual(loaded,0,2,[0.2,0.3,0.15,0.1],"P-105","^P-[0-9]{3}$");
