@@ -157,6 +157,18 @@ async function documentChecks() {
     const loaded = await pdf.unpack(await pdf.pack(decision));
     assert.equal(loaded.documents[0].items[1].tag,"P-1O2");
     assert.equal(loaded.documents[0].items[1].reviews[0].suggestion,"P-102");
+    const mixedPage={page:1,text:"Р-101 P-1О2",boxes:[{at:0,length:5,box:[0.1,0.1,0.2,0.1]},
+        {at:6,length:5,box:[0.5,0.1,0.2,0.1]}]};
+    const readScan=locations=>pdf.scan({name:"Scan.pdf",sha256:"8".repeat(64),standard,project:"North",locations}).documents[0];
+    const bilingual=readScan([mixedPage]);
+    assert.equal(bilingual.items[0].tag,"P-101");
+    assert.equal(bilingual.items[0].kind,"exact");
+    assert.ok(bilingual.items[0].fragment.includes("Р-101"));
+    assert.equal(bilingual.items[1].tag,"P-1O2");
+    assert.equal(bilingual.items[1].kind,"near");
+    assert.equal(bilingual.items[1].offset,6);
+    assert.equal(bilingual.items[1].box[0],0.5);
+    assert.equal(readScan([{page:1,text:"Р-101"}]).items[0].tag,"Р-101");
     const register = L.merge(pdf.toLinks(draft,"Audit"),pdf.toLinks(loaded,"Audit"));
     assert.equal(register.events.length,3);
     assert.equal(register.events[0].module,"Audit");

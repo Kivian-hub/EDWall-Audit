@@ -47,6 +47,8 @@ Filter by distribution or key to see the **Filtered source subtotal**. It counts
 
 If a step fails, select **Review details for support** next to the message. Check the application version, reference, time, action and reason. **Save details as text** saves just this preview on your device. Nothing is sent automatically. Use the reference when contacting support. Keep documents and access details private.
 
+OCR reads Cyrillic and Latin together. It outputs Latin tag codes, for example Р-101 becomes P-101. Check the source excerpt and the highlighted area, especially when the designation uses other Cyrillic characters. Selectable PDF text and published Standard rules keep their original spelling.
+
 ## Русский
 
 ### Проверка по стандарту
@@ -95,3 +97,5 @@ If a step fails, select **Review details for support** next to the message. Chec
 Выберите распределение или введите ключ. **Сумма исходных значений по фильтру** учитывает каждую подходящую строку один раз по всем страницам, даже если у неё несколько назначений или нет ни одного. Для каждой единицы показана отдельная сумма. **Вся сверка** сохраняет итоги по всем строкам. Печать включает текущую страницу таблицы и обе сводки, если под фильтр попали строки. Чтобы сохранить все строки, выберите **Сверка строк (CSV)**.
 
 При ошибке выберите **Проверить сведения для поддержки** рядом с сообщением. Сверьте версию приложения, номер обращения, время, действие и причину. Команда **Сохранить сведения в текстовый файл** сохранит на устройстве только показанный текст. Автоматической отправки нет. При обращении в поддержку укажите номер. Храните документы и данные для входа в защищённом месте.
+
+OCR читает кириллицу и латиницу вместе и выводит теги латиницей. Например, в обозначении «Р-101» кириллическая «Р» становится латинской «P». Сверяйте результат с исходным фрагментом и подсветкой, особенно если в обозначении есть другие кириллические буквы. Написание в текстовом слое PDF и правила Standard сохраняются.
