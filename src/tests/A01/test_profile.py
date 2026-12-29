@@ -1060,3 +1060,15 @@ def test_missing_measure_or_unit_column_blocks_preview():
     assert len(missing) == 1
     assert missing[0]["field"] == "unitField"
     assert missing[0]["column"] == "currency"
+
+
+@pytest.mark.parametrize("separator", [",", ";", "\t"])
+def test_mapping_separator_ignores_quoted_header_and_preserves_ids(tmp_path, separator):
+    file = tmp_path / "Orders.csv"
+    heading = separator.join(["work_id", '"Supplier; note, text"', "cost"])
+    example = separator.join(["00000000000000000123", '"one\ntwo"', "1.005"])
+    file.write_bytes((heading + "\r\n" + example).encode("utf-8-sig"))
+    table = load_csv(file)
+    row, = table.rows
+    assert row.values == {"work_id": "00000000000000000123", "Supplier; note, text": "one\ntwo", "cost": "1.005"}
+    assert row.cells["cost"].address == "Orders.csv#C2"

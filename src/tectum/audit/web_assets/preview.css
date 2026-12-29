@@ -6,6 +6,14 @@
 #preview-error { color: var(--bad); background: var(--badbg); padding: 8px; white-space: pre-wrap; }
 #preview-fields td:last-child { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 #preview-fields td:nth-child(2) { white-space: pre-wrap; }
+#preview-fields td { min-width: 9rem; vertical-align: top; overflow-wrap: anywhere; }
+#preview-fields details, #preview-fields [role=status] { margin-block: 6px; }
+#preview-fields summary { color: var(--link); cursor: pointer; }
+#preview-fields button { margin: 4px 4px 0 0; }
+#preview-template-summary, #preview-source-summary, #preview-version { overflow-wrap: anywhere; }
+@media (min-width: 831px) {
+  #preview-app .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+}
 @media (max-width: 480px) {
   .preview-summary { grid-template-columns: minmax(0, 1fr); }
   .preview-summary dd { margin-bottom: 6px; }

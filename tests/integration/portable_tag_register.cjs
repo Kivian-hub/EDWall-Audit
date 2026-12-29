@@ -42,7 +42,8 @@ async function checkInbox(browser, file) {
         await (await deliver("small.xlsx", 3, patch)).close();
     }
     const large = await deliver("Model.xlsx", 1200);
-    assert.match(await large.innerText("#counts"), /1200 count/);
+    assert.match(await large.innerText("#counts"), /1200 tags/);
+    assert.doesNotMatch(await large.innerText("#counts"), /1200 count/);
     await large.close();
     const page = await deliver("small.xlsx", 3);
     assert.equal(await page.inputValue("#scope"), "P-001/R07");
@@ -65,12 +66,19 @@ async function checkInbox(browser, file) {
     await page.locator("#model-status").filter({hasText:"not applied"}).waitFor();
     assert.deepEqual((await save()).payload, payload);
     await upload('work_id,cost,currency\n"001,""Д""",12345678901234567.01,RUB\n');
-    await page.locator("#profile-note").filter({hasText:"3D-Tag-costs"}).waitFor();
+    await page.locator("#profile-note").filter({hasText:"Costs by model tag"}).waitFor();
+    await page.selectOption("#lang","ru");
+    assert.match(await page.innerText("#profile-note"), /Стоимость по тегам модели/);
+    await page.selectOption("#lang","en");
     const actual = (await save()).payload;
+    assert.equal(actual.profile,"3D-Tag-costs@1.0.0");
     assert.equal(actual.rows[0].source, "12345678901234567.01");
     assert.equal(actual.inputs[1].sha256, payload.inputs[1].sha256);
     assert.equal(actual.rows[0].recipients[0].recipient, '["000AB"]');
     assert(!actual.blocked);
+    await page.click("#model-options details summary");
+    assert(await page.isVisible("#scope"));
+    assert.equal(await page.inputValue("#scope"), "P-001/R07");
     await page.fill("#scope", "changed");
     assert(await page.isHidden("#model-options"));
     assert(await page.isDisabled("#handover-send"));

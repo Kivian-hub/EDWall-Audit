@@ -1,6 +1,10 @@
-# EDWall Audit · Alpha builds
+# EDWall Audit · Changes
 
-Changes for testing with sample data. Keep a backup of your project.
+## 29 December 2026 · Source totals and package exchange
+
+Filter by distribution or key in Portable to see the source subtotal for each unit across all matching pages. The full reconciliation and downloads still include all rows. Open the package journal in Server to check a receipt and download the original file.
+
+В Portable отберите строки по распределению или ключу. Сумма исходных значений учитывает все страницы выборки и показана отдельно по каждой единице. В полной сводке и выгрузках сохраняются все строки. В Server откройте журнал обмена, чтобы проверить квитанцию и скачать исходный файл.
 
 ## 0.1 · build 8 · Worksheet selection
 

@@ -1,6 +1,21 @@
 "use strict";
 
 let deliveries = [], adapters = [], intake = null, chain = null, cellEvidence = null, deliveryId = null;
+let cellRequest = 0;
+
+function clearCellEvidence() {
+    cellRequest++;
+    cellEvidence = null;
+    byId("cell-evidence").textContent = "";
+}
+
+function deliveryMode(mode) {
+    return label(mode === "full" ? "Full delivery" : "Changes");
+}
+
+function sourceKind(kind) {
+    return label(kind === "folder" ? "Folder" : "SQLite database");
+}
 
 function resetSources() {
     deliveries = adapters = [];
@@ -22,7 +37,7 @@ function optionsFor(id, values) {
 function drawSources() {
     byId("source-intake").hidden = session?.role !== "operator";
     byId("source-details").hidden = !intake;
-    optionsFor("source-adapter", adapters.map(item => [item.id, item.id + " · " + item.kind]));
+    optionsFor("source-adapter", adapters.map(item => [item.id, item.id + " · " + sourceKind(item.kind)]));
     byId("source-register").disabled = adapters.length === 0;
     const table = byId("deliveries");
     table.replaceChildren();
@@ -30,37 +45,43 @@ function drawSources() {
         const row = table.insertRow();
         const button = namedNode("button", entry.revision);
         button.dataset.delivery = entry.id;
+        button.setAttribute("aria-pressed", String(entry.id === deliveryId));
         button.onclick = action(async () => {
+            clearCellEvidence();
             deliveryId = entry.id;
             intake = chain = cellEvidence = null;
             drawSources();
             await refreshSources();
         });
         row.insertCell().append(button);
-        for (const field of ["supplier", "mode", "discipline", "stage"]) row.insertCell().textContent = entry[field];
+        for (const field of ["supplier", "mode", "discipline", "stage"]) {
+            row.insertCell().textContent = field === "mode" ? deliveryMode(entry.mode) : entry[field];
+        }
     }
     if (!deliveries.length) {
         const empty = table.insertRow().insertCell();
         empty.colSpan = 5;
         empty.textContent = label("No deliveries");
     }
-    byId("delivery-head").textContent = intake ? [intake.revision, intake.mode, intake.sha256,
-        intake.origin && [intake.origin.actor, intake.origin.adapter, intake.origin.kind].join(" · ")].filter(Boolean).join(" · ") : "";
+    byId("delivery-head").textContent = intake ? [intake.revision, deliveryMode(intake.mode), intake.sha256,
+        intake.origin && [intake.origin.actor, intake.origin.adapter, sourceKind(intake.origin.kind)].join(" · ")].filter(Boolean).join(" · ") : "";
     byId("delivery-references").textContent = intake ? [
         label("Previous") + " · " + (intake.previous?.revision ?? "—"),
         label("Full basis") + " · " + intake.fullBase.revision,
         label("Chain head") + " · " + (chain?.revisions.find(item => item.id === chain.head)?.revision ?? "—"),
     ].join(" / ") : "";
     const descriptor = byId("descriptor-download");
+    descriptor.onclick = action(()=>auditDownload(descriptor));
     descriptor.hidden = !intake;
     if (intake) descriptor.href = "/api/sources/" + intake.id + "/descriptor";
     else descriptor.removeAttribute("href");
     byId("delivery-history").replaceChildren(...(chain?.revisions ?? []).map(item =>
-        namedNode("li", item.revision + " · " + item.mode)));
+        namedNode("li", item.revision + " · " + deliveryMode(item.mode))));
     byId("delivery-originals").replaceChildren(...(intake?.sources ?? []).map(source => {
         const li = document.createElement("li");
         const link = namedNode("a", source.path);
         link.href = "/api/sources/" + intake.id + "/original?source=" + encodeURIComponent(source.id);
+        link.onclick = action(()=>auditDownload(link));
         link.dataset.source = source.id;
         li.append(link, namedNode("p", source.originalRevision + " · " + source.sha256));
         return li;
@@ -102,7 +123,11 @@ function initSources() {
         notice(result.repeated ? "Delivery repeated" : "Delivery registered");
         await refreshSources();
     });
+    byId("source-cell").addEventListener("input", clearCellEvidence);
     byId("source-cell").onsubmit = action(async () => {
+        clearCellEvidence();
+        notice("");
+        const request = cellRequest;
         const current = generation;
         const requested = deliveryId;
         const query = new URLSearchParams({
@@ -111,8 +136,15 @@ function initSources() {
             column: byId("cell-column").value,
             sheet: byId("cell-sheet").value,
         });
-        const result = await api("sources/" + requested + "/cell?" + query);
-        if (current !== generation || requested !== deliveryId) return;
+        let result;
+        try {
+            result = await api("sources/" + requested + "/cell?" + query);
+        } catch (error) {
+            if (request !== cellRequest || current !== generation || requested !== deliveryId) return;
+            if (error.message.startsWith("CELL_NOT_FOUND:")) throw new Error("CELL_NOT_FOUND");
+            throw error;
+        }
+        if (request !== cellRequest || current !== generation || requested !== deliveryId) return;
         cellEvidence = result;
         drawSources();
     });

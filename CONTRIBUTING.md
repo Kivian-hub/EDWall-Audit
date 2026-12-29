@@ -1,6 +1,6 @@
 # Contributing to EDWall Audit
 
-Use synthetic records when reproducing an issue. Local tests cover the evaluation build. They cannot establish production readiness or security certification.
+Use synthetic records when reproducing an issue. Keep project documents, credentials and personal information out of issue reports.
 
 ## Ground rules
 
@@ -18,7 +18,7 @@ From the repository root (Python 3.12+):
     python -B tools/ci_check.py
     python -B tools/scan_secrets.py --tracked
 
-The public CI runs only self-contained smoke checks. The full working-copy test suite additionally needs local `legacy/` and `.local/` fixtures that are intentionally excluded. Do not describe the clean-clone smoke as the full suite.
+Public CI runs the standalone checks. The [full current suite](TEST-INPUTS.md) also needs the authorized Contracts dependency and browser tools. Historical tests require a separate archive of original evidence.
 
 ## Pull requests
 

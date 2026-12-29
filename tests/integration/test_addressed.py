@@ -24,7 +24,7 @@ def envelope(name):
 
 
 def test_pinned_contracts_version():
-    assert version("edwall-contracts") == "0.1.3"
+    assert version("edwall-contracts") == "0.1.4"
 
 
 @pytest.mark.parametrize("scope,pin,tamper,error", [

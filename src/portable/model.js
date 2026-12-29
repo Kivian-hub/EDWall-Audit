@@ -10,6 +10,7 @@ function initializeModelInbox() {
         modelTimeout: "3D transfer unavailable. Send again from a verified local 3D copy.",
     });
     Object.assign(ru, {
+        modelChecksums: "Источник и контрольная сумма файла",
         modelHeading: "3D · Реестр тегов", modelWaiting: "Ожидание файла из 3D…",
         modelBusy: "Проверка и сверка реестра 3D…", modelReceived: "Сверено количество тегов. Стоимости не заданы.",
         modelCost: "Сверены фактические стоимости.", modelWorks: "Сверить фактические стоимости (CSV)",
@@ -21,16 +22,27 @@ function initializeModelInbox() {
         modelTimeout: "Передача недоступна. Повторите из проверенной локальной копии 3D.",
     });
     const field = name => byId("model-" + name);
+    const scopeLabel = byId("scope").closest("label");
+    const scopeHome = document.createComment("scope");
+    scopeLabel.before(scopeHome);
     let loaded, busy = false, notice, port, timer;
     function paint() {
         field("panel").hidden = !notice;
         field("options").hidden = !loaded;
+        if (loaded && scopeLabel.parentElement !== field("checksum").parentElement) {
+            field("checksum").after(scopeLabel);
+        } else if (!loaded && scopeHome.nextSibling !== scopeLabel) {
+            scopeHome.after(scopeLabel);
+        }
         for (const id of ["works", "count"]) field(id).disabled = busy;
         status("model-status", notice);
-        field("reference").textContent = loaded ? [loaded.scope, loaded.count, "Model.xlsx", loaded.sha256].join(" · ") : "";
+        field("reference").textContent = loaded ? ["Model.xlsx", text("tagCount") + " · " + loaded.count,
+            loaded.standard?.revision].filter(Boolean).join(" · ") : "";
+        field("checksum").textContent = loaded ? [loaded.scope, "SHA-256 " + loaded.sha256].join(" · ") : "";
     }
     function show(key, error = false) {
-        notice = key ? {text: key, tone: error ? "error" : busy ? "" : "ok"} : null;
+        notice = key ? {text: key, step: key === "modelWorksError" ? "checkCosts" : "transferModel",
+            tone: error ? "error" : busy ? "" : "ok"} : null;
         paint();
     }
     function choose(id, file) {

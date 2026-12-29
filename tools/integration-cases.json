@@ -1,0 +1,55 @@
+{
+  "tests.integration.test_addressed": [
+    "test_pinned_contracts_version",
+    "test_review_addressed_packet[commissioning-None-False-ACCESS_DENIED]",
+    "test_review_addressed_packet[other-44d1e273daadc97483976ff6fa95e2687601245c4416f889b405d3d1cbf36342-False-SCOPE_MISMATCH]",
+    "test_review_addressed_packet[commissioning-44d1e273daadc97483976ff6fa95e2687601245c4416f889b405d3d1cbf36342-True-DIGEST_MISMATCH]",
+    "test_review_addressed_packet[commissioning-44d1e273daadc97483976ff6fa95e2687601245c4416f889b405d3d1cbf36342-False-None]"
+  ],
+  "tests.integration.test_conflict_review": [
+    "test_wire_closure_matches_receipt_and_enforces_training",
+    "test_candidate_roots_resolve_without_creating_independent_facts",
+    "test_conflict_sets_preserve_unresolved_scene_evidence[P-101-expected0]",
+    "test_conflict_sets_preserve_unresolved_scene_evidence[P-102-expected1]",
+    "test_decision_records_authority_and_cannot_select_value",
+    "test_decision_and_received_bytes_are_bound_to_original_observations",
+    "test_even_a_repackaged_false_claim_fails_both_receivers[returnedObservations-countedIndependent-CANNOT_BE_INDEPENDENT]",
+    "test_even_a_repackaged_false_claim_fails_both_receivers[conflictChecks-adjudicated-ADJUDICATED_MUST_BE_FALSE]"
+  ],
+  "tests.integration.test_exchange": [
+    "test_exchange_retains_receipt_on_restart_and_database_copy",
+    "test_exchange_serializes_duplicate_and_stale_commands",
+    "test_interrupted_reply_keeps_one_receipt_and_safe_log",
+    "test_exchange_checks_project_scope_roles_and_revocation",
+    "test_exchange_requires_matching_model_without_promoting_candidates"
+  ],
+  "tests.integration.test_passport": [
+    "test_r3_inspected_chain_and_training_boundary",
+    "test_model_has_all_tables_and_optional_passport",
+    "test_receipt_supersedes_prior_only_after_recheck",
+    "test_recheck_is_not_an_acceptance",
+    "test_only_approved_metadata_and_passport_changed",
+    "test_baseline_warning_tracks_distinct_native_and_snapshot_hashes",
+    "test_changed_parent_or_native_rejected"
+  ],
+  "tests.integration.test_portable_cycle": [
+    "test_offline_browser_and_server_restore_identical_bytes"
+  ],
+  "tests.integration.test_portable_handover": [
+    "test_send_reconciliation_and_check_receipt"
+  ],
+  "tests.integration.test_portable_subtotal": [
+    "test_filtered_source_subtotal[en]",
+    "test_filtered_source_subtotal[ru]"
+  ],
+  "tests.integration.test_portable_tag_register": [
+    "test_large_tag_register_and_safety_boundaries"
+  ],
+  "tests.integration.test_r4_projection": [
+    "test_reproduced_revisions_have_distinct_pins_and_complete_closure[R2]",
+    "test_reproduced_revisions_have_distinct_pins_and_complete_closure[R3]",
+    "test_reproduced_revisions_have_distinct_pins_and_complete_closure[R4]",
+    "test_r4_includes_only_confirmed_p101_power_and_existing_link",
+    "test_disputed_p102_and_changed_parent_cannot_be_published"
+  ]
+}

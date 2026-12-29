@@ -1,5 +1,5 @@
 function defaultProfile(source, right) {
-    const ref = table => ({path: table.name, address: table.name, version: "R2", sha256: table.sha256});
+    const ref = table => ({path: table.name, address: table.name, version: "Unspecified", sha256: table.sha256});
     return {profileId: "PS-01", version: "1.0.0", sourceRef: ref(source), grain: ["work_id"],
             measure: "cost", unitField: "currency", measureKind: "sum", allocation: "single", scale: 2,
             rounding: "HALF_EVEN", steps: [{rightRef: ref(right), rightRowKey: ["assignment_id"],
@@ -30,7 +30,16 @@ self.onmessage = async ({data}) => {
             throw new Error("WORKSHEET_MISMATCH");
         }
         if (!restored && rights.length !== 1) throw new Error("UNSUPPORTED_PROFILE");
-        const steps = reconciliationSteps(restored?.profile ?? defaultProfile(source, rights[0]),
+        const profile = restored?.profile ?? defaultProfile(source, rights[0]);
+        if (!data.model) {
+            const mapping = inputMapping(profile, [source,...rights], restored?.calculationOptions, restored?.inputSchema);
+            self.postMessage({mapping});
+            if (mapping.blocked || data.preview) {
+                self.postMessage({result:null});
+                return;
+            }
+        }
+        const steps = reconciliationSteps(profile,
             source, rights, scope, asOf, restored?.calculationOptions, true);
         let step = steps.next();
         while (!step.done) {
@@ -38,6 +47,7 @@ self.onmessage = async ({data}) => {
             await new Promise(resolve => setTimeout(resolve, 0));
             step = steps.next();
         }
+        if (!data.model) collectSourceAnchors(source, step.value);
         self.postMessage({result: data.model ? {result: step.value, sourceFile, restored} : step.value});
     } catch (error) {
         self.postMessage({error: error.message || "WORKER_FAILED"});

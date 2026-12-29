@@ -6,10 +6,10 @@ build-backend = "setuptools.build_meta"
 name = "edwall-audit"
 version = "0.1.0rc8"
 description = "Reconcile source records and review the evidence behind each engineering value."
-readme = "README.md"
+readme = {text = "Audit Server reconciles source tables, retains review history and exports agreed data. Install the matching Contracts dependency from an authorized source.", content-type = "text/plain"}
 license = "Apache-2.0"
 requires-python = ">=3.12"
-dependencies = ["edwall-contracts==0.1.3"]
+dependencies = ["edwall-contracts==0.1.4"]
 
 [project.optional-dependencies]
 dev = ["pytest==9.1.1"]

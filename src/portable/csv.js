@@ -1,4 +1,15 @@
-function csvRecords(text, strict = false) {
+function csvDelimiter(text) {
+    const marks = new Set();
+    let quoted = false;
+    for (const ch of text) {
+        if (ch === '"') quoted = !quoted;
+        else if (!quoted && (ch === "\n" || ch === "\r")) break;
+        else if (!quoted && ",;\t".includes(ch)) marks.add(ch);
+    }
+    return marks.size === 1 ? [...marks][0] : ",";
+}
+
+function csvRecords(text, strict = false, delimiter = ",") {
     const records = [];
     let record = [], field = "", quoted = false, closed = false, started = false;
     function fieldEnd() {
@@ -21,7 +32,7 @@ function csvRecords(text, strict = false) {
             }
         } else if (char === '"' && !started) {
             quoted = started = true;
-        } else if (char === ",") {
+        } else if (char === delimiter) {
             fieldEnd();
         } else if (char === "\n" || char === "\r") {
             if (char === "\r" && text[index + 1] === "\n") index++;

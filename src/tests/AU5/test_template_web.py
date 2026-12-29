@@ -279,3 +279,76 @@ def test_forbidden_large_e16_submission_returns_complete_json(web):
     status, result = call(web, "POST", "/api/e16", token, {"E11": "A" * 1_200_000})
     assert status == 403 and result["error"] == "ACCESS_DENIED"
     assert web["workspace"].e16.list() == []
+
+
+def test_issue_register_replay_scope_and_history(web):
+    ws = web["workspace"]
+    for name, role in [("checking", "reviewer"), ("factory", "supplier"), ("other", "supplier")]:
+        ws.account(name, role, "equipment", PASSWORD)
+    tokens = {n: login(web, n) for n in ("author", "reader", "checking", "factory", "other", "outsider", "operator")}
+
+    def issues(user, data=None, status=200):
+        result, body = call(web, "GET" if data is None else "POST", "/api/issues", tokens[user], data)
+        assert result == status, body
+        return body
+
+    row = dict(subjectId="Unit-001", propertyId="temperature", ruleFamily="maximum", supplierId="factory",
+               scopeId="equipment", subjectKind="motor", occurrenceId=0, outcome="fail",
+               refs={"documents": [{"locator": "Motor.csv#B2"}]})
+    other = dict(row, subjectId="Unit-002", outcome="pass")
+    first = dict(projectId="JSON-01", supplierId="factory", scopeId="equipment", action="observe",
+                 run="R1", ruleVersion="1.0", full=True, observations=[row, other])
+    issues("operator", status=403)
+    issues("outsider", status=403)
+    issues("reader", first, 403)
+    issues("author", dict(first, projectId="outside"), 400)
+    entry, = issues("author", first)
+    for _ in range(3):
+        assert issues("author", dict(first, observations=[other, row])) == [entry]
+    issues("author", dict(first, observations=[other]), 409)
+    assert issues("factory") == []
+    case = entry["caseId"]
+    assign = dict(action="assign", requestId="one", expected=1, caseId=case, owner="Engineer", due="2027-01-15")
+    assigned = issues("checking", assign)
+    assert issues("checking", assign) == assigned
+    issues("checking", dict(assign, requestId="wrong"), 409)
+    issues("checking", dict(action="return", requestId="two", caseId=case, expected=2, text="Check value"))
+    assert not issues("other")
+    assert len(issues("factory")[0]["timeline"]) == 1
+    assert call(web, "GET", "/api/jobs", tokens["factory"])[0] == 403
+    response = dict(action="respond", requestId="reply", caseId=case, expected=3, text="Repaired")
+    issues("other", response, 403)
+    assert issues("factory", response) == []
+    assert issues("checking")[0]["state"] == "new"
+    for i, observations in enumerate(([other, row], [other], [dict(row, outcome="pass")], [row]), 2):
+        issues("author", dict(first, run="R"+str(i), observations=observations))
+    restored = Workspace(web["database"], ws.project, ws.scope)
+    try:
+        final, = restored.issues.access(restored.get_account("reader"))
+        assert final["caseId"] == case and final["episode"] == 2
+        assert [item["state"] for item in final["timeline"] if item["action"] == "observe"] == [
+            "new", "persisting", "absent_pending_review", "corrected", "reopened"]
+        assert final["assignment"] is None
+        assert len(final["timeline"]) == 8
+        ws.remove("reader")
+        issues("reader", status=401)
+    finally:
+        restored.worker.shutdown()
+
+
+def test_issue_retirement_requires_evidence_and_current_observation(web):
+    ws = web["workspace"]
+    ws.account("review", "reviewer", "equipment", PASSWORD)
+    author, reviewer = (ws.get_account(name) for name in ("author", "review"))
+    missing = dict(subjectId="Unit-10", propertyId="power", ruleFamily="maximum", supplierId="factory",
+                   scopeId=ws.scope, subjectKind="motor", occurrenceId=0, outcome="absent")
+    first = dict(projectId=ws.project, supplierId="factory", scopeId=ws.scope, action="observe",
+                 run="R1", ruleVersion="1.0", full=False, observations=[missing])
+    case, = ws.issues.access(author, first)
+    retire = dict(action="retire", requestId="retire", caseId=case["caseId"], expected=1, text="")
+    with pytest.raises(ValueError):
+        ws.issues.access(reviewer, retire)
+    result, = ws.issues.access(reviewer, dict(retire, text="Removed by approved design"))
+    assert result["state"] == "retired" and result["timeline"][-1]["text"] == "Removed by approved design"
+    result, = ws.issues.access(author, dict(first, run="R2", observations=[dict(missing, outcome="fail")]))
+    assert result["state"] == "reopened" and result["timeline"][1]["action"] == "retire"

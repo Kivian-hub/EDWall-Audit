@@ -5,7 +5,7 @@ function initializeHandover() {
         handoverReply: "Замечание к выбранной строке (от 1 до 1000 символов)",
         handoverReplySend: "Отправить замечание",
         handoverHeading: "Handover Portable",
-        handoverLimit: "Передаются все строки сверки и получатели. Для выпуска E16 и решения заказчика нужны отдельные процедуры.",
+        handoverLimit: "Передаются все строки сверки и получатели. Согласование инженером и приёмка заказчиком выполняются отдельно.",
         handoverChoice: "Добавить мою локальную отметку о проверке (необязательно)",
         handoverReviewer: "Проверяющий", handoverReason: "Основание проверки",
         handoverSend: "Передать в Handover", handoverSave: "Сохранить пакет",
@@ -69,6 +69,8 @@ function initializeHandover() {
     const attest = field("attest"), reviewer = field("reviewer"), reason = field("reason");
 
     const drafts = new Map(), reply = field("reply");
+    const navigation = initializeSourceNavigation({fresh, showRow, repaint:paint, getPacket: () =>
+        packet ?? buildHandoverPacket(report, fileInputs(), issues(), note())});
     const thread = reviewThread({prefix: "handover", role: "Audit", fresh, select: showRow,
         incoming: item => {
             comment = {type: "edwall.audit.comment.v1", nonce: "", sha256: packet.sha256,
@@ -85,6 +87,7 @@ function initializeHandover() {
     function rowChanged() {
         const id = replyId();
         field("compose").hidden = !packet;
+        byId("case-discussion").hidden = !packet;
         field("reply-id").textContent = packet ? id : "";
         const draft = packet ? drafts.get(id) ?? "" : "";
         if (reply.value !== draft) reply.value = draft;
@@ -117,6 +120,7 @@ function initializeHandover() {
         return handoverIssues(report, comparison, Boolean(expectedView));
     }
     function paint() {
+        navigation.paint();
         thread.paint();
         rowChanged();
         const pending = expectedView && !comparison && !viewMessage;
@@ -127,12 +131,13 @@ function initializeHandover() {
         if (report) summary = pending ? "handoverCheckView" : !enabled ? "handoverRowsLimit"
             : flags.length ? "handoverBlocked" : "handoverClean";
         const label = field("summary");
-        label.textContent = [text(summary), ...(enabled ? [count, ...flags] : [])].join(" · ");
+        label.textContent = [text(summary), ...(enabled ? [count, ...flags.map(flag => text(flag) === flag ? text("reviewIssue") : text(flag)), scopeLabel(report)] : [])].join(" · ");
         label.dataset.tone = !report || pending ? "" : !enabled ? "error" : flags.length ? "review" : "ok";
         field("location").textContent = text(handoverInSuite() ? "handoverSuite" : "handoverSibling");
         field("choice").hidden = !enabled || flags.length > 0;
         field("review").hidden = field("choice").hidden || !attest.checked;
-        for (const id of ["save", "send"]) field(id).disabled = !enabled || Boolean(operation);
+        field("save").disabled = !enabled || Boolean(operation);
+        field("send").disabled = field("save").disabled || navigation.blocked();
         field("import").hidden = !packet || Boolean(operation);
         field("comment-file").hidden = false;
         field("feedback").hidden = !comment;
@@ -144,7 +149,8 @@ function initializeHandover() {
         field("panel").hidden = !report && !message;
         status("handover-status", message);
     }
-    function clear() {
+    function clear(reason = "document") {
+        navigation.reset(typeof reason === "string" ? reason : "document");
         thread.bind(null);
         drafts.clear();
         operation?.session?.close();
@@ -154,8 +160,8 @@ function initializeHandover() {
         field("load-receipt").value = "";
         field("load-comment").value = "";
     }
-    function reset() {
-        clear();
+    function reset(cause) {
+        clear(cause);
         inputs = expectedView = undefined;
         attest.checked = false;
         reviewer.value = reason.value = "";
@@ -180,7 +186,7 @@ function initializeHandover() {
         if (operation !== task) return;
         operation.session?.close();
         operation = null;
-        message = {text: key, tone};
+        message = {text: key, step: task.step, tone};
         paint();
     }
     function received(task, value) {
@@ -207,20 +213,21 @@ function initializeHandover() {
         paint();
     }
 
-    async function prepare(send) {
-        if (operation || !report) return;
+    async function prepare(send, local = false) {
+        if (operation || !report || (send && navigation.blocked())) return;
         if (!fresh()) return stale();
-        const task = operation = {};
+        const task = operation = {step: send ? "handoverSend" : "preparePacket"};
         try {
             const review = note();
             if (send) {
+                navigation.revoke("missing");
                 thread.detach();
                 channel?.close();
                 channel = receipt = comment = issuedNonce = null;
                 task.session = openHandoverSession({
                     onReceipt: value => received(task, value),
-                    onError: code => finish(task, code, "error"),
-                    onComment: receiveComment, onThread: thread.connect, fresh,
+                    onError: code => { navigation.revoke("missing"); finish(task, code, "error"); },
+                    onComment: receiveComment, onThread: thread.connect, fresh, navigation,
                 });
                 issuedNonce = task.session.nonce;
             }
@@ -231,7 +238,9 @@ function initializeHandover() {
             if (!fresh()) return stale();
             packet = built;
             thread.bind(packet);
-            if (!send) {
+            if (local) {
+                finish(task, "localDiscussion");
+            } else if (!send) {
                 saveFile("audit-review.json", JSON.stringify(packet), "application/json;charset=utf-8");
                 finish(task, "handoverSaved");
             } else {
@@ -253,9 +262,14 @@ function initializeHandover() {
     field("show-row").onclick = () => { if (comment) showRow(comment.id); };
     function showRow(id) {
         if (!fresh()) return stale();
-        const index = report.reconciliation.contributions.findIndex(row => row.id === id);
-        byId("filter").value = "all";
-        byId("key-filter").value = "";
+        const rows = report.reconciliation.contributions;
+        let index = visibleRows(rows).findIndex(row => row.id === id);
+        if (index < 0) {
+            index = rows.findIndex(row => row.id === id);
+            if (index < 0) return;
+            byId("filter").value = "all";
+            byId("key-filter").value = "";
+        }
         page = Math.floor(index / pageSize);
         selected = id;
         draw();
@@ -280,7 +294,7 @@ function initializeHandover() {
             receiveComment(verifyHandoverComment(data, current, data.nonce), true);
         } catch {
             if (current !== packet || operation) return;
-            message = {text: "handoverBadComment", tone: "error"};
+            message = {text: "handoverBadComment", tone: "error", step: "checkComment"};
             paint();
         }
     };
@@ -289,7 +303,7 @@ function initializeHandover() {
         event.target.value = "";
         if (!file || !packet || operation) return;
         if (!fresh()) return stale();
-        const task = operation = {};
+        const task = operation = {step: "checkReceipt"};
         try {
             handoverCheck(file.size <= 4096);
             const data = sourceJson(await file.text());
@@ -309,5 +323,13 @@ function initializeHandover() {
     }
     window.addEventListener("pagehide", clear);
     window.addEventListener("pageshow", event => { if (event.persisted) paint(); });
-    return {reset, rowChanged, snapshot, bind(value) { inputs = value; }, viewChanged, paint};
+    async function discuss() {
+        if (!packet) await prepare(false, true);
+        if (packet && fresh()) reply.focus();
+        else {
+            field("status").tabIndex = -1;
+            field("status").focus();
+        }
+    }
+    return {reset, rowChanged, snapshot, bind(value) { inputs = value; }, viewChanged, paint, discuss};
 }
