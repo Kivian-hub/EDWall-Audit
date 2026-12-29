@@ -1,0 +1,90 @@
+<section id="standard-page" hidden aria-labelledby="standard-title">
+  <h1 id="standard-title" data-std="title"></h1>
+  <p class="std-intro" data-std="intro"></p>
+  <div class="std-files">
+    <section class="panel">
+      <h2 data-std="publication"></h2>
+      <label><span data-std="chooseStandard"></span><input type="file" id="std-file" accept=".xlsx,.zip"></label>
+      <p id="std-meta" class="hint"></p>
+      <label><span data-std="stage"></span><select id="std-stage" disabled></select></label>
+    </section>
+    <section class="panel">
+      <h2 data-std="source"></h2>
+      <label><span data-std="chooseRegister"></span><input type="file" id="std-table" accept=".csv,.xlsx"></label>
+      <label id="std-sheets" hidden><span data-std="sheet"></span><select id="std-sheet"></select></label>
+      <div class="inputs">
+        <label><span data-std="project"></span><input type="text" id="std-project" maxlength="128" autocomplete="off"></label>
+        <label><span data-std="revision"></span><input type="text" id="std-revision" maxlength="120" autocomplete="off"></label>
+      </div>
+    </section>
+  </div>
+  <details id="std-map" class="panel" hidden>
+    <summary data-std="columns"></summary>
+    <div class="inputs">
+      <label><span data-std="tag"></span><select id="std-tag"></select></label>
+      <label><span data-std="class"></span><select id="std-class"></select></label>
+    </div>
+    <p class="hint" data-std="mappingTip"></p>
+    <div id="std-fields"></div>
+  </details>
+  <div class="actions commands">
+    <button class="primary" id="std-run" type="button" disabled data-std="check"></button>
+    <button type="button" id="std-sample" data-std="sample"></button>
+    <button type="button" id="std-template" disabled data-std="template"></button>
+  </div>
+  <p id="std-notice" role="status" aria-live="polite"></p>
+  <section id="std-report" class="panel" hidden>
+    <h2 data-std="result"></h2>
+    <p class="std-summary" id="std-summary"></p>
+    <div class="tools">
+      <label><span data-std="show"></span><select id="std-filter">
+        <option value="all" data-std="all"></option><option value="issues" data-std="issues"></option><option value="ok" data-std="ok"></option>
+      </select></label>
+      <label><span data-std="find"></span><input id="std-search" type="search"></label>
+      <button type="button" id="std-csv" data-std="report"></button>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="std-summary">
+      <table><thead><tr><th scope="col" data-std="tag"></th><th scope="col" data-std="class"></th><th scope="col" data-std="property"></th>
+        <th scope="col" data-std="value"></th><th scope="col" data-std="rule"></th><th scope="col" data-std="result"></th><th scope="col" data-std="cell"></th>
+      </tr></thead><tbody id="std-rows"></tbody></table>
+    </div>
+    <div class="actions commands">
+      <button type="button" id="std-prev" data-std="previous"></button><span id="std-count"></span>
+      <button type="button" id="std-next" data-std="next"></button>
+    </div>
+    <aside id="std-origin" hidden tabindex="-1" class="std-origin">
+      <h3 data-std="evidenceTitle"></h3><p id="std-location"></p><dl id="std-original"></dl>
+      <label><span data-std="note"></span><input type="text" id="std-comment" maxlength="1024"></label>
+      <div id="std-proof" hidden>
+        <label><span data-std="docFile"></span><input type="file" id="std-document"></label>
+        <button type="button" id="std-document-check" data-std="documentCheck"></button>
+        <p role="status" id="std-doc-status"></p>
+      </div>
+      <div class="actions commands"><button id="std-comment-add" type="button" data-std="add"></button><button type="button" id="std-close" data-std="back"></button></div>
+    </aside>
+  </section>
+  <section class="panel" id="std-review" hidden>
+    <h2 data-std="decision"></h2>
+    <p data-std="localOnly"></p>
+    <p id="std-scope"></p>
+    <div class="inputs">
+      <label><span data-std="reviewer"></span><input type="text" id="std-reviewer" autocomplete="off" maxlength="120"></label>
+      <label><span data-std="reason"></span><input type="text" id="std-reason" maxlength="1024"></label>
+    </div>
+    <div class="actions commands">
+      <button type="button" id="std-return" data-std="return"></button>
+      <button type="button" id="std-issue" class="primary" data-std="issue"></button>
+    </div>
+    <p id="std-feedback" role="status"></p>
+  </section>
+  <details class="panel" id="std-journal">
+    <summary data-std="journal"></summary>
+    <p class="hint" data-std="keep"></p>
+    <div class="actions">
+      <button type="button" id="std-log-save" data-std="saveLog" disabled></button>
+      <label><span data-std="openLog"></span><input type="file" id="std-log-open" accept=".json"></label>
+    </div>
+    <p role="status" id="std-log-status"></p>
+    <ol id="std-events"></ol>
+  </details>
+</section>

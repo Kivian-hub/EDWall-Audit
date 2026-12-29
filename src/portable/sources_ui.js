@@ -142,9 +142,9 @@ function initializePortableSources() {
         sourceRevisionConflict: "Проверьте редакцию поставки. Зарегистрируйте предыдущие редакции по порядку.",
         missingCell: "Сверьте лист, строку и столбец с исходной таблицей."
     });
-    for (const page of ["sources", "reconciliation", "preview"]) {
+    for (const page of ["standard", "sources", "reconciliation", "preview"]) {
         byId("workspace-" + page).onclick = () => {
-            for (const item of ["sources", "reconciliation", "preview"]) {
+            for (const item of ["standard", "sources", "reconciliation", "preview"]) {
                 byId(item + "-page").hidden = page !== item;
                 byId("workspace-" + item).setAttribute("aria-pressed", String(page === item));
             }

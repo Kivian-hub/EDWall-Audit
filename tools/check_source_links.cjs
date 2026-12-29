@@ -246,6 +246,7 @@ async function scenario(p, name, lang) {
             context.on("page",p=>p.on("pageerror",error=>{errors.push(error.message);console.error(error);}));
             const p=await context.newPage();
             await p.goto(pathToFileURL(file("Audit.html")).href+"?lang="+lang+"&theme="+theme+"&ui="+ui);
+            await p.click("#workspace-reconciliation");
             try { await scenario(p,name,lang); }
             catch(error) { await capture(p,name+"-error"); throw error; }
             await context.close();

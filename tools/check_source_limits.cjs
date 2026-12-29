@@ -58,6 +58,7 @@ fs.writeFileSync(file("Handover.html"),'<!doctype html><script>'+
             context.on("page",p=>p.on("pageerror",e=>errors.push(e.message)));
             const p=await context.newPage();
             await p.goto(pathToFileURL(file("Audit.html")).href);
+            await p.click("#workspace-reconciliation");
             await p.setInputFiles("#source",file("data.csv"));
             await p.setInputFiles("#right",file("assign.csv"));
             await p.fill("#scope",scope);

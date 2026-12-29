@@ -137,6 +137,7 @@ async function check(p,h,options) {
             const p=await context.newPage();
             try {
                 await p.goto(pathToFileURL(file("Audit.html")).href+"?lang="+lang+"&ui="+ui+"&theme="+theme);
+                await p.click("#workspace-reconciliation");
                 assert.deepEqual(await p.evaluate(()=>[document.documentElement.lang,document.documentElement.dataset.interface,
                     document.documentElement.dataset.theme]),[lang,ui,theme]);
                 await p.setInputFiles("#source",file("sources.csv"));

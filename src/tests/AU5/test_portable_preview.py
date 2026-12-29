@@ -26,11 +26,11 @@ def test_portable_preview_is_bundled_in_the_offline_standalone_html():
         assert result.returncode == 0, result.stderr
         html = output.read_text(encoding="utf-8")
     assert "connect-src 'none'" in html
-    assert html.count('id="workspace-') == 3
+    assert html.count('id="workspace-') == 4
     for marker in ('id="preview-page"', 'id="preview-template"', 'id="preview-original"',
                    'id="preview-fields"', 'data-msg="previewLimits"'):
         assert marker in html
     assert "class PortableTemplates" in html
     assert "async function extractJson(document, template, source = null)" in html
-    assert "Portable preview supports JSON-pointer templates only" in html
+    assert "async function extractNativeTemplate(" in html
     assert "initializePortableTemplates();" in html
