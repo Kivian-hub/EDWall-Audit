@@ -362,10 +362,11 @@ def test_document_register_access_atomicity_and_replay(web):
     state = {"project": "JSON-01", "schema": "edwall.document-links.v1", "events": []}
     assert call(web, "GET", route, reader) == (200, state)
     link = dict(id="L1", parent="", tag="T-01", document="Pump Data.pdf", revision="B", locator="section 2",
-                origin="mention", action="found", module="3D", sha256="a"*64, page=3, fragment="T-01 and T-02",
+                origin="mention", action="found", module="Audit", sha256="a"*64, page=3, fragment="T-01 and T-02",
                 note="", author="", at="")
     second = dict(link, id="L2", tag="T-02")
     batch = dict(project="JSON-01", expected=0, events=[link, second])
+    assert call(web, "POST", route, author, dict(batch, events=[link, dict(second, module="3D")]))[0] == 400
     assert call(web, "POST", route, reader, batch)[0] == 403
     assert call(web, "POST", route, author, dict(batch, project="Other"))[0] == 400
     assert call(web, "POST", route, author, dict(batch, events=[link, dict(second, page=True)]))[0] == 400
@@ -389,3 +390,52 @@ def test_document_register_access_atomicity_and_replay(web):
             assert [json.loads(x["body"]) for x in records] == [link, second, decision]
     finally:
         reopened.worker.shutdown(cancel_futures=True)
+
+
+def test_pdf_inbox_keeps_revisions_and_rejects_changed_machine_results(web, monkeypatch):
+    from tectum.audit import pdf_inbox
+    ws, folder = web["workspace"], web["tmp_path"] / "input"
+    ws.account("engineer", "reviewer", "equipment", PASSWORD)
+    engineer = login(web, "engineer")
+    route = "/api/pdf-inbox"
+    assert call(web, "GET", route, login(web, "reader"))[0] == 403
+    assert call(web, "GET", route, engineer) == (200, {"enabled": False})
+    folder.mkdir()
+    rules = folder / "standard.xlsx"
+    rules.write_bytes(b"R2")
+    source = folder / "Sheet.PDF"
+    source.write_bytes(b"First")
+    monkeypatch.setattr(pdf_inbox, "browser", lambda: "local")
+    def analyze(engine, pdf, rules, config, stop):
+        inspection = dict(ocr=[1], rules=[], at="", reviewer="", comment="", masks=[], seen=[])
+        doc = dict(name=config["name"], sha256=sha256(pdf).hexdigest(), items=[], inspection=inspection,
+                   pages=1, unreadable=[1], unsupported=[])
+        return dict(schema="edwall.pdf-review.v1", project=ws.project, documents=[doc])
+    monkeypatch.setattr(pdf_inbox, "analyze", analyze)
+    with pytest.raises(ValueError):
+        pdf_inbox.Inbox(ws,folder,rules,0)
+    with pytest.raises(ValueError):
+        pdf_inbox.Inbox(ws,folder,rules,5,"25:30")
+    queue = ws.pdf_inbox = pdf_inbox.Inbox(ws, folder, rules, 5, "02:00")
+    queue.scan()
+    queue.scan()
+    item, = queue.listing()["items"]
+    assert item["state"] == "working"
+    key = item["id"]
+    path = route + "/" + key
+    assert call(web, "GET", path + "/report", login(web,"reader"))[0] == 403
+    record = call(web, "GET", path + "/report", engineer)[1]
+    meta = record["report"]["documents"][0]["inspection"]
+    meta["comment"] = "Blank page"
+    assert call(web, "POST", path, engineer, record)[0] == 200
+    assert call(web, "POST", path, engineer, record)[0] == 400
+    record["version"] = 2
+    meta["rules"] = ["unapproved"]
+    assert call(web, "POST", path, engineer, record)[0] == 400
+    meta.update(rules=[], at="2026-12-29T11:30:02Z", reviewer="engineer")
+    assert call(web, "POST", path, engineer, record)[0] == 400
+    source.write_bytes(b"Second")
+    queue.scan()
+    assert queue.get(key,"file") == b"First"
+    assert len(queue.listing()["items"]) == 2
+    assert not list(queue.outbox.iterdir())

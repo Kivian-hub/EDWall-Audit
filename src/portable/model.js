@@ -136,7 +136,7 @@ function initializeModelInbox() {
         try {
             const {type, sender, receiver, count, bytes, standard} = data;
             if (type !== "edwall.portable.send.v1" || sender !== "3D" || receiver !== "Audit" ||
-                data.nonce !== nonce || Object.keys(data).length !== (Object.hasOwn(data,"documentLinks") ? 9 : 8) || !sha256 ||
+                data.nonce !== nonce || data.source !== "model" || Object.keys(data).length !== 9 || Object.hasOwn(data,"documentLinks") || !sha256 ||
                 !Number.isInteger(count) || count < 1 || count > 100000 ||
                 !(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > limit ||
                 (standard !== null && (!clean(standard.project) || !clean(standard.revision) ||
@@ -147,9 +147,7 @@ function initializeModelInbox() {
             const file = new File([raw], "Model.xlsx",
                 {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
             const table = {name: file.name, sha256, ...await readWorksheet(raw, file.name, "Tag Register", true)};
-            const registry = Object.hasOwn(data,"documentLinks") ?
-                await EDWallLinks.open(data.documentLinks) : null;
-            accepted = await apply({table, file, sha256, count, scope, standard, registry}, null, checkpoint);
+            accepted = await apply({table, file, sha256, count, scope, standard}, null, checkpoint);
         } catch {
             if (checkpoint === revision) show("modelInvalid", true);
         } finally {

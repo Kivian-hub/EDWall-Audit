@@ -73,6 +73,7 @@ def access(workspace, account, change=None):
                 previous = {item["id"]: item for item in rows}
                 for event in batch:
                     validate(event, previous)
+                    require(event["module"] != "3D")
                     require(event["id"] not in previous)
                     previous[event["id"]] = event
                 recorded = now()
