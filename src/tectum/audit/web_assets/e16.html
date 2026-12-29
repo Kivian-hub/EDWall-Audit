@@ -2,12 +2,14 @@
 <html lang="en" data-interface="atlas" data-theme="light">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EDWall · Audit Server — E16</title>
+<title>EDWall · Audit Server — Data review</title>
 <link rel="stylesheet" href="/atlas.css">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/appearance.css">
 <script src="/appearance.js" defer></script>
-<script src="/e16.js" defer></script>
+<script src="/session_guard.js" defer></script>
+<script src="/review_details.js" defer></script>
+<script src="/review.js" defer></script>
 <a class="skip-link" href="#main-content" data-i="Skip to main content">Skip to main content</a>
 <header>
   <strong>EDWall · Audit Server</strong>
@@ -26,20 +28,27 @@
 <nav class="actions" aria-label="Audit pages" data-i-aria="Audit pages">
   <a href="/" class="navlink" data-i="Jobs">Jobs</a>
   <a href="/preview" class="navlink" data-i="Extraction preview">Extraction preview</a>
-  <span class="navlink" aria-current="page" data-i="E16 review and export">E16 review and export</span>
+  <span class="navlink" aria-current="page" data-i="Review and export agreed data">Review and export agreed data</span>
 </nav>
 <main id="main-content">
-  <h1 data-i="E16 review and export">E16 review and export</h1>
+  <h1 data-i="Review and export agreed data">Review and export agreed data</h1>
   <p id="notice" role="status" aria-live="polite"></p>
+  <details class="panel" id="review-support" hidden>
+    <summary data-i="Review details for support">Review details for support</summary>
+    <p id="support-location"></p>
+    <p data-i="Only the text below will be saved. Nothing is sent automatically.">Only the text below will be saved. Nothing is sent automatically.</p>
+    <pre id="support-preview"></pre>
+    <button id="support-save" type="button" data-i="Save details as text" disabled>Save details as text</button>
+  </details>
   <p id="signed-out" hidden><a href="/" data-i="Sign in">Sign in</a></p>
-  <p id="operator-notice" class="panel" hidden data-i="Signed in as operator — E16 review requires author, reviewer, or reader.">Signed in as operator — E16 review requires author, reviewer, or reader.</p>
+  <p id="operator-notice" class="panel" hidden data-i="Signed in as operator — data review requires author, reviewer, or reader.">Signed in as operator — data review requires author, reviewer, or reader.</p>
   <div id="workspace" hidden>
     <p id="identity" class="context"></p>
     <form id="e16-intake" class="panel" hidden>
       <h2 data-i="Submit for review">Submit for review</h2>
       <div class="fields">
-        <label><span data-i="E04 envelope (JSON)">E04 envelope (JSON)</span><input id="e04" type="file" accept=".json" required></label>
-        <label><span data-i="E11 envelope (JSON)">E11 envelope (JSON)</span><input id="e11" type="file" accept=".json" required></label>
+        <label><span data-i="Published requirements (JSON)">Published requirements (JSON)</span><input id="e04" type="file" accept=".json" required></label>
+        <label><span data-i="Source observations (JSON)">Source observations (JSON)</span><input id="e11" type="file" accept=".json" required></label>
       </div>
       <button type="submit" class="primary" data-i="Submit">Submit</button>
     </form>
@@ -52,6 +61,7 @@
     <section id="details" class="panel block" hidden>
       <h2 id="observations-title" data-i="Observations">Observations</h2>
       <p id="pins"></p>
+      <section id="inspection" hidden aria-live="polite"></section>
       <p id="decision"></p>
       <div class="scroll" role="region" tabindex="0" aria-labelledby="observations-title" id="observations-region">
         <table><caption class="sr-only" data-i="Observations">Observations</caption><thead><tr><th scope="col" data-i="Include">Include</th><th scope="col" data-i="Object">Object</th><th scope="col" data-i="Attribute or link">Attribute or link</th><th scope="col" data-i="Value or target">Value or target</th><th scope="col" data-i="State">State</th><th scope="col" data-i="Original">Original</th></tr></thead><tbody id="observations"></tbody></table>
@@ -60,11 +70,14 @@
         <div class="actions block"><button id="select-eligible" type="button" data-i="Select checked observations">Select checked observations</button></div>
         <label><span data-i="Reason">Reason</span><textarea id="reason" maxlength="2000" required></textarea></label>
         <div class="actions block">
-          <button id="publish" type="submit" value="publish" class="primary" data-i="Approve and publish E16">Approve and publish E16</button>
+          <button id="publish" type="submit" value="publish" class="primary" data-i="Approve and issue data">Approve and issue data</button>
           <button id="request-changes" type="submit" value="changes_requested" data-i="Request changes">Request changes</button>
         </div>
       </form>
-      <p><a id="download" hidden data-i="Download E16 ZIP">Download E16 ZIP</a></p>
+      <div class="actions block">
+        <button type="button" id="download" hidden data-i="Download agreed data (ZIP)">Download agreed data (ZIP)</button>
+        <button type="button" id="proof" hidden data-i="Download supporting records (CSV)">Download supporting records (CSV)</button>
+      </div>
     </section>
   </div>
 </main>

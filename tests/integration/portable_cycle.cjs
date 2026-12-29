@@ -53,7 +53,11 @@ async function cycle() {
         const descriptor = await fs.readFile(join(fixture, "R2-descriptor.json"));
         await open("Audit.html");
         await receive("R1", await fs.readFile(join(fixture, "R1-model.json")), "Delivery registered", 1);
-        await receive("R2", model.subarray(0, 24), "SOURCE_TRUNCATED", 1);
+        await receive("R2", model.subarray(0, 24), "The source file is incomplete.", 1);
+        assert.doesNotMatch(await page.innerText("#intake-status"), /SOURCE_TRUNCATED/);
+        await page.selectOption("#lang","ru");
+        assert.match(await page.innerText("#intake-status"), /Исходный файл получен не полностью/);
+        await page.selectOption("#lang","en");
         assert.deepEqual(await download("[data-original=model]", "retained.json"),
             await fs.readFile(join(fixture, "R1-model.json")));
         await receive("R2", model, "Delivery registered", 2);

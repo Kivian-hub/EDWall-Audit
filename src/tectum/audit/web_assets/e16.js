@@ -4,18 +4,27 @@ const byId = id => document.getElementById(id);
 const ru = {
     Jobs: "Задания", "Extraction preview": "Предпросмотр извлечения",
     "Audit pages": "Страницы аудита", Language: "Язык",
-    "EDWall · Audit Server — E16": "EDWall · Сервер аудита — E16",
-    "Sign out": "Выйти", "E16 review and export": "Согласование и экспорт E16",
+    "EDWall · Audit Server — Data review": "EDWall · Сервер аудита — Согласование данных",
+    "Sign out": "Выйти", "Review and export agreed data": "Согласование и выгрузка данных",
     "Skip to main content": "Перейти к содержимому",
     "Sign in": "Войти", "Submit for review": "Передать на согласование",
-    "E04 envelope (JSON)": "Пакет E04 (JSON)", "E11 envelope (JSON)": "Пакет E11 (JSON)",
+    "Published requirements (JSON)": "Опубликованные требования (JSON)", "Source observations (JSON)": "Исходные наблюдения (JSON)",
     Submit: "Передать", "Review register": "Реестр согласования", Refresh: "Обновить",
     "Source and revision": "Источник и ревизия", Author: "Автор", State: "Статус",
     Observations: "Наблюдения", Include: "Включить", Object: "Объект",
     "Attribute or link": "Атрибут или связь", "Value or target": "Значение или объект связи",
     Original: "Оригинал", "Select checked observations": "Выбрать проверенные наблюдения",
-    Reason: "Обоснование", "Approve and publish E16": "Согласовать и выпустить E16",
-    "Request changes": "Запросить исправления", "Download E16 ZIP": "Скачать E16 ZIP",
+    Reason: "Обоснование", "Approve and issue data": "Согласовать и выпустить данные",
+    "Request changes": "Запросить исправления", "Download agreed data (ZIP)": "Скачать согласованные данные (ZIP)",
+    "Download supporting records (CSV)": "Скачать подтверждения (CSV)",
+    "Review details for support": "Проверить сведения для поддержки",
+    "Only the text below will be saved. Nothing is sent automatically.": "В файл попадёт только текст ниже. Автоматической отправки нет.",
+    "Save details as text": "Сохранить сведения в текстовый файл",
+    "Expected document": "Требуемый документ", "Organization": "Организация",
+    "Another reviewer must approve these observations.": "Согласовать наблюдения должен другой проверяющий.",
+    "Check the source and submit a corrected revision.": "Проверьте источник и передайте исправленную редакцию.",
+    "Source code": "Код источника", "Object revision": "Редакция объекта",
+    "Other identifiers": "Другие обозначения", "Observation": "Наблюдение",
     author: "Автор", reviewer: "Рецензент", reader: "Читатель", operator: "Оператор",
     published: "Выпущено", changes_requested: "Запрошены исправления", pending: "Ожидает согласования",
     checked: "Проверено", candidate: "Кандидат", observed: "Наблюдение",
@@ -23,53 +32,96 @@ const ru = {
     "Synthetic data": "Учебные данные", "Select at least one checked observation": "Выберите хотя бы одно проверенное наблюдение",
     "No reviews in register.": "В реестре пока нет пакетов на согласование.",
     "Loading...": "Загрузка...",
-    "Signed in as operator — E16 review requires author, reviewer, or reader.":
-        "Вы вошли как оператор — для работы с E16 нужна роль автора, рецензента или читателя.",
+    "Signed in as operator — data review requires author, reviewer, or reader.":
+        "Вы вошли как оператор — для согласования данных нужна роль автора, рецензента или читателя.",
     "Confirm decision": "Подтвердите решение", Confirm: "Подтвердить",
     "Keep editing": "Продолжить редактирование",
-    "Publish immutable E16 release with the selected observations?": "Выпустить неизменяемый пакет E16 с выбранными наблюдениями?",
-    "Record changes requested for this E16 submission?": "Зафиксировать запрос исправлений для этой подачи E16?",
-    E16_CONTRACTS_REQUIRED: "Подключите закреплённую версию Contracts",
-    E16_INVALID_OBSERVATION: "Неверный формат наблюдения E11",
+    "Issue the selected observations as a fixed revision?": "Выпустить выбранные наблюдения в неизменяемой редакции?",
+    "Send the submitted data back for correction?": "Зафиксировать запрос исправлений для этого пакета?",
+    E16_CONTRACTS_REQUIRED: "Компонент обмена недоступен. Обратитесь к администратору.",
+    E16_INVALID_OBSERVATION: "Неверный формат исходного наблюдения",
     E16_OBJECT_CLASS_CONFLICT: "Для одного объекта указаны разные классы. Исправьте исходные данные.",
     E16_EMPTY_VALUE: "Для проверенного атрибута не указано значение.",
     E16_ORIGINAL_REQUIRED: "Оригинал отсутствует или отличается от описи",
     E16_INPUT_SCOPE_OR_COMPLETENESS: "Не совпадает область проекта или пакет неполон",
     E16_REVISION_CONFLICT: "Для этой ревизии уже записаны другие данные или решение",
-    E16_PARENT_MISMATCH: "Пакет E11 ссылается на другой стандарт",
+    E16_PARENT_MISMATCH: "Пакет наблюдений ссылается на другой стандарт",
     E16_SELF_REVIEW: "Автор не может согласовать собственный пакет",
     E16_INELIGIBLE_OBSERVATION: "В выборе есть наблюдение без разрешения на выдачу",
-    E16_INVALID_ENVELOPE: "Некорректная структура пакета E04 или E11",
-    E16_INVALID_REVIEW: "Некорректные данные согласования E16",
+    E16_INVALID_ENVELOPE: "Некорректная структура требований или наблюдений",
+    E16_INVALID_REVIEW: "Проверьте выбор строк и обоснование решения.",
+    E04_DIGEST_MISMATCH: "Выберите редакцию требований, которую утвердил получатель.",
+    DIGEST_MISMATCH: "Файлы расходятся с описью или утверждёнными требованиями.",
+    SCOPE_MISMATCH: "Проверьте проект, площадку, позицию и экземпляр оборудования.",
+    INPUT_LIMIT: "Пакет превышает допустимый объём данных.",
+    E16_OBSERVATION_LIMIT: "Передайте от 1 до 2 000 наблюдений.",
+    E16_NOT_PUBLISHED: "Выпуск не подтверждён. Обновите реестр.",
+    E16_REQUIREMENTS_OPEN: "Устраните замечания и выберите все проверенные значения.",
+    "Requirements": "Требования",
+    "Property checks": "Проверка свойств", "Choose every checked value to issue this revision.": "Для выпуска выберите все проверенные значения.",
+    "Return for correction before issue.": "Перед выпуском верните данные на исправление.",
+    "Value missing": "Нет значения", "Conflicting sources": "Противоречие источников",
+    "Not checked": "Не проверено", "Wrong unit": "Не та единица измерения",
+    "Out of range": "Значение вне диапазона", "Invalid format": "Проверьте формат",
+    "Not applicable": "Не применяется", "Check the source document": "Проверьте документ-источник",
+    "Rule needs clarification": "Уточните правило", "Optional value omitted": "Необязательное значение отсутствует",
     INVALID_BODY_SIZE: "Файлы превышают допустимый размер",
+    REVIEW_UNCONFIRMED: supportCauses.unconfirmed[1],
+    INCOMPLETE_UPLOAD: "Передача прервалась. Изменения не применены. Повторите отправку.",
     STALE_JOB_REVISION: "Ревизия устарела; обновите страницу",
     ACCESS_DENIED: "Доступ запрещён", SIGN_IN_REQUIRED: "Войдите в систему",
     REQUEST_FAILED: "Ошибка запроса к серверу",
 };
 const enErrorNotes = {
+    E04_DIGEST_MISMATCH: "Choose the requirements revision approved by the recipient.",
+    DIGEST_MISMATCH: "Files differ from the inventory or approved requirements.",
+    SCOPE_MISMATCH: "Check the project, site, position and equipment instance.",
+    INPUT_LIMIT: "This package exceeds the data limit.",
+    E16_OBSERVATION_LIMIT: "Submit between 1 and 2,000 observations.",
+    E16_NOT_PUBLISHED: "Issue not confirmed. Refresh the register.",
+    SIGN_IN_REQUIRED: "Sign in again to continue.",
+    E16_INVALID_OBSERVATION: "Check the format of each observation.",
+    E16_REQUIREMENTS_OPEN: "Resolve the outstanding checks and select every checked value.",
+    E16_SELF_REVIEW: "Ask another reviewer to confirm the data.",
+    E16_REVISION_CONFLICT: "This revision already has different data or a recorded decision.",
+    E16_PARENT_MISMATCH: "The observations refer to different requirements.",
+    E16_INELIGIBLE_OBSERVATION: "Choose only values that passed the checks.",
+    E16_INPUT_SCOPE_OR_COMPLETENESS: "Select complete files for this project and scope.",
     INVALID_BODY_SIZE: "Files exceed the request size limit",
+    REVIEW_UNCONFIRMED: supportCauses.unconfirmed[0],
+    INCOMPLETE_UPLOAD: "The transfer stopped before completion. Nothing was applied. Send the request again.",
     STALE_JOB_REVISION: "Revision is stale; refresh and try again",
     E16_OBJECT_CLASS_CONFLICT: "An object has conflicting classes. Correct the source data.",
     E16_EMPTY_VALUE: "A checked attribute is missing its value.",
     E16_ORIGINAL_REQUIRED: "The original file or its source locator is missing or invalid.",
-    E16_INVALID_ENVELOPE: "Invalid E04 or E11 envelope structure",
-    E16_INVALID_REVIEW: "Invalid E16 review payload",
-    E16_CONTRACTS_REQUIRED: "EDWall Contracts package is required for E16",
+    E16_INVALID_ENVELOPE: "Check the requirements and observation files.",
+    E16_INVALID_REVIEW: "Check the selection and the reason for the decision.",
+    E16_CONTRACTS_REQUIRED: "The exchange component is missing. Contact the administrator.",
     ACCESS_DENIED: "You do not have permission for this action",
     REQUEST_FAILED: "Server request failed",
 };
-const local = text => document.documentElement.lang === "ru" ? ru[text] ?? text : text;
+const enStates = {pending:"Awaiting review", checked:"Checked", observed:"Observed", candidate:"Candidate",
+    disputed:"Disputed", rejected:"Rejected", publish:"Approved and issued", published:"Issued",
+    author:"Author", reviewer:"Reviewer", reader:"Reader", changes_requested:"Changes requested"};
+const local = text => document.documentElement.lang === "ru" ? ru[text] ?? text : enStates[text] ?? text;
+function revisionLabel(revision) {
+    const match = /^AU-(\d+)$/.exec(revision);
+    return match ? (document.documentElement.lang === "ru" ? "Ревизия " : "Revision ") + match[1] : revision;
+}
+function sourceLabel(packageId) {
+    return ["observations","Observations"].includes(packageId) ? local("Observations") : packageId;
+}
 function formatMessage(code, isError = false) {
     if (!code) return "";
     if (document.documentElement.lang === "ru") {
         const translated = ru[code];
-        if (translated && isError && /^[A-Z0-9_]+$/.test(code)) return `${translated} (${code})`;
-        return translated ?? code;
+        return translated ?? (isError ? ru.REQUEST_FAILED : code);
     }
-    if (isError && enErrorNotes[code]) return `${enErrorNotes[code]} (${code})`;
+    if (isError) return enErrorNotes[code] ?? (ru[code] && !/^[A-Z0-9_]+$/.test(code) ? code : enErrorNotes.REQUEST_FAILED);
     return code;
 }
 let session, selected, records = [], marked = new Set(), busy = false, lastNotice = "", lastNoticeError = false;
+const support = reviewSupport();
 
 function readPref(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -101,39 +153,49 @@ function confirmDecision(message) {
     });
 }
 
+const notifySessionChange = guardAuditSession(() => session);
 function node(tag, text) {
     const value = document.createElement(tag);
     value.textContent = text;
     return value;
 }
 
-async function api(path = "", body) {
-    const response = await fetch("/api" + path, body === undefined ? {} : {
-        method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
-    });
-    let data = {};
-    try { data = await response.json(); } catch { data = {}; }
+async function api(path = "", body, binary = false, proof = false) {
+    const headers = {};
+    if (proof) headers["Audit-Action"] = "proof";
+    // A write may already be durable when its reply is lost or truncated.
+    const noReply = () => {
+        throw Error(body !== undefined && path.startsWith("/e16") ? "REVIEW_UNCONFIRMED" : "REQUEST_FAILED");
+    };
+    const response = await auditRequest("/api" + path, body === undefined ? {headers} : {
+        method: "POST", headers: {...headers, "Content-Type": "application/json"}, body: JSON.stringify(body),
+    }).catch(noReply);
     if (!response.ok) {
-        if (response.status === 401) {
+        if ([401,403].includes(response.status)) {
             session = selected = null;
+            records = [];
+            marked.clear();
             render();
         }
-        throw Error(data.error || "REQUEST_FAILED");
+        const data = await response.json().catch(() => ({}));
+        throw Object.assign(Error(data.error || "REQUEST_FAILED"), {reference:response.headers.get("Audit-Reference")});
     }
-    return data;
+    return binary ? response.blob() : response.json().catch(noReply);
 }
 
-function run(operation) {
+function run(operation, step = "open") {
     return async event => {
         event.preventDefault();
         if (busy) return;
         busy = true;
         byId("workspace").setAttribute("aria-busy", "true");
         setNotice("", false);
+        support.clear();
         try {
             await operation(event);
         } catch (error) {
             setNotice(error.message, true);
+            if (error.message !== "SIGN_IN_REQUIRED" || error.reference) support.show(step, error);
         } finally {
             busy = false;
             byId("workspace").setAttribute("aria-busy", "false");
@@ -142,23 +204,80 @@ function run(operation) {
     };
 }
 
+let inspectionOwner;
+function renderInspection() {
+    const report = selected.inspection;
+    const target = byId("inspection");
+    // The order of checks is fixed within one immutable submission. Reuse
+    // disclosure state only for that same submission and authenticated view.
+    const same = inspectionOwner?.session === session && inspectionOwner?.id === selected.id;
+    const expanded = same ? Array.from(target.querySelectorAll("details"), item => item.open) : [];
+    inspectionOwner = report ? {session, id: selected.id} : undefined;
+    target.hidden = !report;
+    target.replaceChildren();
+    byId("publish").disabled = !!report && (!report.eligible ||
+        report.selected.some(index => !marked.has(index)) || report.checks.some(row => row.author === session.name));
+    if (!report) return;
+    const labels = {passed:"checked", missing:"Value missing", conflict:"Conflicting sources", unchecked:"Not checked",
+        range:"Out of range", unit:"Wrong unit", decimal:"Invalid format", code:"Invalid format", length:"Invalid format",
+        digits:"Invalid format", excluded:"Not applicable", source:"Check the source document", "optional-empty":"Optional value omitted"};
+    const positions = new Map(report.assets.map(item => [item.objectId, item]));
+    const list = document.createElement("ul");
+    for (const [index, check] of report.checks.entries()) {
+        const asset = positions.get(check.objectId);
+        const item = node("li", [asset.site, asset.position, asset.instance, reviewProperty(check),
+            local(labels[check.outcome] || "Rule needs clarification")].join(" · "));
+        item.append(node("div", [local("Expected document") + " · " + proofText(check.evidence),
+            proofText(check.criticality), check.documentId, check.documentRevision].filter(Boolean).join(" · ")));
+        const info = node("details","");
+        info.open = expanded[index] === true;
+        info.append(node("summary",local("Object") + " · " + asset.objectId),node("p",[
+            local("Object revision") + " · " + asset.revision, local("Source code") + " · " + asset.sourceCode,
+            asset.aliases.length && local("Other identifiers") + " · " + asset.aliases.join(", "),
+            check.author && local("Observation") + " · " + check.author, check.observedAt
+        ].filter(Boolean).join(" · ")));
+        item.append(info);
+        list.append(item);
+    }
+    target.append(node("h3", local("Property checks")),node("p",local("Organization") + " · " + report.organization), list);
+    if (!selected.decision && session.role === "reviewer") {
+        const other = selected.author === session.name || report.checks.some(row => row.author === session.name);
+        target.append(node("p", local(other ? "Another reviewer must approve these observations." :
+            report.eligible ? "Choose every checked value to issue this revision." : "Return for correction before issue.")));
+    } else if (!selected.decision && !report.eligible && session.role === "author") {
+        target.append(node("p", local("Check the source and submit a corrected revision.")));
+    }
+}
+
 function render() {
-    document.title = local("EDWall · Audit Server — E16");
+    document.title = local("EDWall · Audit Server — Data review");
     document.querySelectorAll("[data-i]").forEach(item => { item.textContent = local(item.dataset.i); });
     document.querySelectorAll("[data-i-aria]").forEach(item => { item.setAttribute("aria-label", local(item.dataset.iAria)); });
     appearanceLabels();
+    support.render();
     const isOperator = session?.role === "operator";
     byId("signed-out").hidden = Boolean(session);
     byId("logout").hidden = !session;
     byId("operator-notice").hidden = !isOperator;
     byId("workspace").hidden = !session || isOperator;
-    if (!session || isOperator) return;
-    byId("identity").textContent = [session.project, session.scope, session.name, local(session.role)].join(" · ");
+    if (!session || isOperator) {
+        inspectionOwner = undefined;
+        for (const id of ["identity", "register", "observations", "decision", "pins", "inspection"]) {
+            byId(id).replaceChildren();
+        }
+        byId("reason").value = "";
+        byId("e16-intake").reset();
+        byId("download").hidden = byId("proof").hidden = true;
+        byId("e16-review").hidden = true;
+        byId("details").hidden = true;
+        return;
+    }
+    byId("identity").textContent = auditIdentity(session, local(session.role));
     byId("e16-intake").hidden = session.role !== "author";
     byId("register").replaceChildren();
     for (const item of records) {
         const tr = byId("register").insertRow();
-        const open = node("button", item.package_id + " · " + item.revision);
+        const open = node("button", sourceLabel(item.package_id) + " · " + revisionLabel(item.revision));
         open.type = "button";
         open.dataset.reviewId = item.id;
         open.setAttribute("aria-pressed", String(selected?.id === item.id));
@@ -177,15 +296,18 @@ function render() {
     if (!selected) return;
     const allowed = session.role === "reviewer" && !selected.decision && session.name !== selected.author;
     byId("pins").textContent = [selected.synthetic ? local("Synthetic data") : "",
-        "E04 " + selected.standardPin.manifestSha256, "E11 " + selected.observationsPin.manifestSha256]
+        local("Requirements") + " · " + revisionLabel(selected.standardPin.revision),
+        local("Observations") + " · " + revisionLabel(selected.observationsPin.revision)]
         .filter(Boolean).join(" · ");
+    renderInspection();
     byId("decision").textContent = selected.decision ?
-        [local(selected.decision.outcome), selected.decision.reviewer, selected.decision.at,
-         selected.decision.reason, selected.release?.manifestSha256].filter(Boolean).join(" · ") : "";
+        [local(selected.decision.outcome), selected.decision.reviewer,
+         new Date(selected.decision.at).toLocaleString(document.documentElement.lang),
+         selected.decision.reason]
+            .filter(Boolean).join(" · ") : "";
     byId("e16-review").hidden = !allowed;
     byId("download").hidden = !selected.release;
-    if (selected.release) byId("download").href = "/api/e16/" + selected.id + "/archive";
-    else byId("download").removeAttribute("href");
+    byId("proof").hidden = !(selected.release && selected.inspection?.eligible);
     byId("observations").replaceChildren();
     for (const item of selected.observations) {
         const row = item.candidate;
@@ -196,19 +318,39 @@ function render() {
         input.type = "checkbox";
         input.disabled = !allowed || !item.eligible;
         input.checked = selected.decision?.approved.includes(item.index) ?? marked.has(item.index);
-        input.setAttribute("aria-label", local("Include") + " " + row.objectId + " " + (row.propertyId ?? row.relationId));
-        input.addEventListener("change", () => input.checked ? marked.add(item.index) : marked.delete(item.index));
+        input.addEventListener("change", () => {
+            if (input.checked) marked.add(item.index); else marked.delete(item.index);
+            renderInspection();
+        });
         const target = document.createElement("label");
         target.className = "observation-choice";
         target.append(input);
         tr.insertCell().append(target);
-        tr.insertCell().textContent = row.objectId;
-        tr.insertCell().textContent = row.propertyId ?? row.relationId;
+        const asset = selected.inspection?.assets.find(a => a.objectId === row.objectId);
+        const check = selected.inspection?.checks.find(c => c.indices.includes(item.index));
+        const objectLabel = asset ? asset.position + " · " + asset.instance : row.objectId;
+        const property = reviewProperty(check) || (row.propertyId === "power"
+            ? (document.documentElement.lang === "ru" ? "Мощность" : "Power") : null);
+        const description = property || local("Attribute or link") + " " + (item.index + 1);
+        input.setAttribute("aria-label", local("Include") + " " + objectLabel + " · " + description);
+        tr.insertCell().textContent = objectLabel;
+        tr.insertCell().textContent = property ?? row.propertyId ?? row.relationId;
         tr.insertCell().textContent = row.targetId ?? [row.value, row.unit].filter(Boolean).join(" ");
-        tr.insertCell().textContent = local(row.status);
-        const original = node("a", item.sourceLocator);
-        original.href = "/api/e16/" + selected.id + "/original/" + item.index;
+        tr.insertCell().textContent = check && check.outcome !== "passed" ? local("Not checked") : local(row.status);
+        const original = node("button", check?.documentId ?? local("Original") + " " + (item.index + 1));
+        original.type = "button";
+        const key = selected.id;
+        original.addEventListener("click", run(async () => {
+            if (selected?.id !== key || !original.isConnected) return;
+            const blob = await api("/e16/" + key + "/original/" + item.index, undefined, true);
+            reviewFile(local("Original") + (check ? ".json" : ""), blob);
+        }, "source"));
         tr.insertCell().append(original);
+    }
+    for (const id of ["register", "observations"]) {
+        const body = byId(id);
+        const headings = [...body.closest("table").querySelectorAll("th")].map(th => th.textContent);
+        for (const tr of body.rows) for (const td of tr.cells) td.dataset.label = headings[td.cellIndex];
     }
 }
 
@@ -245,12 +387,25 @@ byId("language").addEventListener("change", () => {
 });
 byId("logout").addEventListener("click", run(async () => {
     await api("/logout", {});
+    notifySessionChange();
     session = selected = null;
     records = [];
     marked = new Set();
     render();
 }));
 byId("refresh").addEventListener("click", run(refresh));
+byId("download").addEventListener("click", run(async () => {
+    if (!selected?.release) return;
+    reviewFile("Agreed-data.zip", await api("/e16/" + selected.id + "/archive", undefined, true));
+}, "issue"));
+byId("proof").addEventListener("click", run(async () => {
+    if (!selected?.release || !selected.inspection) return;
+    const current = await api("/e16/" + selected.id, undefined, false, true);
+    if (current.id !== selected.id || current.release?.manifestSha256 !== selected.release.manifestSha256) {
+        throw Error("E16_NOT_PUBLISHED");
+    }
+    proofFile(current);
+}, "report"));
 byId("select-eligible").addEventListener("click", () => {
     marked = new Set(selected.observations.filter(row => row.eligible).map(row => row.index));
     render();
@@ -258,26 +413,30 @@ byId("select-eligible").addEventListener("click", () => {
 byId("e16-intake").addEventListener("submit", run(async () => {
     const files = [byId("e04").files[0], byId("e11").files[0]];
     if (files.reduce((size, file) => size + file.size, 0) > 15 * 1024 * 1024) throw Error("INVALID_BODY_SIZE");
-    const [E04, E11] = await Promise.all(files.map(async file => JSON.parse((await file.text()).replace(/^\uFEFF/, ""))));
+    const [E04, E11] = await Promise.all(files.map(async file => {
+        try { return JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
+        catch { throw Error("E16_INVALID_ENVELOPE"); }
+    }));
     const item = await api("/e16", {E04, E11});
     byId("e16-intake").reset();
     await load(item.id);
     await refresh();
-}));
+}, "send"));
 byId("e16-review").addEventListener("submit", run(async event => {
     const outcome = event.submitter?.value ?? "publish";
     const approved = outcome === "publish" ? [...marked] : [];
     if (outcome === "publish" && !approved.length) throw Error("Select at least one checked observation");
     const promptKey = outcome === "publish"
-        ? "Publish immutable E16 release with the selected observations?"
-        : "Record changes requested for this E16 submission?";
+        ? "Issue the selected observations as a fixed revision?"
+        : "Send the submitted data back for correction?";
     if (!(await confirmDecision(local(promptKey)))) return;
     selected = await api("/e16/" + selected.id + "/review", {approved, outcome, reason: byId("reason").value});
     await refresh();
-}));
+}, "decide"));
 render();
 run(async () => {
     session = await api("/me");
+    if (session.role === "supplier") return location.replace("/?lang=" + document.documentElement.lang);
     if (session.role !== "operator") await refresh();
     else render();
 })({preventDefault() {}});

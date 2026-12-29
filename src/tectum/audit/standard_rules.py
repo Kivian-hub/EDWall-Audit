@@ -85,7 +85,16 @@ def evaluate_standard(standard: Mapping[str, Any], equipment: Sequence[Mapping[s
                 result["outcome"] = "fail"
             elif result["outcome"] == "not_applicable":
                 result["outcome"] = "pass"
-    for check in standard.get("cross_checks", []):
+    cross_checks = standard.get("cross_checks", [])
+    if cross_checks:
+        for load in loads:
+            load_id = load.get("row_id")
+            if not load_id:
+                raise StandardRuleError("load row without row_id")
+            if load_id in outcomes:
+                raise StandardRuleError("duplicate load or equipment identifier: " + str(load_id))
+            outcomes[load_id] = {"kind": "load", "outcome": "not_applicable", "checks": []}
+    for check in cross_checks:
         left, right = check.get("left"), check.get("right")
         if not isinstance(left, str) or not left.startswith("loads.") or not isinstance(right, str) \
                 or not right.startswith("equipment.") or check.get("compare") != ["power", "unit"] \
@@ -95,12 +104,11 @@ def evaluate_standard(standard: Mapping[str, Any], equipment: Sequence[Mapping[s
         right_field = right.split(".", 1)[1]
         equipment_by_reference = defaultdict(list)
         for item in equipment:
-            equipment_by_reference[item.get(right_field)].append(item)
+            reference = item.get(right_field)
+            if isinstance(reference, str) and reference.strip():
+                equipment_by_reference[reference].append(item)
         for load in loads:
-            load_id = load.get("row_id")
-            if not load_id:
-                raise StandardRuleError("load row without row_id")
-            result = outcomes.setdefault(load_id, {"kind": "load", "outcome": "not_applicable", "checks": []})
+            result = outcomes[load["row_id"]]
             matches = equipment_by_reference.get(load.get(left_field), ())
             if len(matches) != 1:
                 code = "REFERENCE_AMBIGUOUS" if matches else "REFERENCE_NOT_FOUND"

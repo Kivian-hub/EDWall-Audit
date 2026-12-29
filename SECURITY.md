@@ -2,7 +2,7 @@
 
 ## Scope
 
-Use this alpha for local testing. There is no monitored public security contact or production certification.
+There is no monitored public security contact or production certification.
 
 ## Reporting a vulnerability
 

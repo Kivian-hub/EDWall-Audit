@@ -4,7 +4,7 @@ function handoverInSuite() {
     return /\/Apps\/Audit\/EDWall-Audit-Portable-0\.1\.0rc[678]\/[^/]+$/i.test(location.pathname);
 }
 
-function openHandoverSession({onThread, onReceipt, onError, onComment, fresh}) {
+function openHandoverSession({onThread, onReceipt, onError, onComment, fresh, navigation}) {
     handoverCheck(location.protocol === "file:", "handoverUnavailable");
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),
         byte => byte.toString(16).padStart(2, "0")).join("");
@@ -17,7 +17,7 @@ function openHandoverSession({onThread, onReceipt, onError, onComment, fresh}) {
     if (layout.dataset.chosen === "true") target.searchParams.set("ui", layout.value);
     target.hash = "audit=" + nonce;
 
-    let port, packet, child, timer, discussion = false, sent = false, closed = false;
+    let port, packet, child, timer, discussion = false, supportsLinks = false, sent = false, closed = false;
     function close() {
         closed = true;
         window.removeEventListener("message", ready);
@@ -52,8 +52,12 @@ function openHandoverSession({onThread, onReceipt, onError, onComment, fresh}) {
             }
         };
         try {
-            port.postMessage({type: "edwall.audit.send.v1", nonce, packet, ...(discussion ? {comments: 2} : {})});
+            const envelope = {type: "edwall.audit.send.v1", nonce, packet, ...(discussion ? {comments: 2} : {})};
+            const link = supportsLinks && navigation?.connect(packet);
+            if (link) envelope.anchors = link.anchors;
+            port.postMessage(envelope, link ? [link.port] : []);
         } catch {
+            navigation?.revoke("missing");
             fail("handoverUnavailable");
         }
     }
@@ -76,6 +80,7 @@ function openHandoverSession({onThread, onReceipt, onError, onComment, fresh}) {
             event.ports.length !== 1) return;
         window.removeEventListener("message", ready);
         discussion = event.data.comments === 2;
+        supportsLinks = event.data.navigation === 1;
         port = event.ports[0];
         deliver();
     }

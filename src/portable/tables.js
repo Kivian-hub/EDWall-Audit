@@ -181,7 +181,8 @@ async function readInput(file, sheetName, deferTagSheet = false) {
         return table.tagSheet && !deferTagSheet ? readTagRegister(table) : table;
     }
     if (!/\.csv$/i.test(file.name) || sheetName) throw new Error("UNSUPPORTED_TABLE");
-    const [columns, ...records] = csvRecords(decoder.decode(bytes), true);
+    const raw = decoder.decode(bytes), delimiter = csvDelimiter(raw);
+    const [columns, ...records] = csvRecords(raw, true, delimiter);
     validateColumns(columns);
     const rows = records.map((record, offset) => {
         const index = offset + 2;
@@ -191,5 +192,5 @@ async function readInput(file, sheetName, deferTagSheet = false) {
             column, {value: record[i], address: file.name + "#" + columnLabel(i) + index},
         ]))};
     });
-    return {name: file.name, sha256, columns, rows, sheet: null};
+    return {name: file.name, sha256, columns, rows, delimiter, sheet: null};
 }

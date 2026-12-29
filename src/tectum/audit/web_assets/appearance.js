@@ -63,7 +63,7 @@ function bindAppearance() {
     document.addEventListener("keydown", event => {
         if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return;
         if (!(event.ctrlKey || event.metaKey) || event.code !== "KeyK") return;
-        if (search.disabled || (!jump && !search.getClientRects().length)) return;
+        if (document.querySelector("dialog[open]") || search.disabled || (!jump && !search.getClientRects().length)) return;
         event.preventDefault();
         focusSearch();
     });

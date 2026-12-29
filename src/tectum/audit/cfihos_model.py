@@ -36,6 +36,7 @@ def validate_model(model: Mapping[str, Any]) -> None:
             _require(isinstance(item.get(field), str) and item[field], "CLASS_FIELD: " + str(item))
         _require(item["name"] not in by_name, "DUPLICATE_CLASS: " + item["name"])
         by_name[item["name"]] = item
+    _require(len({item["code"] for item in classes}) == len(classes), "DUPLICATE_CLASS_CODE")
     for item in classes:
         if item.get("parent") is not None:
             _require(item["parent"] in by_name, "UNKNOWN_PARENT: " + str(item.get("parent")))
@@ -45,10 +46,12 @@ def validate_model(model: Mapping[str, Any]) -> None:
                 _require(name not in seen, "CLASS_CYCLE")
                 seen.add(name)
                 name = by_name[name].get("parent")
+    for item in props:
+        _require(all(isinstance(item.get(k), str) and item[k].strip() for k in ("code", "name"))
+                 and item.get("datatype"), "PROPERTY_FIELD")
     prop_names = {item["name"] for item in props}
     _require(len(prop_names) == len(props), "DUPLICATE_PROPERTY")
-    for item in props:
-        _require(item.get("code") and item.get("name") and item.get("datatype"), "PROPERTY_FIELD")
+    _require(len({item["code"] for item in props}) == len(props), "DUPLICATE_PROPERTY_CODE")
     for item in model.get("classProperties", []):
         _require(item["className"] in by_name and item["property"] in prop_names, "CLASS_PROPERTY_REFERENCE")
     for item in model.get("classRelations", []):

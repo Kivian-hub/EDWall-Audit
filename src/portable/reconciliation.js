@@ -109,11 +109,30 @@ function decimalText(value, scale, negativeZero = false) {
         (scale ? body.slice(0, -scale) + "." + body.slice(-scale) : body);
 }
 
+function addAmount([prior, priorScale], integer, scale) {
+    const precision = Math.max(scale, priorScale);
+    return [prior * 10n ** BigInt(precision - priorScale) +
+            integer * 10n ** BigInt(precision - scale), precision];
+}
+
+// Each contribution represents one original amount regardless of the number of matches.
+function sourceSubtotals(contributions) {
+    const sums = new Map();
+    for (const {source, unit} of contributions) {
+        const {integer, scale} = measure({value: source});
+        sums.set(unit, addAmount(sums.get(unit) ?? [0n, 0], integer, scale));
+    }
+    return [...sums.keys()].sort().map(unit => ({unit, value: decimalText(...sums.get(unit))}));
+}
+
 function measure(cell) {
-    if (!/^-?[0-9]{1,28}(?:\.[0-9]{1,12})?$/.test(cell.value ?? "")) {
-        throw new Error("INVALID_MEASURE · " + cell.address);
+    if (typeof cell.value !== "string" || !/^-?[0-9]+(?:\.[0-9]+)?$/.test(cell.value)) {
+        throw new Error("INVALID_MEASURE · " + cell.address + " · " + JSON.stringify(cell.value ?? null));
     }
     const [whole, fraction = ""] = cell.value.split(".");
+    if (whole.length - Number(whole.startsWith("-")) > 28 || fraction.length > 12) {
+        throw new Error("NUMERIC_LIMIT · " + cell.address);
+    }
     const scale = fraction.length;
     const integer = BigInt(whole + fraction);
     const source = decimalText(integer, scale, integer === 0n && whole.startsWith("-"));
@@ -250,13 +269,17 @@ function allocateSplit(paths, shares, amount, outputScale) {
         const rounded = halfEven(exact * roundedUnit, 10n ** BigInt(amount.scale) * unit);
         const share = fractions[index][0];
         const precision = (share.split(".")[1] ?? "").length;
-        path.allocation = {share, exactAmount: decimalText(exact / 10n ** BigInt(12 - precision), amount.scale + precision),
-                           roundedAmount: decimalText(rounded, outputScale)};
+        // A positive share preserves the sign of a refund even when the rounded amount is zero.
+        const negative = amount.source.startsWith("-");
+        path.allocation = {share, exactAmount: decimalText(exact / 10n ** BigInt(12 - precision),
+            amount.scale + precision, negative && exact === 0n),
+            roundedAmount: decimalText(rounded, outputScale, negative && rounded === 0n)};
         sum += rounded;
     }
     const scale = Math.max(amount.scale, outputScale);
     return decimalText(amount.integer * 10n ** BigInt(scale - amount.scale) -
-                       sum * 10n ** BigInt(scale - outputScale), scale);
+                       sum * 10n ** BigInt(scale - outputScale), scale,
+                       amount.integer === 0n && amount.source.startsWith("-"));
 }
 
 function additionalMeasures(profile, ratios, totals, options, issues, ratioInputs) {
@@ -350,7 +373,7 @@ function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}
     const last = profile.steps.at(-1);
     const modelIds = rights.at(-1).sheet === "Tag Register" && last.recipientKey.length === 1 &&
         last.recipientKey[0] === "GlobalId";
-    const grain = new Set();
+    const grain = new Map();
     const rows = [], details = [];
     const totals = new Map();
     const ratios = new Map();
@@ -368,8 +391,11 @@ function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}
         const key = rowKey(row, profile.grain, grainTypes);
         const sourceKey = json(key);
         const identity = signature(key);
-        if (!completeKey(key) || grain.has(identity)) throw new Error("GRAIN_CONFLICT · " + row.address);
-        grain.add(identity);
+        if (!completeKey(key) || grain.has(identity)) {
+            const firstAddress = grain.get(identity);
+            throw new Error(["GRAIN_CONFLICT", row.address, ...(firstAddress ? [firstAddress] : []), sourceKey].join(" · "));
+        }
+        grain.set(identity, row.address);
         if (stages[0].excludedLeft.has(row.index)) continue;
         const unitCell = row.cells.get(profile.unitField);
         const unit = unitCell.value;
@@ -454,10 +480,7 @@ function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}
             ["source", "joined", "assigned", "ambiguous", "unassigned"].map(name => [name, [0n, 0]]));
         for (const [name, addend] of [["source", integer], ["joined", joinedValue],
                                      [["unique", "allocated"].includes(distribution) ? "assigned" : distribution, integer]]) {
-            const [prior, priorScale] = bucket[name];
-            const precision = Math.max(scale, priorScale);
-            bucket[name] = [prior * 10n ** BigInt(precision - priorScale) +
-                            addend * 10n ** BigInt(precision - scale), precision];
+            bucket[name] = addAmount(bucket[name], addend, scale);
         }
         totals.set(unit, bucket);
     }

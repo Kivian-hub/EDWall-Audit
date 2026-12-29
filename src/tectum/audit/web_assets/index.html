@@ -7,7 +7,11 @@
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/appearance.css">
 <script src="/appearance.js" defer></script>
+<script src="/session_guard.js" defer></script>
 <script src="/sources.js" defer></script>
+<script src="/issues.js" defer></script>
+<script src="/exchange.js" defer></script>
+<script src="/review_export.js" defer></script>
 <script src="/app.js" defer></script>
 <a class="skip-link" href="#main-content" data-i="Skip to main content">Skip to main content</a>
 <header>
@@ -26,8 +30,8 @@
 <div class="server-shell">
 <nav class="actions" aria-label="Audit pages" data-i-aria="Audit pages">
   <span class="navlink" aria-current="page" data-i="Jobs">Jobs</span>
-  <a href="/preview" class="navlink" data-i="Extraction preview">Extraction preview</a>
-  <a href="/e16" class="navlink" data-i="E16 review and export">E16 review and export</a>
+  <a href="/preview" id="preview-link" class="navlink" data-i="Extraction preview">Extraction preview</a>
+  <a href="/review" id="agreed-link" class="navlink" data-i="Review and export agreed data">Review and export agreed data</a>
 </nav>
 <main id="main-content">
   <h1 id="page-title">Reconciliation jobs</h1>
@@ -40,6 +44,46 @@
   </form>
   <div id="workspace" hidden>
     <p id="identity" class="context"></p>
+    <details id="exchange" class="panel" hidden>
+      <summary id="exchange-title">Package exchange</summary>
+      <div class="actions block">
+        <label><span id="exchange-route">Direction</span><select id="exchange-direction">
+          <option id="exchange-in" value="inbound">Incoming</option>
+          <option id="exchange-out" value="outbound">Outgoing</option>
+        </select></label>
+        <button id="exchange-refresh" type="button">Refresh journal</button>
+      </div>
+      <p id="exchange-help" class="context"></p>
+      <div id="exchange-author">
+        <label><span id="exchange-input">Package (JSON)</span>
+          <input id="exchange-file" type="file" accept=".json" aria-describedby="exchange-help">
+        </label>
+        <p id="exchange-summary" aria-live="polite"></p>
+        <div class="actions">
+          <button type="button" id="exchange-preview">Preview</button>
+          <button type="button" id="exchange-submit" class="primary" disabled>Register package</button>
+        </div>
+      </div>
+      <p id="exchange-result" role="status" tabindex="-1"></p>
+      <h3 id="exchange-receipts">Receipts</h3>
+      <ol id="exchange-list"></ol>
+      <h3 id="exchange-history">Recent activity</h3>
+      <ol id="exchange-events"></ol>
+    </details>
+    <details id="issue-panel" class="panel" hidden>
+      <summary data-i="Issue register">Issue register</summary>
+      <div class="actions block" id="issue-import" hidden>
+        <label><span data-i="Check results file">Check results file</span><input type="file" id="issue-file" accept=".json"></label>
+        <button id="issue-submit" type="button" data-i="Record check">Record check</button>
+      </div>
+      <div class="actions block">
+        <label><span data-i="Find by object or owner">Find by object or owner</span><input type="search" id="issue-filter"></label>
+        <label class="actions"><input id="issue-open" type="checkbox"><span data-i="Open issues only">Open issues only</span></label>
+        <button id="issue-refresh" type="button" data-i="Refresh">Refresh</button>
+        <button id="issue-export" type="button" data-i="Download history">Download history</button>
+      </div>
+      <div id="issue-list"></div>
+    </details>
     <section id="search-panel" class="panel">
       <form id="search-form" role="search">
         <label><span data-i="Search jobs and report keys">Search jobs and report keys</span>
@@ -94,6 +138,7 @@
         <h2 data-i="Job details">Job details</h2>
         <p id="job-empty" class="empty-state" data-i="Select a job from the register to view details.">Select a job from the register to view details.</p>
         <p id="job-state"></p>
+        <p id="job-interruption" role="status" hidden></p>
         <p id="totals"></p>
         <p id="comparison"></p>
         <div id="downloads" class="actions"></div>

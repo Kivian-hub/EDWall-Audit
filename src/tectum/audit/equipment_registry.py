@@ -62,6 +62,10 @@ def build_equipment_registry_from_views(views: Sequence[Mapping[str, Any]]) -> d
     ordered = sorted(views, key=lambda view: view["delivery"])
     if not ordered or len({view["delivery"] for view in ordered}) != len(ordered):
         raise ValueError("delivery ids must be unique and non-empty")
+    # Position keys are local to a stream. Never interpret another supplier,
+    # project or site as a later revision of these positions.
+    if any(view.get("stream") != ordered[0].get("stream") for view in ordered[1:]):
+        raise ValueError("STREAM_MISMATCH")
     snapshots: dict[int, dict[str, dict[str, Any]]] = {}
     observations: list[dict[str, Any]] = []
     absences: list[dict[str, Any]] = []
@@ -88,7 +92,7 @@ def build_equipment_registry_from_views(views: Sequence[Mapping[str, Any]]) -> d
                                         "fields": fields, "evidence": dict(row["evidence"])}
         snapshots[delivery] = current
         for change in view["rows"].get("changes", []):
-            if change["state"] != "absent_pending_review":
+            if change.get("id", TABLE) != TABLE or change["state"] != "absent_pending_review":
                 continue
             position_id = stable_position_id(TABLE, change["key"])
             absences.append({"positionId": position_id, "delivery": delivery,
@@ -125,13 +129,20 @@ def build_equipment_registry_from_views(views: Sequence[Mapping[str, Any]]) -> d
                            "previous": previous["previous"] if previous else None})
         for position_id in sorted(set(before) & set(after)):
             old, new = before[position_id]["fields"], after[position_id]["fields"]
-            for field in sorted(set(old) & set(new)):
-                if old[field]["raw"] != new[field]["raw"]:
-                    events.append({"type": "value_changed", "positionId": position_id,
-                                   "key": after[position_id]["key"], "field": field,
-                                   "delivery": after_id, "revision": ordered[index]["revision"],
-                                   "before": _observation_brief(old[field]),
-                                   "after": _observation_brief(new[field])})
+            for field in sorted(old.keys() | new.keys()):
+                if field not in old:
+                    kind = "field_added"
+                elif field not in new:
+                    kind = "field_removed"
+                elif old[field]["raw"] != new[field]["raw"]:
+                    kind = "value_changed"
+                else:
+                    continue
+                events.append({"type": kind, "positionId": position_id,
+                               "key": after[position_id]["key"], "field": field,
+                               "delivery": after_id, "revision": ordered[index]["revision"],
+                               "before": _observation_brief(old[field]) if field in old else None,
+                               "after": _observation_brief(new[field]) if field in new else None})
 
     all_ids = sorted({position for snapshot in snapshots.values() for position in snapshot})
     positions: list[dict[str, Any]] = []
@@ -153,15 +164,11 @@ def build_equipment_registry_from_views(views: Sequence[Mapping[str, Any]]) -> d
         })
     positions.sort(key=lambda item: item["key"])
 
-    documents: dict[tuple[str, str], dict[str, Any]] = {}
+    documents: dict[tuple[str, str, str], dict[str, Any]] = {}
     for obs in observations:
-        key = (obs["path"], obs["fileSha256"])
+        key = (obs["path"], obs["fileSha256"], obs["originalRevision"])
         documents[key] = {"path": obs["path"], "sha256": obs["fileSha256"],
                           "originalRevision": obs["originalRevision"]}
-    by_id: dict[tuple[str, str], dict[str, Any]] = {}
-    for obs in observations:
-        name = (obs["positionId"], obs["field"])
-        by_id.setdefault(name, obs)
     first = ordered[0]
     supplier = (first.get("stream") or {}).get("supplier", "unspecified")
     latest_claims = [

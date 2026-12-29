@@ -2,7 +2,9 @@
 
 const pvId = id => document.getElementById(id);
 const pvRu = {
-    Jobs: "Задания", "E16 review and export": "Согласование и экспорт E16",
+    "No confirmation received. Refresh the templates and check the version before retrying.":
+        "Подтверждение не получено. Обновите шаблоны и проверьте версию перед повтором.",
+    Jobs: "Задания", "Review and export agreed data": "Согласование и выгрузка данных",
     "Audit pages": "Страницы аудита", Language: "Язык", "Sign out": "Выйти",
     "EDWall · Audit Server — Extraction preview": "EDWall · Сервер аудита — Предпросмотр извлечения",
     "Back to server": "Назад к серверу",
@@ -23,7 +25,17 @@ const pvRu = {
     "Preview result": "Результат извлечения",
     "Choose a template and a registered original, then preview.":
         "Выберите шаблон и зарегистрированный оригинал, затем запустите предпросмотр.",
-    "Field": "Поле", "Value": "Значение", "Locator": "Локатор",
+    "Field": "Поле", "Value": "Значение", "Source location": "Место в источнике",
+    "Download original": "Скачать оригинал",
+    "Full delivery": "Полная поставка", "Changes": "Изменения",
+    "Check the template, the original and their versions.": "Проверьте шаблон, оригинал и их версии.",
+    "The transfer stopped before completion. Nothing was applied. Send the request again.":
+        "Передача прервалась. Изменения не применены. Повторите отправку.",
+    "Several matches found. Check the layout and review the original manually.":
+        "Найдено несколько совпадений. Проверьте разметку и сверьте оригинал вручную.",
+    "No text layer found. Review the original manually.": "Текстовый слой не найден. Проверьте оригинал вручную.",
+    "Sign in again and check your permissions.": "Войдите заново и проверьте права доступа.",
+    "Check the selected file and refresh the list.": "Проверьте выбранный файл и обновите список.",
     "No templates in this scope": "В этой области шаблонов нет",
     "No deliveries in this scope": "В этой области поставок нет",
     "No originals in this delivery": "В этой поставке нет оригиналов",
@@ -46,8 +58,10 @@ const pvRu = {
     author: "Автор", reviewer: "Рецензент", reader: "Читатель", operator: "Оператор",
 };
 
+let pvRequestId = 0, pvSourceRequest = 0;
 let pvLanguage = "en";
 let pvSession = null;
+const notifySessionChange = guardAuditSession(() => pvSession);
 let pvTemplates = [], pvDeliveries = [], pvSources = [];
 let pvResult = null, pvError = "", pvNoticeText = "", pvNoticeError = false;
 
@@ -64,16 +78,19 @@ function pvSetNotice(text, error = false) {
     pvNoticeText = text;
     pvNoticeError = error;
     const node = pvId("preview-notice");
-    node.textContent = text;
+    node.textContent = pvTr(text);
     node.dataset.error = String(error);
     node.setAttribute("role", error ? "alert" : "status");
 }
 
 async function pvRequest(path, options = {}) {
-    const response = await fetch(path, options);
-    let data = {};
-    try { data = await response.json(); } catch { data = {}; }
+    const response = await auditRequest(path, options);
+    const data = response.ok ? await response.json() : await response.json().catch(() => ({}));
     if (!response.ok) {
+        if (response.status === 401 && pvSession) {
+            pvClearSession();
+            pvSetNotice("Sign in again and check your permissions.", true);
+        }
         const error = new Error(data.error || "REQUEST_FAILED");
         error.status = response.status;
         throw error;
@@ -99,8 +116,7 @@ function pvSelectedTemplate() {
 
 function pvUpdateTemplateSummary() {
     const item = pvSelectedTemplate();
-    pvId("preview-template-summary").textContent = item
-        ? item.id + " @ " + item.version + " · " + item.sha256 + " · " + item.actor + " · " + item.at : "";
+    previewProof("preview-template-summary", item, pvLanguage);
 }
 
 function pvPopulateTemplates(preferred = null) {
@@ -108,7 +124,7 @@ function pvPopulateTemplates(preferred = null) {
     const prior = preferred || (select.selectedOptions[0]?.dataset.key ?? null);
     select.replaceChildren(...pvTemplates.map((item, index) => {
         const option = pvOption(String(index),
-            item.id + " @ " + item.version + " · " + item.sha256.slice(0, 12));
+            previewReference(item, pvLanguage));
         option.dataset.key = item.id + "@" + item.version;
         return option;
     }));
@@ -128,7 +144,7 @@ function pvPopulateDeliveries(preferred = null) {
     const prior = preferred || select.value;
     select.replaceChildren(...pvDeliveries.map(entry => {
         const option = pvOption(String(entry.id),
-            entry.revision + " · " + entry.mode + " · " + entry.supplier + " · #" + entry.id);
+            entry.revision + " · " + pvTr(entry.mode === "full" ? "Full delivery" : "Changes") + " · " + entry.supplier + " · #" + entry.id);
         option.dataset.revision = entry.revision;
         return option;
     }));
@@ -147,8 +163,7 @@ function pvCurrentSource() {
 
 function pvUpdateSourceSummary() {
     const source = pvCurrentSource();
-    pvId("preview-source-summary").textContent = source
-        ? source.originalRevision + " · " + source.path + " · " + source.sha256 : "";
+    previewProof("preview-source-summary", source, pvLanguage);
 }
 
 function pvPopulateSources() {
@@ -156,7 +171,7 @@ function pvPopulateSources() {
     const prior = select.value;
     select.replaceChildren(...pvSources.map(source => {
         const option = pvOption(source.id,
-            source.id + " · " + source.path + " · " + source.sha256.slice(0, 12));
+            source.path + " · " + source.originalRevision);
         return option;
     }));
     if (!pvSources.length) {
@@ -176,8 +191,12 @@ async function pvLoadTemplates(preferred = null) {
 
 async function pvLoadDeliveryDetail(preferredSource = null) {
     const delivery = pvId("preview-delivery").value;
-    if (!delivery) { pvSources = []; pvPopulateSources(); return; }
+    const request = ++pvSourceRequest;
+    pvSources = [];
+    pvPopulateSources();
+    if (!delivery) return;
     const receipt = await pvRequest("/api/sources/" + encodeURIComponent(delivery));
+    if (request !== pvSourceRequest || delivery !== pvId("preview-delivery").value || !pvSession) return;
     pvSources = receipt.sources || [];
     pvPopulateSources();
     if (preferredSource && pvSources.some(source => source.id === preferredSource)) {
@@ -192,48 +211,47 @@ async function pvLoadDeliveries() {
     await pvLoadDeliveryDetail();
 }
 
-function pvSetError(code) {
-    pvError = code || "";
-    pvId("preview-error").hidden = !pvError;
-    pvId("preview-error").textContent = pvError ? pvTr("Extraction refused") + ": " + pvError : "";
-    pvId("preview-result").hidden = !pvResult || Boolean(pvError);
-    pvId("preview-empty").hidden = Boolean(pvResult) && !pvError;
-    if (pvError || !pvResult) {
-        pvId("preview-empty").hidden = false;
-        if (pvError) pvId("preview-empty").textContent = pvTr("Extraction refused") + ".";
-        else pvId("preview-empty").textContent = pvTr("Choose a template and a registered original, then preview.");
-        pvId("preview-result").hidden = true;
+function pvExplain(error) {
+    if (error.message === "TEMPLATE_UNCONFIRMED") return "No confirmation received. Refresh the templates and check the version before retrying.";
+    if (error.message === "INCOMPLETE_UPLOAD") return "The transfer stopped before completion. Nothing was applied. Send the request again.";
+    if (error.status === 401 || error.status === 403) return "Sign in again and check your permissions.";
+    if (/AMBIGUOUS|DUPLICATE_KEY/.test(error.message)) {
+        return "Several matches found. Check the layout and review the original manually.";
     }
+    if (error.message.startsWith("NO_TEXT")) return "No text layer found. Review the original manually.";
+    return "Check the template, the original and their versions.";
 }
 
-function pvCollect(value, name, rows) {
-    if (Array.isArray(value)) {
-        value.forEach((item, index) => pvCollect(item, name + "[" + index + "]", rows));
-        return;
-    }
-    if (!value || typeof value !== "object") return;
-    if (Object.prototype.hasOwnProperty.call(value, "locator")
-        && Object.prototype.hasOwnProperty.call(value, "value")) {
-        rows.push({field: name, value: value.value, locator: value.locator});
-        return;
-    }
-    for (const [key, item] of Object.entries(value)) {
-        if (item && typeof item === "object") pvCollect(item, name ? name + "." + key : key, rows);
-    }
+function pvInvalidate() {
+    pvRequestId++;
+    pvResult = null;
+    pvError = "";
+    pvSetNotice("");
+    pvDrawResult();
+    pvId("preview-run").disabled = !["operator", "reader"].includes(pvSession?.role);
 }
 
 function pvDrawResult() {
-    pvSetError(pvError);
-    if (pvError || !pvResult) return;
+    pvId("preview-error").hidden = !pvError;
+    pvId("preview-error").textContent = pvTr(pvError);
+    if (pvError || !pvResult) {
+        pvId("preview-result").hidden = true;
+        pvId("preview-empty").hidden = Boolean(pvError);
+        pvId("preview-fields").replaceChildren();
+        pvId("preview-download").removeAttribute("href");
+        pvId("preview-summary").replaceChildren();
+        pvId("preview-version").textContent = "";
+        return;
+    }
     const result = pvResult;
     const template = result.template || {};
-    pvId("preview-version").textContent = (template.id || "") + " @ " + (template.version || "");
+    pvId("preview-version").textContent = previewReference(template, pvLanguage);
     const summary = pvId("preview-summary");
     summary.replaceChildren();
     for (const [label, value] of [
-        [pvTr("Template version"), (template.id || "") + " @ " + (template.version || "")],
+        [pvTr("Template version"), previewReference(template, pvLanguage)],
         [pvTr("Template SHA-256"), template.sha256 || ""],
-        [pvTr("Document kind"), result.documentKind || ""],
+        [pvTr("Document kind"), previewName(result.documentKind, pvLanguage) || ""],
         [pvTr("Delivery"), result.deliveryId == null ? "" : String(result.deliveryId)],
         [pvTr("Original path"), result.source?.path || ""],
     ]) {
@@ -241,26 +259,9 @@ function pvDrawResult() {
         const dd = document.createElement("dd"); dd.textContent = value;
         summary.append(dt, dd);
     }
-    const rows = [];
-    pvCollect(result.records || [], "records", rows);
-    for (const [key, value] of Object.entries(result)) {
-        if (!["records", "template", "source", "documentKind", "deliveryId"].includes(key)
-            && value && typeof value === "object") pvCollect(value, key, rows);
-    }
-    const body = pvId("preview-fields");
-    body.replaceChildren();
-    for (const row of rows) {
-        const tr = document.createElement("tr");
-        for (const value of [row.field, row.value === null ? "null" : String(row.value), row.locator]) {
-            const td = document.createElement("td"); td.textContent = value; tr.append(td);
-        }
-        body.append(tr);
-    }
-    if (!rows.length) {
-        const tr = document.createElement("tr");
-        const td = document.createElement("td"); td.colSpan = 3;
-        td.textContent = pvTr("No fields were extracted."); tr.append(td); body.append(tr);
-    }
+    pvId("preview-download").href = "/api/sources/" + result.deliveryId + "/original?source=" +
+        encodeURIComponent(result.source.id);
+    renderPreviewFields(result, pvLanguage, pvSession?.role === "operator");
     pvId("preview-empty").hidden = true;
     pvId("preview-result").hidden = false;
 }
@@ -272,7 +273,7 @@ function pvApplyLanguage() {
     for (const node of document.querySelectorAll("[data-i-aria]")) node.setAttribute("aria-label", pvTr(node.dataset.iAria));
     appearanceLabels();
     if (pvSession) pvId("preview-context").textContent =
-        [pvSession.project, pvSession.scope, pvSession.name, pvTr(pvSession.role)].join(" · ");
+        auditIdentity(pvSession, pvTr(pvSession.role));
     pvPopulateTemplates();
     pvPopulateDeliveries();
     pvPopulateSources();
@@ -290,29 +291,57 @@ async function pvRun() {
     const delivery = pvId("preview-delivery").value;
     const source = pvId("preview-source").value;
     if (!template || !delivery || !source) {
-        pvSetNotice(pvTr("Select a template, delivery and original first."), true);
+        pvSetNotice("Select a template, delivery and original first.", true);
         return;
     }
-    pvError = "";
-    pvResult = null;
-    pvDrawResult();
+    pvInvalidate();
+    const request = pvRequestId;
+    pvSetNotice("Loading...");
     pvId("preview-run").disabled = true;
     try {
-        pvResult = await pvPost("/api/templates/extract", {
+        const result = await pvPost("/api/templates/extract", {
             delivery: Number(delivery), source, template: template.id, version: template.version,
         });
-        pvError = "";
-        pvSetNotice(pvTr("Preview ready"));
+        if (request !== pvRequestId) return;
+        if (result.template?.sha256 !== pvSelectedTemplate()?.sha256 ||
+            result.source?.sha256 !== pvCurrentSource()?.sha256 || result.source?.id !== source ||
+            String(result.deliveryId) !== delivery) throw new Error();
+        pvResult = result;
+        pvSetNotice("Preview ready");
     } catch (error) {
-        pvError = error.message;
-        pvSetNotice(error.message, true);
+        if (request !== pvRequestId) return;
+        pvError = pvExplain(error);
+        pvSetNotice("Extraction refused", true);
     } finally {
-        pvId("preview-run").disabled = false;
-        pvDrawResult();
+        if (request === pvRequestId) {
+            pvId("preview-run").disabled = false;
+            pvDrawResult();
+        }
     }
 }
 
+function pvClearSession() {
+    pvSession = null;
+    pvSourceRequest++;
+    pvInvalidate();
+    pvTemplates = pvDeliveries = pvSources = [];
+    pvId("preview-template-file").value = "";
+    for (const id of ["preview-template","preview-delivery","preview-source","preview-template-summary",
+                      "preview-source-summary","preview-context"]) pvId(id).replaceChildren();
+    pvId("preview-logout").hidden = true;
+    pvId("preview-signin").hidden = false;
+    pvId("preview-app").hidden = true;
+}
+
 function pvBind() {
+    pvId("preview-download").onclick = async event => {
+        event.preventDefault();
+        try { await auditDownload(event.currentTarget); }
+        catch(error) {
+            if (error.status === 401) pvClearSession();
+            pvSetNotice(pvExplain(error),true);
+        }
+    };
     pvId("preview-language").onchange = () => {
         pvLanguage = pvId("preview-language").value === "ru" ? "ru" : "en";
         pvWritePref("auditLanguage", pvLanguage);
@@ -320,45 +349,46 @@ function pvBind() {
     };
     pvId("preview-logout").onclick = async () => {
         try { await pvPost("/api/logout", {}); } catch {}
-        pvSession = null;
-        pvTemplates = pvDeliveries = pvSources = [];
-        pvResult = null; pvError = "";
-        pvId("preview-logout").hidden = true;
-        pvId("preview-signin").hidden = false;
-        pvId("preview-app").hidden = true;
-        pvId("preview-context").textContent = "";
+        notifySessionChange();
+        pvClearSession();
         pvSetNotice("");
     };
-    pvId("preview-template").onchange = () => { pvUpdateTemplateSummary(); pvSetError(""); pvResult = null; pvDrawResult(); };
-    pvId("preview-source").onchange = () => { pvUpdateSourceSummary(); };
+    pvId("preview-template").onchange = () => { pvUpdateTemplateSummary(); pvInvalidate(); };
+    pvId("preview-source").onchange = () => { pvUpdateSourceSummary(); pvInvalidate(); };
     pvId("preview-delivery").onchange = async () => {
-        try { await pvLoadDeliveryDetail(); pvSetError(""); pvResult = null; pvDrawResult(); }
-        catch (error) { pvSetNotice(error.message, true); }
+        pvInvalidate();
+        try { await pvLoadDeliveryDetail(); }
+        catch (error) { pvSetNotice(pvExplain(error), true); }
     };
     pvId("preview-template-refresh").onclick = async () => {
-        try { await pvLoadTemplates(); pvSetNotice(""); }
-        catch (error) { pvSetNotice(error.message, true); }
+        pvInvalidate();
+        try { await pvLoadTemplates(); pvInvalidate(); }
+        catch (error) { pvSetNotice(pvExplain(error), true); }
     };
     pvId("preview-refresh").onclick = async () => {
-        try { await pvLoadDeliveries(); pvSetNotice(""); }
-        catch (error) { pvSetNotice(error.message, true); }
+        pvInvalidate();
+        try { await pvLoadDeliveries(); pvInvalidate(); }
+        catch (error) { pvSetNotice(pvExplain(error), true); }
     };
     pvId("preview-run").onclick = pvRun;
     pvId("preview-upload-form").onsubmit = async event => {
         event.preventDefault();
         const file = pvId("preview-template-file").files[0];
-        if (!file) { pvSetNotice(pvTr("Choose a template JSON file."), true); return; }
+        if (!file) { pvSetNotice("Choose a template JSON file.", true); return; }
         let template;
         try { template = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
-        catch (error) { pvSetNotice(pvTr("Invalid template JSON") + ": " + error.message, true); return; }
+        catch (error) { pvSetNotice("Invalid template JSON", true); return; }
         pvId("preview-template-upload").disabled = true;
         try {
-            const receipt = await pvPost("/api/templates", {template});
-            pvSetNotice(receipt.created ? pvTr("Template registered") : pvTr("Template already present"));
+            const receipt = await pvPost("/api/templates", {template}).catch(error => {
+                if (error.status) throw error;
+                throw new Error("TEMPLATE_UNCONFIRMED");
+            });
+            pvSetNotice(receipt.created ? "Template registered" : "Template already present");
             await pvLoadTemplates(template.id + "@" + template.version);
             pvResult = null; pvError = ""; pvDrawResult();
         } catch (error) {
-            pvSetNotice(error.message, true);
+            pvSetNotice(pvExplain(error), true);
         } finally {
             pvId("preview-template-upload").disabled = false;
         }
@@ -376,16 +406,18 @@ async function pvBoot() {
     pvId("preview-language").value = pvLanguage;
     pvApplyLanguage();
     pvBind();
-    pvSetNotice(pvTr("Loading..."));
+    pvSetNotice("Loading...");
     try { pvSession = await pvRequest("/api/me"); }
     catch (error) {
         pvId("preview-signin").hidden = false;
         pvId("preview-app").hidden = true;
         pvId("preview-logout").hidden = true;
-        pvSetNotice(error.message, true);
+        pvSetNotice(pvExplain(error), true);
         return;
     }
     pvSetNotice("");
+    if (pvSession.role === "supplier") return location.replace("/?lang=" + pvLanguage);
+    document.getElementById("agreed-link").hidden = pvSession.role === "operator";
     pvId("preview-signin").hidden = true;
     pvId("preview-app").hidden = false;
     pvId("preview-logout").hidden = false;
@@ -400,7 +432,7 @@ async function pvBoot() {
             : "Signed in as reviewer — extraction preview requires reader or operator.");
     }
     pvId("preview-context").textContent =
-        [pvSession.project, pvSession.scope, pvSession.name, pvTr(pvSession.role)].join(" · ");
+        auditIdentity(pvSession, pvTr(pvSession.role));
     try {
         await pvLoadTemplates();
         if (canExtract) {
@@ -412,7 +444,7 @@ async function pvBoot() {
         }
         pvDrawResult();
     } catch (error) {
-        pvSetNotice(error.message, true);
+        pvSetNotice(pvExplain(error), true);
     }
 }
 

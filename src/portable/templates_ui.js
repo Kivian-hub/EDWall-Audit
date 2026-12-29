@@ -13,6 +13,10 @@ const portablePreviewWords = {
     templateRegistered: ["Template registered", "Шаблон зарегистрирован"],
     templateAlready: ["Template already registered", "Шаблон уже зарегистрирован"],
     invalidTemplateJson: ["Invalid template JSON", "Некорректный JSON шаблона"],
+    invalidTemplate: ["Check the template type, version, field names and paths.",
+        "Проверьте тип и версию шаблона, названия полей и пути к данным."],
+    invalidSource: ["Check the original document type and the paths in the template.",
+        "Проверьте вид исходного документа и пути к данным в шаблоне."],
     chooseTemplateFile: ["Choose a template JSON file.", "Выберите JSON-файл шаблона."],
     templateFileTooLarge: ["Template file exceeds 1 MiB", "Файл шаблона больше 1 МиБ"],
     previewNoTemplates: ["No templates loaded", "Шаблоны не загружены"],
@@ -52,28 +56,16 @@ function portablePreviewSummary(definition, value) {
     return [dt, dd];
 }
 
-function collectPortablePreview(value, name, rows) {
-    if (Array.isArray(value)) {
-        value.forEach((item, index) => collectPortablePreview(item, name + "[" + index + "]", rows));
-        return;
-    }
-    if (!value || typeof value !== "object") return;
-    if (Object.hasOwn(value, "locator") && Object.hasOwn(value, "value")) {
-        rows.push({field: name, value: value.value, locator: value.locator});
-        return;
-    }
-    for (const [key, item] of Object.entries(value)) {
-        if (item && typeof item === "object") collectPortablePreview(item, name ? name + "." + key : key, rows);
-    }
-}
+let portablePreviewRequest = 0;
 
 function drawPortablePreviewResult() {
     const error = byId("preview-error");
     error.hidden = !portablePreviewError;
-    error.textContent = portablePreviewError ? portablePreviewWord("previewRefused") + ": " + portablePreviewError : "";
+    error.textContent = portablePreviewError ? portablePreviewWord("previewRefused") + " · " + text(portablePreviewError) : "";
     const empty = byId("preview-empty");
     const panel = byId("preview-result");
     if (!portablePreviewResult || portablePreviewError) {
+        byId("preview-fields").replaceChildren();
         panel.hidden = true;
         empty.hidden = false;
         empty.textContent = portablePreviewError
@@ -83,42 +75,18 @@ function drawPortablePreviewResult() {
     }
     const result = portablePreviewResult;
     const template = result.template || {};
-    byId("preview-version").textContent = (template.id || "") + " @ " + (template.version || "");
+    byId("preview-version").textContent = previewReference(template, byId("lang").value);
     const summary = byId("preview-summary");
     summary.replaceChildren(
         ...portablePreviewSummary(portablePreviewWord("templateVersion"),
-            (template.id || "") + " @ " + (template.version || "")),
+            previewReference(template, byId("lang").value)),
         ...portablePreviewSummary(portablePreviewWord("templateHash"), template.sha256 || ""),
-        ...portablePreviewSummary(portablePreviewWord("documentKind"), result.documentKind || ""),
+        ...portablePreviewSummary(portablePreviewWord("documentKind"), previewName(result.documentKind, byId("lang").value) || ""),
         ...portablePreviewSummary(portablePreviewWord("delivery"),
             result.deliveryId == null ? "" : String(result.deliveryId)),
         ...portablePreviewSummary(portablePreviewWord("originalPath"), result.source?.path || ""),
     );
-    const rows = [];
-    collectPortablePreview(result.records || [], "records", rows);
-    for (const [key, value] of Object.entries(result)) {
-        if (!["records", "template", "source", "documentKind", "deliveryId"].includes(key)
-            && value && typeof value === "object") collectPortablePreview(value, key, rows);
-    }
-    const body = byId("preview-fields");
-    body.replaceChildren();
-    for (const row of rows) {
-        const tr = document.createElement("tr");
-        for (const value of [row.field, row.value === null ? "null" : String(row.value), row.locator]) {
-            const td = document.createElement("td");
-            td.textContent = value;
-            tr.append(td);
-        }
-        body.append(tr);
-    }
-    if (!rows.length) {
-        const tr = document.createElement("tr");
-        const td = document.createElement("td");
-        td.colSpan = 3;
-        td.textContent = portablePreviewWord("noFields");
-        tr.append(td);
-        body.append(tr);
-    }
+    renderPreviewFields(result, byId("lang").value, true);
     empty.hidden = true;
     panel.hidden = false;
 }
@@ -133,7 +101,7 @@ function drawPortablePreview() {
     for (const item of catalog) {
         const option = document.createElement("option");
         option.value = portablePreviewKey(item);
-        option.textContent = item.id + " @ " + item.version + " · " + item.sha256.slice(0, 12);
+        option.textContent = previewReference(item, byId("lang").value);
         option.dataset.version = item.version;
         templateSelect.append(option);
     }
@@ -148,8 +116,7 @@ function drawPortablePreview() {
         templateSelect.value = portablePreviewTemplateKey;
     }
     const chosenTemplate = catalog.find(item => portablePreviewKey(item) === portablePreviewTemplateKey);
-    byId("preview-template-summary").textContent = chosenTemplate
-        ? chosenTemplate.id + " @ " + chosenTemplate.version + " · " + chosenTemplate.sha256 : "";
+    previewProof("preview-template-summary", chosenTemplate, byId("lang").value);
 
     const deliveries = [...portableSources.deliveries].reverse();
     const deliverySelect = byId("preview-delivery");
@@ -161,7 +128,8 @@ function drawPortablePreview() {
     for (const row of deliveries) {
         const option = document.createElement("option");
         option.value = String(row.id);
-        option.textContent = row.revision + " · " + row.mode + " · " + row.sha256.slice(0, 12);
+        const mode = portableDeliveryMode(row.mode);
+        option.textContent = row.revision + " · " + mode + " · № " + row.id;
         option.dataset.revision = row.revision;
         deliverySelect.append(option);
     }
@@ -185,7 +153,7 @@ function drawPortablePreview() {
     for (const source of sources) {
         const option = document.createElement("option");
         option.value = source.id;
-        option.textContent = source.id + " · " + source.path + " · " + source.sha256.slice(0, 12);
+        option.textContent = source.path + " · " + source.originalRevision;
         originalSelect.append(option);
     }
     if (!sources.length) {
@@ -199,22 +167,28 @@ function drawPortablePreview() {
         originalSelect.value = portablePreviewOriginalId;
     }
     const source = sources.find(item => item.id === portablePreviewOriginalId);
-    byId("preview-source-summary").textContent = source
-        ? source.originalRevision + " · " + source.path + " · " + source.sha256 : "";
+    if (portablePreviewResult && (portablePreviewResult.source?.sha256 !== source?.sha256 ||
+        String(portablePreviewResult.deliveryId) !== String(portablePreviewDeliveryId) ||
+        portablePreviewResult.template?.sha256 !== chosenTemplate?.sha256)) {
+        portablePreviewResult = null;
+        portablePreviewNotice = null;
+    }
+    previewProof("preview-source-summary", source, byId("lang").value);
     byId("preview-run").disabled = !(chosenTemplate && receipt && source);
     status("preview-status", portablePreviewNotice);
     drawPortablePreviewResult();
 }
 
 async function previewTemplateUpload() {
+    const step = "previewRegisterTemplate";
     const file = byId("preview-template-file").files[0];
     if (!file) {
-        portablePreviewNotice = {text: portablePreviewWord("chooseTemplateFile"), tone: "error"};
+        portablePreviewNotice = {text: "chooseTemplateFile", step, tone: "error"};
         drawPortablePreview();
         return;
     }
     if (file.size > templateFileLimit) {
-        portablePreviewNotice = {text: portablePreviewWord("templateFileTooLarge"), tone: "error"};
+        portablePreviewNotice = {text: "templateFileTooLarge", step, tone: "error"};
         drawPortablePreview();
         return;
     }
@@ -222,32 +196,39 @@ async function previewTemplateUpload() {
         let template;
         try { template = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
         catch (error) {
-            portablePreviewNotice = {text: portablePreviewWord("invalidTemplateJson") + ": " + error.message, tone: "error"};
+            if (file !== byId("preview-template-file").files[0]) return;
+            portablePreviewNotice = {text: "invalidTemplateJson", step, tone: "error"};
             drawPortablePreview();
             return;
         }
+        if (file !== byId("preview-template-file").files[0]) return;
         const receipt = await portableTemplates.register(template, "portable");
+        if (file !== byId("preview-template-file").files[0]) return;
+        portablePreviewRequest++;
         portablePreviewTemplateKey = portablePreviewKey(template);
         portablePreviewResult = null;
         portablePreviewError = "";
-        portablePreviewNotice = {text: portablePreviewWord(receipt.created ? "templateRegistered" : "templateAlready"), tone: "ok"};
+        portablePreviewNotice = {text: receipt.created ? "templateRegistered" : "templateAlready", tone: "ok"};
     } catch (error) {
-        portablePreviewNotice = {text: error.message, tone: "error"};
+        if (file !== byId("preview-template-file").files[0]) return;
+        portablePreviewNotice = {text: "invalidTemplate", step, tone: "error"};
     }
     drawPortablePreview();
 }
 
 async function runPortablePreview() {
+    const request = ++portablePreviewRequest;
     const item = portableTemplates.catalog().find(entry => portablePreviewKey(entry) === portablePreviewTemplateKey);
     const receipt = portablePreviewReceipt();
     const source = receipt ? receipt.sources.find(entry => entry.id === portablePreviewOriginalId) : null;
     if (!item || !receipt || !source) {
-        portablePreviewNotice = {text: portablePreviewWord("previewSelectMissing"), tone: "error"};
+        portablePreviewNotice = {text: "previewSelectMissing", step: "previewRun", tone: "error"};
         drawPortablePreview();
         return;
     }
     portablePreviewResult = null;
     portablePreviewError = "";
+    drawPortablePreviewResult();
     try {
         const bytes = portableSources.originals.get(source.sha256);
         if (!bytes) templateFail("ORIGINAL_NOT_FOUND", source.id, "original bytes are not loaded");
@@ -260,31 +241,45 @@ async function runPortablePreview() {
         catch (error) { templateFail("INVALID_JSON", "", error.message); }
         const stored = portableTemplates.get(item.id, item.version).template;
         const result = await extractJson(documentData, stored, source.path);
+        if (request !== portablePreviewRequest) return;
         result.source = source;
         result.deliveryId = receipt.id;
         portablePreviewResult = result;
-        portablePreviewNotice = {text: portablePreviewWord("previewReady"), tone: "ok"};
+        portablePreviewNotice = {text: "previewReady", tone: "ok"};
     } catch (error) {
-        portablePreviewError = error.message;
-        portablePreviewNotice = {text: error.message, tone: "error"};
+        if (request !== portablePreviewRequest) return;
+        portablePreviewError = "invalidSource";
+        portablePreviewNotice = {text: portablePreviewError, step: "previewRun", tone: "error"};
     }
     drawPortablePreview();
 }
 
 function initializePortableTemplates() {
+    for (const key of ["previewReady", "templateRegistered", "templateAlready", "invalidSource",
+        "invalidTemplateJson", "invalidTemplate", "chooseTemplateFile", "templateFileTooLarge", "previewSelectMissing"]) {
+        [en[key], ru[key]] = portablePreviewWords[key];
+    }
+    byId("preview-template-file").onchange = () => {
+        if (portablePreviewNotice?.step !== "previewRegisterTemplate") return;
+        portablePreviewNotice = null;
+        drawPortablePreview();
+    };
     byId("preview-template").onchange = event => {
         portablePreviewTemplateKey = event.target.value;
+        portablePreviewRequest++;
         portablePreviewResult = null; portablePreviewError = ""; portablePreviewNotice = null;
         drawPortablePreview();
     };
     byId("preview-delivery").onchange = event => {
         portablePreviewDeliveryId = event.target.value;
         portablePreviewOriginalId = null;
+        portablePreviewRequest++;
         portablePreviewResult = null; portablePreviewError = ""; portablePreviewNotice = null;
         drawPortablePreview();
     };
     byId("preview-original").onchange = event => {
         portablePreviewOriginalId = event.target.value;
+        portablePreviewRequest++;
         portablePreviewResult = null; portablePreviewError = ""; portablePreviewNotice = null;
         drawPortablePreview();
     };

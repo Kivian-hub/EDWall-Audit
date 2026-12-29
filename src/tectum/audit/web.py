@@ -1,6 +1,9 @@
-"""Serve the AU-3 workspace over loopback with named local accounts."""
+"""Serve the Audit workspace over loopback with named local accounts."""
 
 import argparse
+import errno
+import socket
+import sys
 from base64 import b64decode
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
@@ -15,11 +18,14 @@ import re
 from secrets import token_bytes, token_urlsafe
 import sqlite3
 from tempfile import TemporaryDirectory
-from threading import Lock
+from threading import Lock, Thread
 from time import monotonic
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from . import exchange_register, review_support
+from .exchange import ExchangeError
 from .e16_review import E16Register
+from .issue_register import IssueRegister
 from .server import ARTIFACTS, AuditServer, encode
 from .source_adapters import SourceAdapters
 from .sources import SourceRegistry, descriptor
@@ -27,7 +33,7 @@ from .templates import TemplateRegistry, extract_registered_original
 from .windows_names import is_reserved_name
 
 
-ROLES = ("author", "reviewer", "reader", "operator")
+ROLES = ("author", "reviewer", "reader", "operator", "supplier")
 COOKIE = "audit_session"
 SESSION_SECONDS = 3600
 MAX_BODY = 16 * 1024 * 1024
@@ -44,14 +50,16 @@ class Refused(Exception):
 
 
 class Workspace:
-    def __init__(self, database, project, scope, *, training_e16=False, expected_manifest_sha256=None):
+    def __init__(self, database, project, scope, *, training_e16=False, expected_manifest_sha256=None,
+                 inspection_policy=None):
         self.store = AuditServer(database)
         self.e16 = E16Register(self.store, project, scope, training=training_e16,
-                               expected_manifest_sha256=expected_manifest_sha256)
+                               expected_manifest_sha256=expected_manifest_sha256, inspection_policy=inspection_policy)
         self.sources = SourceRegistry(database)
         self.templates = TemplateRegistry(database, project=project, scope=scope)
         self.adapters = SourceAdapters()
         self.project, self.scope = project, scope
+        self.exchange = exchange_register.ExchangeRegister(self.store, project, scope, training_e16)
         self.sessions = {}
         self.tasks = {}
         self.lock = Lock()
@@ -68,6 +76,30 @@ class Workspace:
             configured = db.execute("SELECT project,scope FROM web_workspace").fetchone()
             if tuple(configured) != (project, scope):
                 raise ValueError("WORKSPACE_MISMATCH")
+            # A local server hosts a single organization. A second installation
+            # may use the same project and scope, but must have its own database.
+            db.execute("""CREATE TABLE IF NOT EXISTS web_organization (
+                singleton INTEGER PRIMARY KEY CHECK(singleton=1), organization TEXT NOT NULL
+            )""")
+            bound = db.execute("SELECT organization FROM web_organization").fetchone()
+            requested = (json.loads(inspection_policy)["organization"] if inspection_policy else None)
+            exchange_register.initialize(db)
+            if not bound:
+                # Upgrade only from an unambiguous history. Never relabel a prior
+                # release or mix unaddressed records into an addressed workspace.
+                previous = {json.loads(row[0]).get("inspection", {}).get("organization")
+                            for row in db.execute("SELECT record FROM e16_review")}
+                if db.execute("SELECT 1 FROM exchange_receipt LIMIT 1").fetchone():
+                    previous.add(None)
+                if previous and previous != {requested}:
+                    raise ValueError("ORGANIZATION_MISMATCH")
+                if requested:
+                    db.execute("INSERT INTO web_organization VALUES (1,?)", (requested,))
+            elif bound[0] != requested:
+                raise ValueError("ORGANIZATION_MISMATCH")
+            review_support.initialize(db)
+
+        self.issues = IssueRegister(self.store, project, scope)
 
     def account(self, name, role, scope, password):
         if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", name) or role not in ROLES or not scope.strip():
@@ -100,7 +132,7 @@ class Workspace:
         with self.lock:
             current = monotonic()
             self.sessions = {key: item for key, item in self.sessions.items() if item[2] > current}
-            self.sessions[token] = (name, account["salt"], current + SESSION_SECONDS)
+            self.sessions[token] = (name, account["salt"], current + SESSION_SECONDS, token_urlsafe(16))
         return token
 
     def identity(self, token, role=None):
@@ -113,13 +145,20 @@ class Workspace:
             raise Refused(401, "SIGN_IN_REQUIRED")
         if account["scope"] != self.scope or role and account["role"] != role:
             raise Refused(403, "ACCESS_DENIED")
+        # A non-secret page identifier, independent of the authentication cookie.
+        # Recreating an account or opening another session invalidates old tabs.
+        account["view"] = session[3]
         return account
 
     def jobs(self):
         with self.store.db() as db:
-            return [dict(row) for row in db.execute(
+            jobs = [dict(row) for row in db.execute(
                 """SELECT id,profile_id,profile_revision,actor,state,revision FROM job
                    WHERE scope=? ORDER BY rowid DESC LIMIT 100""", (self.scope,))]
+            for job in jobs:
+                if job["state"] == "running":
+                    self.store.check_interruption(db, job)
+            return jobs
 
     def search(self, query, *, include_jobs=True, include_sources=False):
         """Search in-scope jobs, report contribution keys and role-visible source deliveries."""
@@ -193,11 +232,14 @@ class Workspace:
                 raise Refused(409, "WORK_QUEUE_FULL")
             self.tasks[job_id] = self.worker.submit(self.run_job, job_id, account["name"], account["salt"])
 
+    def author_permission(self, name, salt):
+        def allowed(db):
+            return db.execute("SELECT 1 FROM web_account WHERE name=? AND role='author' AND scope=? AND salt=?",
+                              (name, self.scope, salt)).fetchone() is not None
+        return allowed
+
     def run_job(self, job_id, name, salt):
-        account = self.get_account(name)
-        if not account or account["role"] != "author" or account["scope"] != self.scope or account["salt"] != salt:
-            return
-        self.store.work_one(actor=name, job_id=job_id)
+        self.store.work_one(actor=name, job_id=job_id, authorize=self.author_permission(name, salt))
 
     def enqueue(self, payload, account):
         with TemporaryDirectory(dir=self.store.path.parent, prefix=".audit-upload-") as directory:
@@ -223,7 +265,9 @@ class Workspace:
             paths = [upload(file, i, {".csv", ".xlsx"}) for i, file in enumerate(right, 1)]
             comparison = upload(payload["compare"], -1, {".csv"}) if payload.get("compare") else None
             return self.store.enqueue(payload["profileId"], payload["revision"], source, paths,
-                                      actor=account["name"], scope=self.scope, as_of=payload["asOf"], compare=comparison)
+                                      actor=account["name"], scope=self.scope, as_of=payload["asOf"], compare=comparison,
+                                      idempotency_key=payload.get("idempotencyKey"),
+                                      authorize=self.author_permission(account["name"], account["salt"]))
 
     def register_sources(self, payload, account):
         raw = b64decode(payload["descriptor"], validate=True)
@@ -272,10 +316,48 @@ class Handler(BaseHTTPRequestHandler):
                          "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         for name, value in headers.items():
             self.send_header(name.replace("_", "-"), value)
-        self.end_headers()
-        self.wfile.write(content)
+        try:
+            self.end_headers()
+            self.wfile.write(content)
+        except (ConnectionError, TimeoutError):
+            # The command may already be committed. Never send a second HTTP
+            # response or include a URL, account or local stack in the log.
+            self.close_connection = True
+            self.log_message("Audit connection | Reply interrupted. Ответ прерван.")
+
+    def log_request(self, code="-", size="-"):
+        # The default logger includes URLs, which can contain search terms and source IDs.
+        self.log_message("Audit request | %s", code)
 
     def reply(self, value, status=200, **headers):
+        if status in (401, 403):
+            # Use fixed descriptions. Never include an account, path parameter, query or uploaded text.
+            section = self.path.partition("?")[0].split("/", 3)
+            area = {"issues": "Issues", "jobs": "Jobs", "templates": "Templates", "profiles": "Profiles",
+                    "sources": "Sources", "search": "Search", "e16": "Review",
+                    "inbound": "Incoming packages", "outbound": "Outgoing packages"}.get(
+                        section[2] if len(section) > 2 else "", "Session")
+            reason = {401: "Sign-in required", 403: "Account permissions or scope"}[status]
+            if value.get("error") == "INVALID_LOGIN":
+                reason = "Sign-in failed"
+            elif value.get("error") == "E16_SELF_REVIEW":
+                reason = "Independent reviewer required"
+            elif not getattr(self, "_origin_checked", False):
+                reason = "Request origin not allowed"
+            self.log_message("Audit access | %s | %s", area, reason)
+        if status >= 400 and (self.path == "/api/e16" or self.path.startswith("/api/e16/")):
+            step, reason = review_support.classify(
+                self.command, self.path, status, value.get("error"), proof=self.headers.get("Audit-Action") == "proof")
+            try:
+                reference = review_support.record(self.server.workspace.store.path, step, reason)
+            except (OSError, sqlite3.Error):
+                reference = None
+            if reference:
+                headers["Audit_Reference"] = reference
+                self.log_message("Audit review | %s | %s | %s", reference, review_support.STEPS[step][0],
+                                 self.responses[status][0])
+            else:
+                self.log_message("Audit review | Local journal unavailable")
         self.send(status, encode(value).encode("utf-8"), **headers)
 
     def token(self):
@@ -285,14 +367,34 @@ class Handler(BaseHTTPRequestHandler):
             return ""
         return cookie.value if cookie else ""
 
-    def payload(self):
-        size = int(self.headers.get("Content-Length", "0"))
+    def read_upload(self, *, optional=False):
+        lengths = self.headers.get_all("Content-Length", ["0"])
+        if len(lengths) != 1 or self.headers.get("Transfer-Encoding"):
+            raise Refused(400, "INVALID_BODY_SIZE")
+        size = int(lengths[0])
+        if not size and optional:
+            return b""
         if not 0 < size <= MAX_BODY:
             raise Refused(413, "INVALID_BODY_SIZE")
-        if self.headers.get_content_type() != "application/json":
+        if not optional and self.headers.get_content_type() != "application/json":
             raise Refused(415, "JSON_REQUIRED")
         self._body_read = True
-        result = json.loads(self.rfile.read(size))
+        try:
+            raw = self.rfile.read(size)
+        except (ConnectionError, TimeoutError):
+            raise Refused(400, "INCOMPLETE_UPLOAD") from None
+        # A complete JSON object can be a prefix of an interrupted upload.
+        # Do not run a command unless the declared transfer actually finished.
+        if len(raw) != size:
+            raise Refused(400, "INCOMPLETE_UPLOAD")
+        return raw
+
+    def payload(self):
+        data = self.read_upload()
+        # Permission may have changed while receiving a large command.
+        if self.path != "/api/login":
+            self.server.workspace.identity(self.token())
+        result = json.loads(data)
         if not isinstance(result, dict):
             raise ValueError("JSON_OBJECT_REQUIRED")
         return result
@@ -307,12 +409,19 @@ class Handler(BaseHTTPRequestHandler):
         self._origin_checked = True
         route = self.path
         assets = {"/": ("index.html", "text/html"), "/preview": ("preview.html", "text/html"),
+                  "/review": ("e16.html", "text/html"), "/review.js": ("e16.js", "text/javascript"),
+                  "/review_details.js": ("review_details.js", "text/javascript"),
                   "/e16": ("e16.html", "text/html"), "/e16.js": ("e16.js", "text/javascript"),
                   "/preview.html": ("preview.html", "text/html"),
+                  "/issues.js": ("issues.js", "text/javascript"),
+                  "/exchange.js": ("exchange.js", "text/javascript"),
                   "/app.js": ("app.js", "text/javascript"),
+                  "/review_export.js": ("review_export.js", "text/javascript"),
                   "/preview.js": ("preview.js", "text/javascript"),
+                  "/preview_fields.js": ("preview_fields.js", "text/javascript"),
                   "/appearance.css": ("appearance.css", "text/css"),
                   "/appearance.js": ("appearance.js", "text/javascript"),
+                  "/session_guard.js": ("session_guard.js", "text/javascript"),
                   "/atlas.css": ("atlas.css", "text/css"), "/app.css": ("app.css", "text/css"),
                   "/preview.css": ("preview.css", "text/css"),
                   "/sources.js": ("sources.js", "text/javascript")}
@@ -330,13 +439,29 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply({}, Set_Cookie=f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={SESSION_SECONDS}")
         token = self.token()
         if post and route == "/api/logout":
+            self.read_upload(optional=True)
             with workspace.lock:
+                # The cookie is shared across tabs. Only sign out the session seen
+                # by the caller. Clients without a browser view still use the cookie.
+                views = self.headers.get_all("Audit-View")
+                current = workspace.sessions.get(token)
+                if views and (not current or views != [current[3]]):
+                    raise Refused(401, "SIGN_IN_REQUIRED")
                 workspace.sessions.pop(token, None)
             return self.reply({}, Set_Cookie=f"{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
         account = workspace.identity(token)
+        if self.headers.get_all("Audit-View", [account["view"]]) != [account["view"]]:
+            raise Refused(401, "SIGN_IN_REQUIRED")
         if not post and route == "/api/me":
             return self.reply({"name": account["name"], "role": account["role"],
-                               "project": workspace.project, "scope": workspace.scope})
+                               "project": workspace.project, "scope": workspace.scope}, Audit_View=account["view"])
+        if route == "/api/issues":
+            try:
+                return self.reply(workspace.issues.access(account, self.payload() if post else None))
+            except PermissionError:
+                raise Refused(403, "ACCESS_DENIED") from None
+        if account["role"] == "supplier":
+            raise Refused(403, "ACCESS_DENIED")
         parsed_route = urlsplit(route)
         if not post and parsed_route.path == "/api/search":
             query = parse_qs(parsed_route.query).get("q", [""])[0]
@@ -352,6 +477,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.dispatch_templates(workspace, account, post)
         if account["role"] == "operator":
             raise Refused(403, "ACCESS_DENIED")
+        exchange = re.fullmatch(r"/api/(inbound|outbound)(/preview)?", parsed_route.path)
+        if exchange:
+            return self.dispatch_exchange(workspace, account, post, exchange, parsed_route.query)
         if route == "/api/e16" or route.startswith("/api/e16/"):
             return self.dispatch_e16(workspace, account, post)
         if not post and route == "/api/jobs":
@@ -372,9 +500,12 @@ class Handler(BaseHTTPRequestHandler):
             workspace.identity(token, "author")
             workspace.job(job_id, account, owner=True)
             if action == "start":
+                self.read_upload(optional=True)
+                workspace.identity(token, "author")
                 workspace.start(job_id, account)
             elif action == "cancel":
-                workspace.store.cancel(job_id, actor=account["name"])
+                payload = self.payload() if self.headers.get("Content-Length", "0") != "0" else {}
+                workspace.store.cancel(job_id, actor=account["name"], expected=payload.get("expected"))
             elif action == "uncancel":
                 body = self.payload()
                 workspace.store.uncancel(job_id, expected=body["expected"], actor=account["name"])
@@ -424,7 +555,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(registry.get(key))
         if not post and action == "archive":
             raw = registry.archive(key)
-            return self.send(200, raw, "application/zip", Content_Disposition=f'attachment; filename="E16-{key[:12]}.zip"')
+            return self.send(200, raw, "application/zip", Content_Disposition='attachment; filename="Agreed-data.zip"')
         if not post and action and action.startswith("original/"):
             raw = registry.original(key, int(action.split("/")[1]))
             return self.send(200, raw, "application/octet-stream", Content_Disposition='attachment; filename="original"')
@@ -497,13 +628,47 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(workspace.templates.versions(unquote(match[1])))
         raise Refused(404, "NOT_FOUND")
 
+    def dispatch_exchange(self, workspace, account, post, match, query):
+        direction, preview = match.groups()
+        try:
+            if not post and not preview:
+                args = parse_qs(query, strict_parsing=True, keep_blank_values=True, max_num_fields=3)
+                return self.reply(workspace.exchange.read(direction, args, account))
+            if not post or query:
+                raise Refused(404, "NOT_FOUND")
+            token = self.token()
+            workspace.identity(token, "author")
+            from tectum.contracts.validation import parse
+            body = parse(self.read_upload())
+            permission = workspace.author_permission(account["name"], account["salt"])
+
+            def authorize(db):
+                with workspace.lock:
+                    session = workspace.sessions.get(token)
+                    return (session and session[3] == account["view"] and session[2] > monotonic()
+                            and permission(db))
+
+            status, result = workspace.exchange.submit(direction, body, account, authorize, preview=bool(preview))
+            return self.reply(result, status)
+        except ExchangeError as exc:
+            raise Refused(exc.status, exc.code) from None
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError) as exc:
+            code = getattr(exc, "code", "")
+            if code in ("SCOPE_MISMATCH", "PROJECT_MISMATCH", "ACCESS_DENIED"):
+                raise Refused(403, "ACCESS_DENIED") from None
+            if code not in ("DIGEST_MISMATCH", "INPUT_LIMIT", "REVISION_UNAVAILABLE", "INCOMPLETE_PACKAGE"):
+                code = "INVALID_PACKAGE"
+            raise Refused(400, code) from None
+        except ModuleNotFoundError:
+            raise Refused(503, "PACKAGE_READER_UNAVAILABLE") from None
+
     def handle_dispatch(self, post):
         try:
             self.dispatch(post)
         except Refused as exc:
             # A role check precedes JSON parsing. Closing a Windows socket with
             # unread upload bytes can reset it before the client sees the 403.
-            if (post and exc.status == 403 and getattr(self, "_origin_checked", False)
+            if (post and exc.status in (401, 403) and getattr(self, "_origin_checked", False)
                     and not getattr(self, "_body_read", False) and not self.headers.get("Expect")):
                 length = self.headers.get("Content-Length", "")
                 if length.isascii() and length.isdecimal() and len(length) <= 9:
@@ -516,7 +681,7 @@ class Handler(BaseHTTPRequestHandler):
                             remaining -= len(chunk)
             self.reply({"error": exc.code}, exc.status)
         except PermissionError as exc:
-            if str(exc) == "E16_SELF_REVIEW":
+            if str(exc) in {"E16_SELF_REVIEW", "ACCESS_DENIED"}:
                 self.reply({"error": str(exc)}, 403)
             else:
                 self.reply({"error": "REQUEST_FAILED"}, 500)
@@ -525,8 +690,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"error": "E16_CONTRACTS_REQUIRED"}, 503)
             else:
                 self.reply({"error": "REQUEST_FAILED"}, 500)
-        except (ValueError, TypeError, KeyError) as exc:
+        except (ValueError, TypeError, KeyError, RecursionError) as exc:
             message = str(exc)
+            if self.path.startswith("/api/e16") and not re.fullmatch(r"E(?:04|16)_[A-Z_]+", message):
+                # Contract exceptions include locators and lower-level diagnostic
+                # text. The review screen only needs a stable failure category.
+                message = (getattr(exc, "code", "") if getattr(exc, "code", "") in
+                           ("DIGEST_MISMATCH", "SCOPE_MISMATCH", "INPUT_LIMIT") else "E16_INVALID_ENVELOPE")
             status = 409 if message.startswith(
                 ("STALE_", "PROFILE_VERSION_CONFLICT", "JOB_ALREADY_FINISHED", "WORKER_ACTIVE", "JOB_NOT_RUNNING",
                  "IDEMPOTENCY_CONFLICT", "JOB_NOT_CANCELLED", "UNDO_CANCEL_UNSUPPORTED", "E16_REVISION_CONFLICT")
@@ -544,14 +714,27 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_dispatch(True)
 
 
+class LocalServer(ThreadingHTTPServer):
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
     parser.add_argument("--project", required=True)
     parser.add_argument("--scope", required=True)
-    parser.add_argument("--training-e16", action="store_true", help="Permit explicitly synthetic E16 inputs")
-    parser.add_argument("--e04-manifest-sha256", metavar="SHA256",
-                        help="Trusted E04 manifest SHA-256 from the recipient, required for addressed E04")
+    parser.add_argument("--sample-data", dest="training_e16", action="store_true",
+                        help="Permit explicitly synthetic inputs")
+    parser.add_argument("--training-e16", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--inspection-policy", type=Path, help="Locally approved synthetic attribute policy")
+    parser.add_argument("--requirements-sha256", dest="e04_manifest_sha256", metavar="SHA256",
+                        help="Trusted requirements checksum for addressed deliveries")
+    parser.add_argument("--e04-manifest-sha256", help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest="command", required=True)
     account = commands.add_parser("account")
     account.add_argument("name")
@@ -560,15 +743,41 @@ def main():
     remove = commands.add_parser("remove-account")
     remove.add_argument("name")
     serve = commands.add_parser("serve")
+    serve.add_argument("--stop-on-eof", action="store_true", help="Stop when the launcher closes standard input")
     serve.add_argument("--port", type=int, default=8766)
     serve.add_argument("--source-root", action="append", default=[], metavar="ALIAS=PATH")
     serve.add_argument("--source-sqlite", action="append", default=[], metavar="ALIAS=CONFIG")
     args = parser.parse_args()
+    if args.command != "serve":
+        return run_command(args, parser, None)
+    # Hold the actual listener throughout setup. A separate probe could race a second service.
     try:
+        server = LocalServer(("127.0.0.1", args.port), Handler)
+    except OSError as exc:
+        if exc.errno not in (errno.EADDRINUSE, errno.EACCES):
+            raise
+        parser.exit(2, "The local port is unavailable. Choose a different port. "
+                       "Локальный порт недоступен. Выберите другой порт.\n")
+    with server:
+        return run_command(args, parser, server)
+
+
+def run_command(args, parser, server):
+    try:
+        policy = None
+        if args.inspection_policy:
+            with args.inspection_policy.open("rb") as stream:
+                policy = stream.read(2 * 1024 * 1024 + 1)
         workspace = Workspace(args.db, args.project, args.scope, training_e16=args.training_e16,
-                              expected_manifest_sha256=args.e04_manifest_sha256)
+                              expected_manifest_sha256=args.e04_manifest_sha256, inspection_policy=policy)
     except ValueError as exc:
-        parser.error(str(exc))
+        if str(exc) == "ORGANIZATION_MISMATCH":
+            parser.error("Choose the original organization policy or a separate database. "
+                         "Выберите исходные правила организации или отдельную базу данных.")
+        if str(exc) == "WORKSPACE_MISMATCH":
+            parser.error("Choose the original project and scope. Выберите исходный проект и область.")
+        parser.error("Check the requirements checksum and inspection policy. "
+                     "Проверьте контрольную сумму требований и правила проверки.")
     try:
         if args.command == "account":
             password = getpass("Password: ")
@@ -579,11 +788,16 @@ def main():
             workspace.remove(args.name)
         else:
             workspace.adapters = SourceAdapters(args.source_root, args.source_sqlite, registry=workspace.store.path)
-            with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
-                server.workspace = workspace
-                server.origin = f"http://127.0.0.1:{server.server_port}"
-                print(server.origin, flush=True)
-                server.serve_forever()
+            server.workspace = workspace
+            server.origin = f"http://127.0.0.1:{server.server_port}"
+            print(server.origin, flush=True)
+            if args.stop_on_eof:
+                def watch_parent():
+                    while sys.stdin.buffer.read(1):
+                        pass
+                    server.shutdown()
+                Thread(target=watch_parent, daemon=True).start()
+            server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:

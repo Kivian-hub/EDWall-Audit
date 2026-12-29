@@ -12,7 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from .job_lock import acquire
+from .job_lock import WorkerActive, acquire
 from .profile import validate_profile
 
 
@@ -44,6 +44,11 @@ CREATE TABLE IF NOT EXISTS artifact (
 CREATE TABLE IF NOT EXISTS event (
     seq INTEGER PRIMARY KEY, job_id TEXT NOT NULL REFERENCES job(id),
     kind TEXT NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL, detail TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS job_request (
+    scope TEXT NOT NULL, actor TEXT NOT NULL, idem_key TEXT NOT NULL,
+    request_sha TEXT NOT NULL, job_id TEXT NOT NULL REFERENCES job(id),
+    PRIMARY KEY(scope, actor, idem_key)
 );
 CREATE TABLE IF NOT EXISTS idempotency (
     job_id TEXT NOT NULL REFERENCES job(id), actor TEXT NOT NULL, idem_key TEXT NOT NULL,
@@ -146,7 +151,11 @@ class AuditServer:
         db.execute("INSERT INTO event(job_id,kind,actor,at,detail) VALUES (?,?,?,?,?)",
                    (job_id, kind, actor, now(), encode(detail)))
 
-    def enqueue(self, key, revision, source, right, *, actor, scope, as_of, compare=None, shares=None):
+    def enqueue(self, key, revision, source, right, *, actor, scope, as_of, compare=None, shares=None,
+                idempotency_key=None, authorize=None):
+        if idempotency_key is not None and (type(idempotency_key) is not str
+                or not idempotency_key.strip() or len(idempotency_key) > 256):
+            raise ValueError("INVALID_IDEMPOTENCY_KEY")
         if not scope.strip():
             raise ValueError("Scope is required")
         parsed = datetime.strptime(as_of, "%Y-%m-%dT%H:%M:%SZ")
@@ -166,10 +175,24 @@ class AuditServer:
                 rows.append((index, *read_input(optional)))
         job_id = uuid4().hex
         with self.db(write=True) as db:
+            if authorize and not authorize(db):
+                raise PermissionError("ACCESS_DENIED")
+            if idempotency_key is not None:
+                request = digest(encode([key, revision, as_of, [row[:3] for row in rows]]).encode("utf-8"))
+                prior = db.execute(
+                    "SELECT request_sha, job_id FROM job_request WHERE scope=? AND actor=? AND idem_key=?",
+                    (scope, actor, idempotency_key)).fetchone()
+                if prior:
+                    if prior["request_sha"] != request:
+                        raise ValueError("IDEMPOTENCY_CONFLICT")
+                    return prior["job_id"]
             db.execute("INSERT INTO job VALUES (?,?,?,?,?,?, 'queued',1,NULL,NULL)",
                        (job_id, key, revision, scope, as_of, actor))
             db.executemany("INSERT INTO input VALUES (?,?,?,?,?)", ((job_id, *row) for row in rows))
             self._event(db, job_id, "queued", actor, profileRevision=revision)
+            if idempotency_key is not None:
+                db.execute("INSERT INTO job_request VALUES (?,?,?,?,?)",
+                           (scope, actor, idempotency_key, request, job_id))
         return job_id
 
     def _job(self, db, job_id):
@@ -182,6 +205,18 @@ class AuditServer:
         with self.db() as db:
             return self._status(db, job_id)
 
+    def check_interruption(self, db, job):
+        """Describe a stopped attempt without changing its durable state."""
+        attempt = db.execute(
+            "SELECT detail FROM event WHERE job_id=? AND kind='running' ORDER BY seq DESC LIMIT 1",
+            (job["id"],)).fetchone()
+        if attempt and json.loads(attempt["detail"]).get("workerLock") == 1:
+            try:
+                with acquire(self.locks, job["id"]):
+                    job["interruption"] = "worker_stopped"
+            except WorkerActive:
+                pass
+
     def _status(self, db, job_id):
         job = self._job(db, job_id)
         profile = self._profile(db, job["profile_id"], job["profile_revision"])
@@ -193,13 +228,21 @@ class AuditServer:
             "SELECT name,sha FROM artifact WHERE job_id=? ORDER BY name", (job_id,))]
         job["events"] = [{**event, "detail": json.loads(event["detail"])} for event in map(dict, db.execute(
             "SELECT seq,kind,actor,at,detail FROM event WHERE job_id=? ORDER BY seq", (job_id,)))]
+        if job["state"] == "running":
+            self.check_interruption(db, job)
+        if job["state"] == "cancelled":
+            event = next((event for event in reversed(job["events"]) if event["kind"] == "cancelled"), None)
+            if event:
+                job["interruption"] = event["detail"].get("interruption", "cancelled")
         return job
 
-    def cancel(self, job_id, *, actor):
+    def cancel(self, job_id, *, actor, expected=None):
         with self.db(write=True) as db:
             job = self._job(db, job_id)
             if job["state"] == "cancelled":
                 return
+            if expected is not None and job["revision"] != expected:
+                raise ValueError("STALE_JOB")
             if job["state"] not in {"queued", "running"}:
                 raise ValueError("JOB_ALREADY_FINISHED")
             db.execute("UPDATE job SET state='cancelled', revision=revision+1 WHERE id=?", (job_id,))
@@ -247,7 +290,7 @@ class AuditServer:
             if lock is not None:
                 lock.close()
 
-    def _claim(self, actor, job_id=None):
+    def _claim(self, actor, job_id=None, authorize=None):
         lock = None
         try:
             with self.db(write=True) as db:
@@ -258,6 +301,8 @@ class AuditServer:
                 if row is None:
                     return None
                 job_id = row["id"]
+                if authorize and not authorize(db):
+                    return None
                 lock = acquire(self.locks, job_id)
                 db.execute("UPDATE job SET state='running', revision=revision+1 WHERE id=?", (job_id,))
                 self._event(db, job_id, "running", actor, workerLock=1)
@@ -284,24 +329,33 @@ class AuditServer:
                 db.execute("UPDATE job SET state='queued', revision=revision+1 WHERE id=?", (job_id,))
                 self._event(db, job_id, "recovered", actor, interruptedRevision=expected)
 
-    def work_one(self, *, actor, job_id=None):
-        claim = self._claim(actor, job_id)
+    def work_one(self, *, actor, job_id=None, authorize=None):
+        claim = self._claim(actor, job_id, authorize)
         if claim is None:
             return None
         job, lock = claim
         with lock:
-            return self._work_claim(job, actor)
+            return self._work_claim(job, actor, authorize)
 
-    def _work_claim(self, job, actor):
+    def _work_claim(self, job, actor, authorize=None):
         try:
-            code, files = self._calculate(job, actor)
+            code, files = self._calculate(job, actor, authorize)
         except (OSError, ValueError, KeyError) as exc:
             code, files = 1, {"stderr.log": str(exc).encode("utf-8")}
         job_id = job["id"]
         with self.db(write=True) as db:
             current = self._job(db, job_id)
             if current["state"] == "running" and current["revision"] == job["revision"]:
-                report_sha = digest(files["report.json"]) if "report.json" in files else None
+                # Commit the permission check and result in one transaction. A revoked or
+                # replaced account cannot leave downloadable output, even on a fast run.
+                if authorize and not authorize(db):
+                    db.execute("UPDATE job SET state='cancelled', revision=revision+1 WHERE id=?", (job_id,))
+                    self._event(db, job_id, "cancelled", actor, fromState="running", interruption="access_changed")
+                    return self._status(db, job_id)
+                complete = code in {0, 2} and all(name in files for name in ARTIFACTS)
+                if not complete:
+                    files = {name: data for name, data in files.items() if name.endswith(".log")}
+                report_sha = digest(files["report.json"]) if complete else None
                 state = "completed" if report_sha is not None else "failed"
                 db.executemany("INSERT INTO artifact VALUES (?,?,?,?)", (
                     (job_id, name, digest(data), data) for name, data in files.items()))
@@ -310,7 +364,7 @@ class AuditServer:
                 self._event(db, job_id, state, actor, exitCode=code, reportSha256=report_sha)
         return self.status(job_id)
 
-    def _calculate(self, job, actor):
+    def _calculate(self, job, actor, authorize=None):
         job_id = job["id"]
         with TemporaryDirectory(dir=self.path.parent, prefix=".audit-job-") as workspace:
             root = Path(workspace)
@@ -339,7 +393,7 @@ class AuditServer:
                     command.extend((option, str(paths[index])))
             stdout, stderr = root / "stdout.log", root / "stderr.log"
             with self.db() as db:
-                if self._job(db, job_id)["state"] != "running":
+                if self._job(db, job_id)["state"] != "running" or (authorize and not authorize(db)):
                     return None, {}
             with stdout.open("wb") as out, stderr.open("wb") as err, subprocess.Popen(
                 command, stdout=out, stderr=err,
@@ -353,7 +407,8 @@ class AuditServer:
                             break
                         except subprocess.TimeoutExpired:
                             with self.db() as db:
-                                cancelled = self._job(db, job_id)["state"] == "cancelled"
+                                cancelled = (self._job(db, job_id)["state"] == "cancelled"
+                                             or (authorize and not authorize(db)))
                             if cancelled:
                                 process.terminate()
                                 code = process.wait()

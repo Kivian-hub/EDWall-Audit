@@ -2,6 +2,7 @@
 <html lang="en" data-interface="atlas" data-theme="light">
 <head>
 <meta charset="utf-8">
+<meta name="application-version" content="{{AUDIT_VERSION}}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
 <title>EDWall · Audit Portable</title>
@@ -16,7 +17,7 @@ h1, h2 { font-family: var(--serif); font-weight: 400; line-height: 1.1; }
 h1 { font-size: clamp(32px, 5vw, 52px); margin: 12px 0 20px; }
 h2 { font-size: 25px; margin: 0 0 14px; }
 p { margin: 8px 0; }
-#sources-page p, #sources-page li { overflow-wrap: anywhere; }
+#sources-page p, #sources-page li, #reconciliation-page p { overflow-wrap: anywhere; }
 #preview-page p, #preview-page li { overflow-wrap: anywhere; }
 #intake-originals button { max-width: 100%; overflow-wrap: anywhere; }
 input, select, button { font: inherit; background: var(--surface); color: var(--ink); border: 1px solid var(--rule); min-height: var(--control); padding: 7px 10px; }
@@ -44,6 +45,9 @@ label span { color: var(--muted); }
 input[type=text], input[type=search] { width: 100%; }
 .commands { margin-top: 12px; }
 .register { margin-top: 22px; }
+#counts { font-variant-numeric: tabular-nums; break-inside: avoid; }
+#source-subtotal, #full-totals { display: block; }
+#source-subtotal { margin-block: 4px; }
 .scroll { overflow: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { border-bottom: 1px solid var(--line); padding: 9px; }
@@ -51,6 +55,10 @@ th { background: var(--wash); }
 td button { min-height: 36px; padding: 4px 8px; text-align: left; }
 .amount { text-align: right; font-variant-numeric: tabular-nums; }
 [data-tone=error] { color: var(--bad); background: var(--badbg); padding: 6px 8px; }
+.support-note { border-block: 1px solid var(--line); overflow-wrap: anywhere; margin-block: 8px; }
+.support-note summary { color: var(--accent); font-weight: 600; min-height: 44px; padding-block: 10px; cursor: pointer; }
+.support-note pre { padding: 10px; background: var(--wash); font: inherit; }
+.support-note button { min-height: 44px; max-width: 100%; white-space: normal; margin-block-end: 10px; }
 [data-tone=ok] { color: var(--good); background: var(--goodbg); padding: 6px 8px; }
 .subtle { color: var(--muted); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 var(--mono); }
@@ -60,7 +68,9 @@ aside section + section { margin-top: 16px; }
 #handover-panel h2 { margin-bottom: 8px; }
 #handover-panel .actions { align-items: stretch; }
 #handover-panel .actions button { flex: 1 1 auto; }
-#handover-panel .attestation { display: flex; gap: 9px; align-items: center; margin: 12px 0; }
+#handover-panel .attestation:not([hidden]) { display: flex; gap: 9px; align-items: center; margin: 12px 0; }
+#source-link-panel { margin-block: 12px; border-top: 1px solid var(--line); }
+#source-link-status:empty { display: none; }
 #handover-panel .attestation span { color: var(--ink); }
 #handover-panel [data-tone=review] { color: var(--warn); background: var(--warnbg); padding: 6px 8px; }
 #handover-review { margin-bottom: 12px; }
@@ -117,6 +127,12 @@ input::placeholder { color: var(--muted); opacity: 1; }
   }
   body { background: #fff; color: #132c28; }
   header .tools, .skip-link, nav, .commands, .actions, #intake-cell, button, input, select { display: none !important; }
+  #sources-page .panel:has(#intake-descriptor), #intake-details .panel:has(#intake-cell-evidence:empty) { display: none; }
+  #intake-deliveries button, #intake-originals button {
+    display: inline !important; min-height: 0; padding: 0; border: 0; color: inherit;
+    font: inherit; background: transparent; box-shadow: none; overflow-wrap: anywhere;
+  }
+  #intake-deliveries button[aria-pressed=true] { text-decoration: underline; }
   header, main { padding: 0; }
   body { font-size: 10pt; }
   h1 { font-size: 20pt; }
@@ -135,6 +151,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
 }
   [aria-invalid=true] { outline: 2px solid var(--bad); outline-offset: 2px; }
 /* APPEARANCE */
+@media screen and (max-width: 40rem) {
+  #reconciliation-page .register .tools > label:has(#filter) { flex-basis: 14rem; }
+}
 #result-files summary { min-height:44px; padding-block:10px; cursor:pointer; font-weight:600 }
 #source-sheets, #right-sheets { min-width:0; overflow-wrap:anywhere }
 @media screen { #reconciliation-page:not(.has-results) > .layout { grid-template-columns:minmax(0,1fr); max-width:68rem } }
@@ -147,6 +166,48 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .workbook-inputs select { width:100%; min-width:0 }
 
 
+#review-groups { margin-block: 12px; }
+#review-groups[hidden] { display: none; }
+#evidence-panel, #case-discussion, #source-fragment { overflow-wrap: anywhere; }
+#evidence-panel #evidence { max-height: 15rem; overflow: auto; }
+/* A percentage tracks the dialog's actual containing block under page zoom. */
+#source-fragment { color: var(--ink); background: var(--surface); border: 1px solid var(--rule);
+  width: min(44rem, 94%); max-width: 94%; max-height: 90%; padding: clamp(8px, 3%, 24px); }
+#source-fragment[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
+#fragment-content { min-width: 0; overflow: auto; overscroll-behavior: contain; container-type: inline-size;
+  padding: 4px; }
+#fragment-content:focus-visible { outline-offset: -2px; }
+#source-fragment::backdrop { background: rgb(0 0 0 / 45%); }
+#source-fragment dl div { border-top: 1px solid var(--line); padding: 10px;
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); gap: 8px; }
+#source-fragment [data-selected] { background: var(--tint); border-inline-start: 4px solid var(--accent); }
+#source-fragment dd { margin: 0; white-space: pre-wrap; font-family: var(--mono); }
+#source-fragment summary { cursor: pointer; padding-block: 12px; font-weight: 600; }
+@container (max-width: 28rem) {
+  #source-fragment dl div { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+}
+@container (max-width: 17rem) {
+  #source-fragment dl div { grid-template-columns: minmax(0, 1fr); padding: 8px 4px; gap: 3px; }
+}
+#source-fragment form { padding-top: 12px; background: var(--surface); }
+#source-fragment-back { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+#case-discussion { margin-block: 12px; }
+#preview-template-summary, #preview-source-summary { overflow-wrap: anywhere; }
+#preview-fields td { white-space: normal; min-width: 9rem; vertical-align: top; overflow-wrap: anywhere; }
+#preview-fields textarea { width: 100%; color: inherit; background: var(--surface); }
+#preview-fields details, #preview-fields [role=status] { margin-block: 6px; }
+@media print { #case-discussion, #source-fragment { display: none; } #evidence-panel #evidence { max-height: none; } }
+#column-report { overflow-wrap:anywhere; max-height:26rem; overflow:auto; }
+#input-mapping summary { padding-block:10px; cursor:pointer; font-weight:600; }
+@media print { #column-report { max-height:none; overflow:visible; } }
+@media print {
+  .support-note, #result-files, #input-mapping:not([open]), #handover-import, #source-link-panel { display: none !important; }
+  .register table { table-layout: fixed; }
+  .register th:first-child { width: 30%; }
+  .register th:nth-child(4) { width: 10%; }
+  .register th:last-child { width: 24%; }
+  #counts, #check-scope, #input-order, #handover-summary, #run-status { overflow-wrap: anywhere; }
+}
 </style>
 </head>
 <body>
@@ -182,6 +243,9 @@ input::placeholder { color: var(--muted); opacity: 1; }
           <p id="model-status" role="status" aria-live="polite"></p>
           <div id="model-options" hidden>
             <p id="model-reference" class="hint"></p>
+            <details><summary data-msg="modelChecksums">Source and file checksum</summary>
+              <code id="model-checksum"></code>
+            </details>
             <p data-msg="modelHint">Each tag counts once. To reconcile actual costs instead, select a CSV with work_id, cost, currency. Match work_id to Tag exactly. Save any comments before switching.</p>
             <label><span data-msg="modelWorks">Reconcile actual costs (CSV)</span><input type="file" id="model-works" accept=".csv"></label>
             <div class="actions">
@@ -199,31 +263,82 @@ input::placeholder { color: var(--muted); opacity: 1; }
           <div id="source-sheets" hidden></div><div id="right-sheets" hidden></div>
           <label><span data-msg="profile">Saved profile JSON</span><input type="file" id="profile" accept=".json"></label>
           <label><span data-msg="scope">Scope</span><input type="text" id="scope" value="PS-01"></label>
-          <label><span data-msg="asOf">As of (UTC)</span><input type="text" id="asOf" placeholder="YYYY-MM-DDTHH:MM:SSZ"></label>
+          <label><span data-msg="asOf">As of (UTC)</span><input type="text" id="asOf" placeholder="2026-01-31T12:00:00Z"></label>
         </div>
         <p id="profile-note" class="subtle"></p>
         <p id="input-order" class="subtle"></p>
         <div class="actions commands">
+          <button id="inspect-columns" type="button" data-msg="inspectColumns">Check columns</button>
           <button id="run" type="button" class="primary" data-msg="run">Calculate</button>
           <button id="cancel-run" type="button" data-msg="cancelRun" hidden>Cancel</button>
         </div>
+        <details id="input-mapping" hidden><summary data-msg="mappingTitle">Input columns</summary>
+          <div id="column-report"></div>
+        </details>
         <details id="result-files" hidden><summary data-msg="downloads">Download results</summary>
         <div class="actions commands">
           <button id="save-profile" type="button" data-msg="saveProfile" disabled>Save profile</button>
-          <button id="save-report" type="button" data-msg="saveReport" disabled>Download reconciliation</button>
-          <button id="save-details" type="button" data-msg="saveDetails" disabled>Download detail CSV</button>
+          <button id="save-scope" type="button" data-msg="saveScope" disabled>Download check scope</button>
+          <button id="save-review" type="button" data-msg="saveReview" disabled>Row reconciliation (CSV)</button>
+          <button id="save-report" type="button" data-msg="saveReport" disabled>Reconciliation for exchange (JSON)</button>
+          <button id="save-details" type="button" data-msg="saveDetails" disabled>Details for exchange (CSV)</button>
           <button id="save-measures" type="button" data-msg="saveMeasures" disabled>Download measures</button>
         </div>
         </details>
         <progress id="run-progress" max="100" hidden aria-labelledby="run-status"></progress>
         <span id="run-percent" aria-hidden="true"></span>
         <p id="run-status" role="status"></p>
+        <p id="check-scope" hidden></p>
+        <div id="review-groups" class="actions" hidden>
+          <button type="button" id="group-all"></button>
+          <button type="button" id="group-ambiguous"></button>
+          <button type="button" id="group-unassigned"></button>
+        </div>
         <button id="review-assignments" type="button" data-msg="reviewAssignments" hidden>Review assignments</button>
+      </section>
+      <section class="panel register">
+        <h2 id="contributions-heading" data-msg="register">Source contributions</h2>
+        <div class="tools">
+          <label><span data-msg="filter">Distribution</span><select id="filter">
+            <option value="all" data-msg="all">All</option>
+            <option value="issues" data-msg="issues">Open issues</option>
+            <option value="ambiguous" data-msg="ambiguous">Ambiguous</option>
+            <option value="unassigned" data-msg="unassigned">Unassigned</option>
+          </select></label>
+          <label><span data-msg="searchKey">Filter tag / key</span><input type="search" id="key-filter" maxlength="200" autocomplete="off"></label>
+          <label><span data-msg="pageSizeLabel">Rows per page</span><select id="page-size">
+            <option value="10" selected>10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select></label>
+          <button id="previous" type="button" data-msg="previous" disabled>Previous</button>
+          <button id="next" type="button" data-msg="next" disabled>Next</button>
+        </div>
+        <p id="counts" aria-live="polite" aria-atomic="true"><span id="row-count"></span><strong id="source-subtotal" hidden></strong><span id="full-totals"></span></p>
+        <p id="print-range" class="print-value" hidden></p>
+        <div class="scroll" tabindex="0" role="region" aria-labelledby="contributions-heading"><table>
+          <caption class="sr-only" data-msg="register">Source contributions</caption>
+          <thead><tr><th scope="col" data-msg="key">Source key</th><th scope="col" class="amount" data-msg="sourceAmount">Source</th>
+          <th scope="col" class="amount" data-msg="joined">Joined</th><th scope="col" data-msg="unit">Unit</th><th scope="col" data-msg="status">Status</th></tr></thead>
+          <tbody id="register"></tbody>
+        </table></div>
       </section>
       <section id="handover-panel" hidden class="panel" aria-labelledby="handover-heading">
         <h2 id="handover-heading" data-msg="handoverHeading">Handover Portable</h2>
         <p id="handover-summary" aria-live="polite"></p>
-        <p class="hint" data-msg="handoverLimit">Sends the full reconciliation and recipients for review. This does not issue E16 or record customer approval.</p>
+        <section id="source-link-panel" hidden>
+          <label class="attestation">
+            <input type="checkbox" id="source-link-permission" aria-describedby="source-link-info" autocomplete="off">
+            <span data-msg="sourceLinkPermission">Allow source links for this calculation</span>
+          </label>
+          <p class="hint" id="source-link-info"></p>
+          <label id="source-link-file" hidden>
+            <span data-msg="sourceLinkFile">Open a link from EDWall</span>
+            <input id="source-link-open" type="file" accept=".json,application/json">
+          </label>
+          <p id="source-link-status" role="status" aria-live="polite"></p>
+        </section>
+        <p class="hint" data-msg="handoverLimit">Sends all rows and recipients for review. Engineering approval and customer acceptance are separate steps.</p>
         <label class="attestation" id="handover-choice" hidden>
           <input type="checkbox" id="handover-attest" aria-controls="handover-review">
           <span data-msg="handoverChoice">Include my local review note (optional)</span>
@@ -249,6 +364,29 @@ input::placeholder { color: var(--muted); opacity: 1; }
             <button type="button" id="handover-save-comment" data-msg="handoverSaveComment">Save comment</button>
           </div>
         </section>
+        <div id="handover-import" class="inputs" hidden>
+          <label><span data-msg="handoverReturn">Open a matching receipt from Handover</span>
+            <input type="file" id="handover-load-receipt" accept=".json,application/json">
+          </label>
+          <label id="handover-comment-file"><span data-msg="handoverReturnComment">Open a matching comment from Handover</span>
+            <input type="file" id="handover-load-comment" accept=".json,application/json">
+          </label>
+        </div>
+      </section>
+    </div>
+    <aside>
+      <section class="panel" id="evidence-panel" hidden>
+        <h2 id="case-key"></h2>
+        <p id="case-cause"></p>
+        <p id="case-quantity"></p>
+        <div class="actions">
+          <button type="button" id="case-open" data-msg="inspectCell">Open source cell</button>
+          <button type="button" id="case-discuss" data-msg="discussRow">Discuss this row</button>
+        </div>
+        <h3 data-msg="evidence">Source evidence</h3>
+        <pre id="evidence"></pre>
+      </section>
+      <section id="case-discussion" class="panel" hidden>
         <section id="handover-compose" hidden>
           <label><span data-msg="handoverReply">Comment on selected row (1–1,000 characters)</span>
             <code id="handover-reply-id"></code>
@@ -272,51 +410,13 @@ input::placeholder { color: var(--muted); opacity: 1; }
               <button type="button" id="handover-history-newer" disabled></button>
             </div>
           </section>
-        <div id="handover-import" class="inputs" hidden>
-          <label><span data-msg="handoverReturn">Open a matching receipt from Handover</span>
-            <input type="file" id="handover-load-receipt" accept=".json,application/json">
-          </label>
-          <label id="handover-comment-file"><span data-msg="handoverReturnComment">Open a matching comment from Handover</span>
-            <input type="file" id="handover-load-comment" accept=".json,application/json">
-          </label>
-        </div>
       </section>
-      <section class="panel register">
-        <h2 id="contributions-heading" data-msg="register">Source contributions</h2>
-        <div class="tools">
-          <label><span data-msg="filter">Distribution</span><select id="filter">
-            <option value="all" data-msg="all">All</option>
-            <option value="issues" data-msg="issues">Open issues</option>
-          </select></label>
-          <label><span data-msg="searchKey">Filter tag / key</span><input type="search" id="key-filter" maxlength="200" autocomplete="off"></label>
-          <label><span data-msg="pageSizeLabel">Rows per page</span><select id="page-size">
-            <option value="10" selected>10</option>
-            <option value="25">25</option>
-            <option value="50">50</option>
-          </select></label>
-          <button id="previous" type="button" data-msg="previous" disabled>Previous</button>
-          <button id="next" type="button" data-msg="next" disabled>Next</button>
-        </div>
-        <p id="counts" aria-live="polite"></p>
-        <div class="scroll" tabindex="0" role="region" aria-labelledby="contributions-heading"><table>
-          <caption class="sr-only" data-msg="register">Source contributions</caption>
-          <thead><tr><th scope="col" data-msg="key">Source key</th><th scope="col" class="amount" data-msg="sourceAmount">Source</th>
-          <th scope="col" class="amount" data-msg="joined">Joined</th><th scope="col" data-msg="unit">Unit</th><th scope="col" data-msg="status">Status</th></tr></thead>
-          <tbody id="register"></tbody>
-        </table></div>
-      </section>
-    </div>
-    <aside>
       <section class="panel" id="comparison-panel" hidden>
         <h2 data-msg="view">Compare a detail view</h2>
         <label><span data-msg="viewFile">Detail CSV</span><input type="file" id="view" accept=".csv" disabled></label>
         <p id="view-status" role="status"></p>
         <pre id="differences"></pre>
         <button id="save-comparison" type="button" data-msg="saveComparison" disabled>Download comparison</button>
-      </section>
-      <section class="panel" id="evidence-panel" hidden>
-        <h2 data-msg="evidence">Source evidence</h2>
-        <pre id="evidence"></pre>
       </section>
       <section class="panel" id="measure-panel" hidden>
         <h2 data-msg="measures">Ratio and unit conversion</h2>
@@ -325,6 +425,18 @@ input::placeholder { color: var(--muted); opacity: 1; }
     </aside>
   </div>
   </section>
+  <dialog id="source-fragment" aria-labelledby="fragment-title">
+    <div id="fragment-content" role="region" tabindex="0" aria-labelledby="fragment-title">
+      <h2 id="fragment-title" data-msg="sourceEvidence">Original cell evidence</h2>
+      <p id="fragment-summary" role="status"></p>
+      <dl id="fragment-values"></dl>
+      <details id="fragment-original" hidden>
+        <summary data-msg="originalColumns">Original table fields</summary>
+        <dl id="fragment-raw"></dl>
+      </details>
+    </div>
+    <form method="dialog"><button type="submit" class="primary" id="source-fragment-back" data-msg="backToQueue" autofocus>Back to selected row</button></form>
+  </dialog>
   <section id="sources-page" hidden>
     <h1 data-msg="sourcesTitle">Source deliveries</h1>
     <div class="layout">
@@ -400,7 +512,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
           <div class="actions commands">
             <button id="preview-template-refresh" type="button" data-msg="previewRefreshTemplates">Refresh templates</button>
           </div>
-          <p id="preview-template-summary" class="subtle"></p>
+          <div id="preview-template-summary" class="subtle"></div>
           <div class="inputs commands">
             <label><span data-msg="previewTemplateFile">Template JSON</span><input id="preview-template-file" type="file" accept=".json"></label>
           </div>
@@ -414,7 +526,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
             <label><span data-msg="previewDeliveryLabel">Delivery</span><select id="preview-delivery"></select></label>
             <label><span data-msg="previewOriginalLabel">Original</span><select id="preview-original"></select></label>
           </div>
-          <p id="preview-source-summary" class="subtle"></p>
+          <div id="preview-source-summary" class="subtle"></div>
           <div class="actions commands">
             <button id="preview-refresh-sources" type="button" data-msg="previewRefreshSources">Refresh sources</button>
             <button id="preview-run" type="button" class="primary" data-msg="previewRun">Preview extraction</button>
@@ -428,11 +540,12 @@ input::placeholder { color: var(--muted); opacity: 1; }
           <p id="preview-empty" data-msg="previewEmpty">Choose a template and a registered original, then preview.</p>
           <div id="preview-result" hidden>
             <strong id="preview-version"></strong>
+            <p id="preview-limits"></p>
             <dl id="preview-summary" class="preview-summary"></dl>
             <div class="scroll" tabindex="0" role="region" aria-labelledby="preview-result-heading">
               <table>
                 <caption class="sr-only" data-msg="previewResult">Preview result</caption>
-                <thead><tr><th scope="col" data-msg="previewField">Field</th><th scope="col" data-msg="previewValue">Value</th><th scope="col" data-msg="previewLocator">Locator</th></tr></thead>
+                <thead><tr><th scope="col" data-msg="previewField">Field</th><th scope="col" data-msg="previewValue">Value</th><th scope="col" data-msg="previewLocator">Source location</th></tr></thead>
                 <tbody id="preview-fields"></tbody>
               </table>
             </div>

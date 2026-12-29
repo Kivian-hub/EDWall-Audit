@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="/preview.css">
 <link rel="stylesheet" href="/appearance.css">
 <script src="/appearance.js" defer></script>
+<script src="/session_guard.js" defer></script>
+<script src="/preview_fields.js" defer></script>
 <script src="/preview.js" defer></script>
 <a class="skip-link" href="#main-content" data-i="Skip to main content">Skip to main content</a>
 <header>
@@ -27,7 +29,7 @@
 <nav class="actions" aria-label="Audit pages" data-i-aria="Audit pages">
   <a href="/" class="navlink" data-i="Jobs">Jobs</a>
   <span class="navlink" aria-current="page" data-i="Extraction preview">Extraction preview</span>
-  <a href="/e16" class="navlink" data-i="E16 review and export">E16 review and export</a>
+  <a href="/review" id="agreed-link" class="navlink" data-i="Review and export agreed data">Review and export agreed data</a>
 </nav>
 <main id="main-content">
   <h1 data-i="Extraction preview">Extraction preview</h1>
@@ -43,7 +45,7 @@
             <label><span data-i="Versioned template">Versioned template</span><select id="preview-template"></select></label>
           </div>
           <div class="actions block"><button id="preview-template-refresh" type="button" data-i="Refresh templates">Refresh templates</button></div>
-          <p id="preview-template-summary" class="context"></p>
+          <div id="preview-template-summary" class="context"></div>
           <form id="preview-upload-form" hidden>
             <h3 data-i="Upload a versioned template">Upload a versioned template</h3>
             <label><span data-i="Template JSON">Template JSON</span><input id="preview-template-file" type="file" accept=".json"></label>
@@ -57,7 +59,7 @@
             <label><span data-i="Delivery">Delivery</span><select id="preview-delivery"></select></label>
             <label><span data-i="Original">Original</span><select id="preview-source"></select></label>
           </div>
-          <p id="preview-source-summary" class="context"></p>
+          <div id="preview-source-summary" class="context"></div>
           <div class="actions block">
             <button id="preview-refresh" type="button" data-i="Refresh sources">Refresh sources</button>
             <button id="preview-run" type="button" class="primary" data-i="Preview extraction">Preview extraction</button>
@@ -70,11 +72,13 @@
         <p id="preview-empty" data-i="Choose a template and a registered original, then preview.">Choose a template and a registered original, then preview.</p>
         <div id="preview-result" hidden>
           <strong id="preview-version"></strong>
+          <p id="preview-limits"></p>
+          <a id="preview-download" data-i="Download original" download>Download original</a>
           <dl id="preview-summary" class="preview-summary"></dl>
           <div class="scroll" role="region" aria-labelledby="preview-result-title" tabindex="0">
             <table>
               <caption class="sr-only" data-i="Preview result">Preview result</caption>
-              <thead><tr><th scope="col" data-i="Field">Field</th><th scope="col" data-i="Value">Value</th><th scope="col" data-i="Locator">Locator</th></tr></thead>
+              <thead><tr><th scope="col" data-i="Field">Field</th><th scope="col" data-i="Value">Value</th><th scope="col" data-i="Source location">Source location</th></tr></thead>
               <tbody id="preview-fields"></tbody>
             </table>
           </div>

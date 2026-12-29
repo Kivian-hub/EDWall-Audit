@@ -76,6 +76,7 @@ def validate_registry_graph(graph: Mapping[str, Any], model: Mapping[str, Any]) 
         _need(item["positionId"] in positions, "UNKNOWN_INSTANCE_POSITION")
         _need(item["status"] in INSTANCE_STATES, "INSTANCE_STATUS")
         if item.get("supersededBy") is not None:
+            _need(item["status"] == "retired", "SUPERSEDED_INSTANCE_ACTIVE")
             _need(item["supersededBy"] in {x["id"] for x in graph.get("instances", [])},
                   "UNKNOWN_SUPERSEDED_INSTANCE")
             successor = next(x for x in graph.get("instances", []) if x["id"] == item["supersededBy"])
@@ -134,7 +135,11 @@ def validate_registry_graph(graph: Mapping[str, Any], model: Mapping[str, Any]) 
                   "REPLACEMENT_INSTANCE")
             old, new = instances[item["oldInstanceId"]], instances[item["newInstanceId"]]
             _need(old["positionId"] == new["positionId"] == item["targetId"], "REPLACEMENT_POSITION")
-            _need(old["status"] == "retired" and new["status"] == "active", "REPLACEMENT_STATUS")
+            # A successor can itself have been replaced. The original decision
+            # still identifies the next instance, never the current one by default.
+            _need(old["status"] == "retired" and
+                  (new["status"] == "active" or new.get("supersededBy") is not None), "REPLACEMENT_STATUS")
+            _need(old.get("supersededBy") == new["id"], "REPLACEMENT_SUCCESSOR")
         elif kind == "split":
             _need(item.get("fromId") in positions and len(item.get("toIds", [])) >= 2, "SPLIT_TARGET")
             _need(set(item["toIds"]) <= set(positions) and item["fromId"] not in item["toIds"], "SPLIT_TARGET")

@@ -6,21 +6,27 @@ Run from the Audit root with Python 3.12 or later. The full current suite uses t
 |---|---|---|
 | `python -B -m pytest -rs` | pytest 9.1.1 | Standalone reconciliation, readers, ledger, review and security |
 | `python -B tools/ci_check.py` | Same plus Node.js 20+ | Standalone tests, compilation, SVG parsing and Portable date boundaries |
-| `python -B tools/verify.py integration` | Contracts 0.1.3 and browser tools | E02, E04, E11, E16, conflict review and offline Portable |
+| `python -B tools/verify.py integration` | Contracts 0.1.4 and browser tools | E02, E04, E11, E16, conflict review and offline Portable |
 | `python -B tools/verify.py all` | All current dependencies | Standalone and integration together |
 | `python -B tools/verify.py historical` | Original verification pack with the sibling layout | Authenticity and legacy reproductions |
 | `python -B tools/verify.py with-archives` | All of the above | Both runs with independent exit codes, nonzero if either fails |
 
 Append `--junitxml PATH` to a verify command. The combined run uses PATH for current tests and adds `-historical` before the suffix for the archive report. Preserve raw logs and exit codes as well. The explicit [archive list](tools/archive-tests.txt) prevents accidentally treating new tests as historical. AU6 standard rules and AU7 issue lifecycle use the same assertions in both runs. The runner explicitly selects the two input sets in separate processes. No missing artifact, dependency or browser is treated as a passing or skipped check.
 
+## Required release checks
+
+The public CI job runs the standalone checks and writes `.local/standalone-ci.xml` by default. Use `--junitxml PATH` for a separate report. The offline release check requires `python -B tools/verify.py all --junitxml .local/current.xml` with the installed dependencies. This includes all [required integration cases](tools/integration-cases.json), including each parameter combination. Compare the actual case identifiers when updating that inventory. A replacement with the same test count can still lose coverage.
+
+Both commands check `test_*.py` and `*_test.py` files against `pytest.ini`, the [scope list](tools/test_scopes.json) and the archive list. Add a new standalone file to an existing test directory or declare its path in `pytest.ini`. Keep integration modules under `tests/integration` and register their expected cases. The scope value `additional` identifies archive-only files. A missing module, an empty module, or a skipped required test fails the check. The console and the XML report retain skip reasons. Historical checks require their original evidence and have a separate result.
+
 ## Installation for a clean checkout
 
-Use a fresh environment and an authorized local wheel directory containing edwall-contracts 0.1.3, pytest 9.1.1 and dependencies. To build Audit, also supply setuptools 77.0.3 or later and the wheel builder. If building Contracts too, use the matching source checkout in a sibling directory. No sibling source checkout is required to run current tests after installing the wheels.
+Use a fresh environment and an authorized local wheel directory containing edwall-contracts 0.1.4, pytest 9.1.1 and dependencies. To build Audit, also supply setuptools 77.0.3 or later and the wheel builder. If building Contracts too, use the matching source checkout in a sibling directory. No sibling source checkout is required to run current tests after installing the wheels.
 
 ```powershell
 # Optional when you already have the two wheels
 python -m pip wheel --no-index --no-build-isolation --wheel-dir "$env:EDWALL_WHEELS" ../Contracts .
-python -m pip install --no-index --find-links "$env:EDWALL_WHEELS" edwall-audit==0.1.0rc6 pytest==9.1.1
+python -m pip install --no-index --find-links "$env:EDWALL_WHEELS" edwall-audit==0.1.0rc8 pytest==9.1.1
 
 # Set NODE_PATH to local node_modules containing the Playwright package.
 # This example assumes it has already been provisioned under .local/browser.

@@ -71,7 +71,7 @@ def prepare_observations(packed, packet, members):
                                  "fileSha256": hashes[PAYLOAD], "locator": f"{PAYLOAD}#/observations/{index}"}
         key = ((row["objectId"], row["relationId"], row["targetId"]) if is_link
                else (row["objectId"], row["propertyId"]))
-        candidates.append({"index": index, "key": key, "sourceLocator": locator, "candidate": candidate})
+        candidates.append({"index": index, "key": list(key), "sourceLocator": locator, "candidate": candidate})
     build_local_projection([row["candidate"] for row in candidates], purpose="E11")
     _check_handover_rows(row["candidate"] for row in candidates)
     counts = Counter(tuple(row["key"]) for row in candidates if row["candidate"]["status"] != "rejected")
@@ -92,6 +92,8 @@ def export_package(record, decision, inspect):
     _check_handover_rows(row for row in candidates if row["status"] == "agreed")
     payload = to_contracts_payload(build_local_projection(candidates, purpose="E16"))
     files = {PAYLOAD: encode(payload).encode(), "data/review.json": encode(decision).encode()}
+    if "inspection" in record:
+        files["data/inspection.json"] = encode(record["inspection"]).encode()
     parent = record["observationsPin"]
     package_id = "E16-" + digest(encode([parent["projectId"], parent["packageId"]]).encode())[:24]
     manifest = encode({"schemaVersion": "0.1.0", "payloadVersion": "0.1.0", "kind": "validated",
@@ -115,13 +117,21 @@ def export_package(record, decision, inspect):
 
 
 class E16Register:
-    def __init__(self, store, project, scope, *, training=False, expected_manifest_sha256=None):
+    def __init__(self, store, project, scope, *, training=False, expected_manifest_sha256=None,
+                 inspection_policy=None):
         # Only the recipient's deployment may supply this pin, never a submitted envelope.
         if expected_manifest_sha256 is not None and (
                 not isinstance(expected_manifest_sha256, str)
                 or not re.fullmatch("[0-9a-f]{64}", expected_manifest_sha256)):
             raise ValueError("E04_INVALID_TRUST_PIN")
         self.expected_manifest_sha256 = expected_manifest_sha256
+        self.inspection_policy = inspection_policy
+        if inspection_policy is not None:
+            from edwall_contracts.inspection import read_policy
+            policy = read_policy(inspection_policy)
+            if not training or (project, scope, expected_manifest_sha256) != (
+                    policy["projectId"], policy["scope"], policy["manifestSha256"]):
+                raise ValueError("E04_INVALID_TRUST_PIN")
         self.store, self.project, self.scope, self.training = store, project, scope, training
         with store.db(write=True) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS e16_review (
@@ -135,7 +145,7 @@ class E16Register:
         from edwall_contracts.package import inspect_package
         return inspect_package
 
-    def submit(self, body, actor):
+    def _inspect(self, body):
         if body.keys() != {"E04", "E11"}:
             raise ValueError("E16_INVALID_ENVELOPE")
         inspect = self.importer()
@@ -144,8 +154,11 @@ class E16Register:
             raw, members = decode(body[name])
             trust = {}
             if name == "E04":
+                standard_files = members
                 trust = {"expected_scope": self.scope,
                          "expected_manifest_sha256": self.expected_manifest_sha256}
+                if self.inspection_policy is not None:
+                    trust["expected_profile_version"] = "0.2.0"
                 # Enforce a configured pin even for the legacy profile, which does
                 # not itself require one. Prevent downgrade to an unpinned E04.
                 if self.expected_manifest_sha256 and digest(raw) != self.expected_manifest_sha256:
@@ -161,12 +174,24 @@ class E16Register:
         entries = prepare_observations(members[PAYLOAD], observations, members)
         record = {"standardPin": reference(standard), "observationsPin": reference(observations),
                   "scope": self.scope, "synthetic": observations.synthetic, "observations": entries}
+        if self.inspection_policy is not None:
+            from edwall_contracts.inspection import inspect_facts
+            report = inspect_facts(self.inspection_policy, standard, standard_files, observations,
+                                   members, scope=self.scope)
+            record["inspection"] = report
+            selected = set(report["selected"])
+            for item in entries:
+                item["eligible"] = item["eligible"] and item["index"] in selected
+        return observations, record
+
+    def submit(self, body, actor):
+        observations, record = self._inspect(body)
         key = observations.manifest_sha256
         with self.store.db(write=True) as db:
             prior = db.execute("SELECT id,record FROM e16_review WHERE package_id=? AND revision=?",
                                (observations.package_id, observations.revision)).fetchone()
             if prior:
-                if prior["id"] != key or json.loads(prior["record"])["standardPin"] != record["standardPin"]:
+                if prior["id"] != key or json.loads(prior["record"]) != record:
                     raise ValueError("E16_REVISION_CONFLICT")
             else:
                 db.execute("""INSERT INTO e16_review(id,package_id,revision,author,inputs,record)
@@ -219,6 +244,18 @@ class E16Register:
                 if not set(approved) <= eligible:
                     raise ValueError("E16_INELIGIBLE_OBSERVATION")
                 decision = intent | {"id": "DEC-" + key[:24], "at": now(), "observationsPin": record["observationsPin"]}
+                if outcome == "publish" and ("inspection" in record or self.inspection_policy is not None):
+                    from edwall_contracts.assurance import permitted
+                    inputs, = self._read(db, key, "inputs")
+                    _, replay = self._inspect(json.loads(inputs))
+                    report = replay.get("inspection")
+                    if (not report or replay != record or not report["eligible"]
+                            or report["selected"] != sorted(approved)):
+                        raise ValueError("E16_REQUIREMENTS_OPEN")
+                    if (not permitted("reviewer", "confirm", reviewer, author)
+                            or any(r.get("author") == reviewer for r in report["checks"])):
+                        raise PermissionError("E16_SELF_REVIEW")
+                    decision.update(author=author, policySha256=report["policySha256"])
                 archive, release = (export_package(record, decision, self.importer())
                                     if outcome == "publish" else (None, None))
                 db.execute("UPDATE e16_review SET decision=?,release=?,archive=? WHERE id=?",

@@ -72,15 +72,43 @@ dialog::backdrop { background: rgba(16, 31, 32, 0.55); }
   body { background: #fff; color: #132c28; }
   .server-shell > nav, header .actions, .skip-link, #login, #search-form, #search-panel,
   #section-tabs, #submission, #source-intake, #review, #e16-intake, #e16-review,
-  #source-cell, #preview-upload-form, button, dialog { display: none !important; }
+  #source-cell, #source-details .panel:has(#cell-evidence:empty),
+  #preview-upload-form, button, dialog { display: none !important; }
   header, main { padding: 0; }
   .layout { display: block; }
   .scroll { overflow: visible; }
   td, th { overflow-wrap: anywhere; }
-  td button[aria-pressed], #jobs button[data-job], #register button[data-review-id] {
+  #observations-region th { overflow-wrap: normal; }
+  td button[aria-pressed], #jobs button[data-job], #register button[data-review-id], #observations td button {
     display: inline !important; min-height: 0; border: 0; padding: 0;
-    color: inherit; background: transparent; box-shadow: none; font: inherit;
+    color: inherit; background: transparent; box-shadow: none; font: inherit; overflow-wrap: anywhere;
   }
   td button[aria-pressed=true] { text-decoration: underline; }
   .panel { border-color: #aabeb4; break-inside: avoid; }
 }
+#issue-panel summary { cursor: pointer; font-weight: 600; padding: 10px 0; overflow-wrap: anywhere; }
+#issue-list details { border-top: 1px solid var(--line); padding: 6px 0; margin-top: 10px; }
+#issue-list li { padding-block: 5px; overflow-wrap: anywhere; }
+#issue-list form { padding-block: 8px; max-width: 36rem; }
+#issue-panel label { max-width: 100%; }
+#review-support summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 600; overflow-wrap: anywhere; }
+#support-preview { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+#review-support button, #details button { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+#inspection ul { padding-inline-start: 1.25rem; }
+#inspection li { padding-block: 5px; }
+#inspection summary { cursor: pointer; min-height: 44px; padding-block: 10px; }
+@media screen and (max-width: 40rem) {
+  #workspace:has(#e16-intake) table, :is(#register, #observations), :is(#register, #observations) tr {
+    display: block; width: 100%;
+  }
+  #workspace:has(#e16-intake) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :is(#register, #observations) tr { border-block-start: 1px solid var(--rule); padding-block: 6px; }
+  :is(#register, #observations) td {
+    display: grid; grid-template-columns: 40% minmax(0,1fr); align-items: center; gap: 8px;
+    border: 0; padding: 4px; overflow-wrap: anywhere;
+  }
+  :is(#register, #observations) td:not(.empty-state)::before { content: attr(data-label); color: var(--muted); }
+  #register td.empty-state { display: block; }
+  #register button { overflow-wrap: anywhere; min-width: 0; }
+}
+@media print { #review-support { display: none !important; } }

@@ -103,7 +103,17 @@ def load_csv(path: str | Path, *, version: str | None = None, name: str | None =
     text = raw_bytes.decode("utf-8-sig")
     # Feed the CSV parser a text stream directly so a quoted field keeps its
     # embedded LF/CR characters and logical record numbers match spreadsheet rows.
-    reader = csv.reader(io.StringIO(text, newline=""))
+    quoted = False
+    separators = set()
+    for char in text:
+        if char == '"':
+            quoted = not quoted
+        elif not quoted and char in "\n\r":
+            break
+        elif not quoted and char in ",;\t":
+            separators.add(char)
+    delimiter = next(iter(separators)) if len(separators) == 1 else ","
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
     try:
         header = next(reader)
     except StopIteration:

@@ -2,6 +2,16 @@
 
 const byId = id => document.getElementById(id);
 const ru = {
+    NUMERIC_LIMIT: "Слишком много цифр. Допустимо до 28 цифр до точки и до 12 после неё. Проверьте исходную ячейку.",
+    INVALID_MEASURE: "Некорректное число. Введите, например, 12.34 без пробелов, валюты и разделителя тысяч. Исправьте ячейку и повторите расчёт.",
+    GRAIN_CONFLICT: "Ключ пуст или повторяется. Укажите уникальный ключ в каждой строке, например P-001 и P-002. Сверьте указанные строки и повторите расчёт.",
+    pageRange: "Страница таблицы", rowsOnPage: "Строки", totalsScope: "Итоги рассчитаны по всей сверке.",
+    sourceSubtotal: "Сумма исходных значений по фильтру", fullTotals: "Вся сверка",
+    subtotalScope: "Сумма по фильтру учитывает все страницы выборки.",
+    yes: "Да", no: "Нет",
+    saveScope: "Скачать область проверки", tagCount: "Подсчёт тегов", allocationCheck: "Сверка распределения",
+    outsideScope: "Свойства, комплектность и приёмка заказчиком не проверены.",
+    hubIdLimit: "В Hub нельзя передать ключ длиннее 240 символов. Сверка сохранит ключ целиком.",
     title: "Сверка источников", inputs: "Входы и профиль",
     skipToContent: "Перейти к содержимому",
     source: "Исходные CSV или XLSX", right: "Назначения CSV или XLSX",
@@ -9,7 +19,7 @@ const ru = {
     downloads: "Скачать результаты",
     profile: "Сохранённый профиль JSON",
     scope: "Область", asOf: "Дата и время (UTC)", run: "Рассчитать", saveProfile: "Сохранить профиль",
-    saveReport: "Скачать сверку", saveDetails: "Скачать детали CSV",
+    saveReview: "Сверка строк (CSV)", saveReport: "Сверка для обмена (JSON)", saveDetails: "Детали для обмена (CSV)",
     register: "Вклады исходных строк", filter: "Распределение", all: "Все", issues: "Открытые замечания",
     searchKey: "Фильтр по тегу / ключу", pageSizeLabel: "Строк на странице",
     noRows: "Загрузите данные и нажмите «Рассчитать», чтобы увидеть строки.",
@@ -24,7 +34,7 @@ const ru = {
     saveComparison: "Скачать сравнение", evidence: "Адреса доказательств", unique: "Однозначно", allocated: "Распределено",
     ambiguous: "Спорно", unassigned: "Без назначения", loading: "Расчёт…",
     MATCH: "Витрина совпадает", VIEW_MISMATCH: "Расхождение витрины",
-    defaultProfile: "Профиль PS-01", approvalBlocked: "Согласование заблокировано",
+    defaultProfile: "Распределение затрат", approvalBlocked: "Согласование заблокировано",
     calculated: "Расчёт выполнен",
     saveMeasures: "Скачать показатели", measures: "Отношение и конверсия единиц",
     sourcesTitle: "Поставки источников", sourceRegisterTitle: "Регистрация поставки",
@@ -49,11 +59,22 @@ const ru = {
     previewRefreshSources: "Обновить источники", previewRun: "Предпросмотр извлечения",
     previewResult: "Результат извлечения",
     previewEmpty: "Выберите шаблон и зарегистрированный оригинал, затем запустите предпросмотр.",
-    previewField: "Поле", previewValue: "Значение", previewLocator: "Локатор",
+    previewField: "Поле", previewValue: "Значение", previewLocator: "Место в источнике",
 };
 const en = Object.fromEntries([...document.querySelectorAll("[data-msg]")].map(node => [node.dataset.msg, node.textContent]));
-Object.assign(en, {sourceSheet:"Source worksheet", rightSheet:"Assignments worksheet", unique: "Unique", allocated: "Allocated", ambiguous: "Ambiguous", unassigned: "Unassigned", loading: "Calculating…",
-    MATCH: "Detail view matches", VIEW_MISMATCH: "Detail view mismatch", defaultProfile: "PS-01 profile",
+Object.assign(en, {
+    NUMERIC_LIMIT: "Too many digits. Use up to 28 digits before the decimal point and 12 after it. Check the source cell.",
+    INVALID_MEASURE: "Invalid number. Enter a value such as 12.34 without spaces, currency or grouping. Correct the cell and run again.",
+    GRAIN_CONFLICT: "Empty or repeated key. Supply a unique key per row, such as P-001 and P-002. Compare the listed rows and run again.",
+    pageRange: "Table page", rowsOnPage: "Rows", totalsScope: "Totals cover the entire reconciliation.",
+    sourceSubtotal: "Filtered source subtotal", fullTotals: "Full reconciliation",
+    subtotalScope: "The subtotal includes matching rows on all pages.",
+    yes: "Yes", no: "No",
+    tagCount: "Tag count", allocationCheck: "Allocation check",
+    outsideScope: "Properties, completeness and customer acceptance unchecked.",
+    hubIdLimit: "Hub cannot index keys over 240 characters. The review retains the full key.",
+    sourceSheet:"Source worksheet", rightSheet:"Assignments worksheet", unique: "Unique", allocated: "Allocated", ambiguous: "Ambiguous", unassigned: "Unassigned", loading: "Calculating…",
+    MATCH: "Detail view matches", VIEW_MISMATCH: "Detail view mismatch", defaultProfile: "Cost allocation",
     approvalBlocked: "Approval blocked", calculated: "Calculation complete", SELECT_TABLE: "Select a table up to 32 MiB",
     SELECT_SHEET: "Specify the worksheet", SOURCE_HASH_MISMATCH: "Source file hash changed",
     UNSUPPORTED_PROFILE: "Unsupported profile", INVALID_PROFILE: "Invalid profile"});
@@ -92,6 +113,101 @@ Object.assign(en, {sourceFiles: "Or select individual files", sourceFilesHint:
     "For files in one folder only. Selecting files clears the folder choice and vice versa."});
 Object.assign(ru, {sourceFiles: "Или выберите файлы по отдельности", sourceFilesHint:
     "Только для файлов без подпапок. Выбор файлов сбросит выбор папки и наоборот."});
+Object.assign(en, {
+    UNASSIGNED: "No recipient assigned",
+    AMBIGUOUS: "Several recipients match",
+    ROUNDING_REMAINDER: "Rounding difference",
+    MULTIPLE_UNITS: "Review each unit separately",
+    RATIO_BLOCKED: "Ratio cannot be calculated",
+    CALCULATION_BLOCKED: "Check the calculation",
+    reviewIssue: "Review this row in Audit",
+    countUnit: "tags",
+    tagProfile: "Tag reconciliation",
+    tagCostProfile: "Costs by model tag",
+    SOURCE_TRUNCATED: "The source file is incomplete. Select the full copy listed in the inventory.",
+    costProfile: "Cost allocation",
+    RIGHT_ORPHAN: "An assignment has no matching source row.", INVALID_SHARES: "Check the allocation shares.",
+    MULTIPLE_GLOBAL_IDS: "Several identifiers match the same row.", INVALID_UNIT: "Enter a unit as text.",
+    RIGHT_ID_CONFLICT: "Use a unique assignment identifier.", COLUMN_MISSING: "Add the missing column.",
+    INVALID_XLSX: "Choose a readable Excel workbook.", INVALID_VIEW: "Choose the saved comparison file.",
+    inputError: "Check the selected files and the column mapping, then try again."
+});
+Object.assign(ru, {
+    UNASSIGNED: "Не указан получатель",
+    AMBIGUOUS: "Подходят несколько получателей",
+    ROUNDING_REMAINDER: "Остаток после округления",
+    MULTIPLE_UNITS: "Проверьте каждую единицу отдельно",
+    RATIO_BLOCKED: "Нельзя вычислить отношение",
+    CALCULATION_BLOCKED: "Проверьте расчёт",
+    reviewIssue: "Проверьте строку в Audit",
+    countUnit: "шт.",
+    tagProfile: "Сверка тегов",
+    tagCostProfile: "Стоимость по тегам модели",
+    SOURCE_TRUNCATED: "Исходный файл получен не полностью. Выберите полную копию из описи.",
+    costProfile: "Распределение затрат",
+    RIGHT_ORPHAN: "Для назначения нет строки в исходной таблице.", INVALID_SHARES: "Проверьте доли распределения.",
+    MULTIPLE_GLOBAL_IDS: "Строке соответствуют несколько идентификаторов.", INVALID_UNIT: "Укажите единицу измерения текстом.",
+    RIGHT_ID_CONFLICT: "Укажите уникальный номер назначения.", COLUMN_MISSING: "Добавьте недостающий столбец.",
+    INVALID_XLSX: "Выберите доступную для чтения книгу Excel.", INVALID_VIEW: "Выберите сохранённый файл сравнения.",
+    inputError: "Проверьте файлы и сопоставление столбцов, затем повторите попытку."
+});
+Object.assign(en, {
+    inspectColumns:"Check columns", mappingTitle:"Input columns", mappingReady:"Columns checked. No calculation was run.",
+    mappingBlocked:"Check the file and profile before calculating. The inputs do not match.",
+    mappingUnused:"Not used in this calculation", mappingMissing:"Missing required columns",
+    mappingRemoved:"Removed columns", mappingAdded:"New columns", mappingOrder:"Column names or order changed",
+    mappingDelimiter:"File separator changed", mappingHash:"File contents differ from the saved profile",
+    mappingPolicy:"Decimals use a point. Empty or whitespace-only keys are missing. Each amount needs a value and a unit.",
+    mappingTypes:{text:"Text",integer:"Integer",decimal:"Number",unit:"Unit",boolean:"Yes or no",unused:"Unused"},
+    mappingSeparators:{",":"Comma",";":"Semicolon","\t":"Tab"}, mappingSample:"Examples", mappingFields:"Column and type",
+    mappingHint:"A saved profile includes example values from the selected files."
+});
+Object.assign(en, {mappingLink:"Source link"});
+Object.assign(ru, {mappingLink:"Ссылка на источник"});
+Object.assign(ru, {
+    inspectColumns:"Проверить столбцы", mappingTitle:"Входные столбцы", mappingReady:"Столбцы проверены. Расчёт не запускался.",
+    mappingBlocked:"Файлы не соответствуют профилю. Проверьте сопоставление перед расчётом.",
+    mappingUnused:"Не используются в расчёте", mappingMissing:"Нет обязательных столбцов",
+    mappingRemoved:"Удалённые столбцы", mappingAdded:"Новые столбцы", mappingOrder:"Изменились заголовки или порядок",
+    mappingDelimiter:"Изменился разделитель", mappingHash:"Содержимое файла отличается от сохранённого профиля",
+    mappingPolicy:"Дробная часть отделяется точкой. Пустые ключи и ключи из пробелов считаются пропущенными. Для каждой суммы нужны значение и единица.",
+    mappingTypes:{text:"Текст",integer:"Целое число",decimal:"Число",unit:"Единица",boolean:"Да или нет",unused:"Не используется"},
+    mappingSeparators:{",":"Запятая",";":"Точка с запятой","\t":"Табуляция"}, mappingSample:"Примеры", mappingFields:"Столбец и тип",
+    mappingHint:"В сохранённый профиль войдут примеры значений из выбранных файлов."
+});
+let mapping = null;
+function drawMapping() {
+    const panel = byId("input-mapping"), content = byId("column-report");
+    panel.hidden = !mapping;
+    content.replaceChildren();
+    if (!mapping) return;
+    function child(parent, tag, value) {
+        const item = document.createElement(tag);
+        item.textContent = value;
+        parent.append(item);
+        return item;
+    }
+    child(content,"p",text("mappingPolicy"));
+    mapping.schema.forEach((table,i)=>{
+        const diff = mapping.changes[i];
+        child(content,"h3",[table.name,table.sheet,text("mappingSeparators")[table.delimiter]].filter(Boolean).join(" · "));
+        for(const [field,key] of [["required","mappingMissing"],["added","mappingAdded"],["removed","mappingRemoved"],["unused","mappingUnused"]]) {
+            const columns = diff[field].filter(name => field !== "unused" || i !== 0 || !linkColumns.has(name));
+            if(columns.length) child(content,"p",text(key)+" · "+columns.join(", "));
+        }
+        for(const [field,key] of [["headerChanged","mappingOrder"],["delimiterChanged","mappingDelimiter"],["contentChanged","mappingHash"]]) {
+            if(diff[field]) child(content,"p",text(key));
+        }
+        const list = child(content,"ul","");
+        for(const col of table.columns) {
+            const link = i === 0 && col.type === "unused" && linkColumns.has(col.name);
+            child(list,"li",[sourceColumnLabel(col.name), link ? text("mappingLink") : text("mappingTypes")[col.type],
+                ...(link ? [] : col.examples)].join(" · "));
+        }
+    });
+    child(content,"p",text("mappingHint"));
+}
+
 const text = key => (byId("lang").value === "ru" ? ru[key] : en[key]) ?? key;
 let restored = null, report = null, comparison = null, selected = null, page = 0, revision = 0;
 let runMessage = null, viewMessage = null;
@@ -107,16 +223,29 @@ function writePref(key, value) {
 function status(id, message) {
     const node = byId(id);
     const [key, ...rest] = (message?.text ?? "").split(" · ");
-    node.textContent = key ? [text(key), ...rest].join(" · ") : "";
+    const unknown = message?.tone === "error" && text(key) === key;
+    const label = unknown ? text("inputError") : text(key);
+    if (key === "GRAIN_CONFLICT" && rest.length) {
+        const raw = rest.pop();
+        try {
+            const parts = JSON.parse(raw);
+            if (Array.isArray(parts)) rest.push(parts.map(value => value == null ? "—" : String(value)).join(" / "));
+        } catch { /* A malformed key still has its source row addresses. */ }
+    }
+    const issues = (message?.issues ?? []).map(code => text(code) === code ? text("reviewIssue") : text(code));
+    node.textContent = key ? [label, ...(unknown ? [] : rest), ...issues].join(" · ") : "";
     node.dataset.tone = message?.tone ?? "";
     node.setAttribute("role", message?.tone === "error" ? "alert" : "status");
+    showSupport(node, message, key);
 }
 
 function profileLabel() {
     const profile = report?.profile ?? restored?.profile;
-    const revision = profile?.sourceRef?.version;
-    byId("profile-note").textContent = profile ? profile.profileId + " · " + profile.version +
-        (revision ? " · " + text("sourceRevision") + " " + revision : "") : text("defaultProfile");
+    const labels = new Map([["3D-Tag-counts","tagProfile"],["3D-Tag-costs","tagCostProfile"],["PS-01","costProfile"]]);
+    const label = labels.get(profile?.profileId);
+    const source = profile?.sourceRef?.version;
+    byId("profile-note").textContent = profile ? (label ? text(label) : profile.profileId) + " · " + profile.version +
+        (source && source !== "Unspecified" && profile.profileId !== "PS-01" ? " · " + text("sourceRevision") + " " + source : "") : text("defaultProfile");
 }
 
 function viewDetails() {
@@ -129,21 +258,36 @@ function viewDetails() {
     status("view-status", viewMessage);
 }
 
-function draw() {
-    handover.rowChanged();
-    const rows = report?.reconciliation.contributions ?? [];
+function displayUnit(unit) {
+    return unit === "count" && report?.profile.profileId === "3D-Tag-counts" ? text("countUnit") : unit;
+}
+
+function visibleRows(rows) {
     const needle = byId("key-filter").value.trim().toLowerCase();
-    const all = byId("filter").value === "all";
-    const visible = all && !needle ? rows : rows.filter(row => {
-        if (!all && ["unique", "allocated"].includes(row.distribution)) return false;
+    const group = byId("filter").value;
+    const all = group === "all";
+    return all && !needle ? rows : rows.filter(row => {
+        if (group === "issues" && ["unique", "allocated"].includes(row.distribution)) return false;
+        if (!all && group !== "issues" && row.distribution !== group) return false;
         if (needle && !row.id.toLowerCase().includes(needle) && !String(row.distribution).toLowerCase().includes(needle)) return false;
         return true;
     });
+}
+
+function draw() {
+    const rows = report?.reconciliation.contributions ?? [];
+    reviewFocus.summary(rows);
+    const visible = visibleRows(rows);
     const maxPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1);
     if (page > maxPage) page = maxPage;
     const tbody = byId("register");
     tbody.replaceChildren();
-    for (const row of visible.slice(page * pageSize, (page + 1) * pageSize)) {
+    const currentRows = visible.slice(page * pageSize, (page + 1) * pageSize);
+    if (selected && currentRows.length && !currentRows.some(item => item.id === selected)) {
+        selected = currentRows[0].id;
+    }
+    handover.rowChanged();
+    for (const row of currentRows) {
         const tr = tbody.insertRow();
         const button = document.createElement("button");
         button.type = "button";
@@ -154,14 +298,14 @@ function draw() {
                 item.setAttribute("aria-pressed", String(item === button));
             selected = row.id;
             handover.rowChanged();
-            displayEvidence(row.locators);
+            reviewFocus.row(row);
             button.focus({preventScroll:true});
         };
         const key = document.createElement("span");
         key.className = "print-value";
         key.textContent = row.id;
         tr.insertCell().append(button, key);
-        for (const [value, numeric] of [[row.source, true], [row.joined, true], [row.unit, false],
+        for (const [value, numeric] of [[row.source, true], [row.joined, true], [displayUnit(row.unit), false],
                                         [text(row.distribution), false]]) {
             const cell = tr.insertCell();
             if (numeric) cell.className = "amount";
@@ -174,28 +318,65 @@ function draw() {
         cell.className = "empty-state";
         cell.textContent = text(rows.length ? "noMatchingRows" : "noRows");
     }
-    byId("counts").textContent = report ? [
-        visible.length + " / " + rows.length,
+    const subtotal = byId("source-subtotal");
+    const filtered = byId("filter").value !== "all" || byId("key-filter").value.trim() !== "";
+    subtotal.hidden = !filtered || !visible.length;
+    subtotal.textContent = subtotal.hidden ? "" : [
+        text("sourceSubtotal"),
+        ...sourceSubtotals(visible).map(({unit, value}) => value + " " + displayUnit(unit))
+    ].join(" · ");
+    byId("row-count").textContent = report ? text("rowsOnPage") + " " + visible.length + " / " + rows.length : "";
+    byId("full-totals").textContent = report ? [
+        text("fullTotals"),
         ...report.reconciliation.totals.map(total => {
             const parts = [[text("sourceCell"),total.source],[text("assignedOnce"),total.assigned],
                 [text("missingCost"),total.unassigned],[text("unclearCost"),total.ambiguous]];
-            return parts.filter(([,v]) => v != null).map(([k,v]) => k + " " + v + " " + total.id).join(" · ");
+            return parts.filter(([,v]) => v != null).map(([k,v]) => k + " " + v + " " + displayUnit(total.id)).join(" · ");
         }),
+    ].join(" · ") : "";
+    const range = byId("print-range");
+    range.hidden = !report;
+    const first = page * pageSize;
+    range.textContent = report ? [
+        ...(currentRows.length ? [text("pageRange") + " " + (page + 1) + " / " + (maxPage + 1),
+            text("rowsOnPage") + " " + (first + 1) + "–" + (first + currentRows.length) + " / " + visible.length] :
+            [text("noMatchingRows")]),
+        text(subtotal.hidden ? "totalsScope" : "subtotalScope")
     ].join(" · ") : "";
     byId("previous").disabled = page === 0;
     byId("next").disabled = (page + 1) * pageSize >= visible.length;
     const review = byId("review-assignments");
     review.hidden = !rows.some(row => !["unique", "allocated"].includes(row.distribution));
-    const activeLocators = visible.find(row => row.id === selected)?.locators;
-    displayEvidence(activeLocators);
+    reviewFocus.row(currentRows.find(row => row.id === selected));
 }
 
-function displayEvidence(activeLocators) {
-    byId("evidence-panel").hidden = !activeLocators;
-    byId("evidence").textContent = activeLocators ? activeLocators.join("\n") : text("noEvidence");
+function checkScope(result) {
+    const {profile, reconciliation: {meta, totals, contributions}} = result;
+    return {
+        schema: "edwall.audit.scope.v1", scope: meta.scope, asOf: meta.asOf,
+        profile: profile.profileId + "@" + profile.version, measure: profile.measure,
+        kind: profile.profileId === "3D-Tag-counts" && totals.length && totals.every(t => t.id === "count")
+            ? "tagCount" : "allocationCheck",
+        totals: totals.map(({id, source}) => ({unit: id, source})),
+        inputs: [profile.sourceRef, ...profile.steps.map(step => step.rightRef)].map(({path, sha256}) => ({path, sha256})),
+        unchecked: ["properties", "completeness", "customerAcceptance"],
+        calculationBlocked: result.calculation.approvalBlocked,
+        exceedsHubIdLimit: contributions.some(row => row.id.length > 240)
+    };
+}
+
+function scopeLabel(result) {
+    const scope = checkScope(result);
+    return [text(scope.kind), ...scope.totals.map(t => t.source + " " + (scope.kind === "tagCount" ? text("countUnit") : t.unit)),
+        ...scope.inputs.map(ref => ref.path), text("outsideScope"),
+        ...(scope.exceedsHubIdLimit ? [text("hubIdLimit")] : [])].join(" · ");
 }
 
 function refresh() {
+    drawMapping();
+    byId("check-scope").hidden = !report;
+    byId("check-scope").textContent = report ? scopeLabel(report) : "";
+    byId("save-scope").disabled = !report;
     byId("reconciliation-page").classList.toggle("has-results", !!report);
     for (const id of ["result-files", "comparison-panel"]) byId(id).hidden = !report;
     modelInbox.paint();
@@ -204,7 +385,7 @@ function refresh() {
     status("run-status", runMessage);
     viewDetails();
     draw();
-    for (const id of ["save-profile", "save-report", "save-details", "view"]) byId(id).disabled = !report;
+    for (const id of ["save-profile", "save-report", "save-review", "save-details", "view"]) byId(id).disabled = !report;
     byId("save-comparison").disabled = !comparison;
     const showMeasures = Boolean(report && Object.keys(report.measures).length);
     byId("save-measures").disabled = !showMeasures;
@@ -213,8 +394,9 @@ function refresh() {
     byId("input-order").textContent = [...byId("right").files].map(file => file.name).join(" → ");
 }
 
-function invalidate() {
-    handover.reset();
+function invalidate(reason) {
+    reviewFocus.reset();
+    handover.reset(reason);
     activeRun?.();
     setRunning(false);
     for (const id of ["source", "right", "scope", "asOf", "rightSheet", "profile"]) {
@@ -225,6 +407,8 @@ function invalidate() {
         }
     }
     revision++;
+    mapping = null;
+    byId("input-mapping").open = false;
     report = comparison = runMessage = viewMessage = selected = null;
     page = 0;
     byId("view").value = "";
@@ -234,7 +418,7 @@ function invalidate() {
 let activeRun = null;
 
 function setRunning(running) {
-    byId("run").disabled = running;
+    byId("inspect-columns").disabled = byId("run").disabled = running;
     byId("cancel-run").hidden = !running;
     byId("run-progress").hidden = !running;
     byId("run-progress").removeAttribute("value");
@@ -263,7 +447,9 @@ function reconcileAsync(message) {
             worker.onerror = worker.onmessageerror = () => finish(null, "WORKER_FAILED");
             worker.onmessage = ({data}) => {
                 if (done) return;
-                if (data.progress !== undefined) {
+                if (data.mapping) {
+                    mapping = data.mapping;
+                } else if (data.progress !== undefined) {
                     byId("run-progress").value = data.progress;
                     byId("run-percent").textContent = data.progress + "%";
                 } else {
@@ -289,6 +475,8 @@ async function restoreProfile(file) {
         if (saved.format && saved.format !== "audit-portable-profile-1") throw new Error("INVALID_PROFILE");
         restored = saved.format ? saved : {profile: saved};
         if (!supportedProfile(restored.profile)) throw new Error("UNSUPPORTED_PROFILE");
+        if (restored.inputSchema !== undefined && !validateInputSchema(restored.inputSchema, restored.profile.steps.length + 1))
+            throw new Error("INVALID_PROFILE");
         if (Object.hasOwn(restored, "asOf") && !validAuditUtc(restored.asOf)) {
             throw new Error("INVALID_PROFILE_DATE");
         }
@@ -302,7 +490,8 @@ async function restoreProfile(file) {
     } catch (error) {
         if (current !== revision) return;
         restored = {invalid: true, profile: {profileId: "—", version: "—"}};
-        runMessage = {text: error instanceof SyntaxError ? "INVALID_PROFILE" : error.message, tone: "error"};
+        runMessage = {text: error instanceof SyntaxError ? "INVALID_PROFILE" : error.message,
+            step: "openProfile", tone: "error"};
         markError("profile");
         return;
     }
@@ -317,7 +506,8 @@ function markError(field) {
     input.focus();
 }
 
-async function calculate() {
+async function calculate(preview = false) {
+    const step = preview ? "inspectColumns" : "run";
     invalidate();
     setRunning(true);
     const current = revision;
@@ -338,7 +528,7 @@ async function calculate() {
         const missing = document.querySelector("#source-sheets select:has(option:checked[value='']), #right-sheets select:has(option:checked[value=''])");
         if (missing) {
             setRunning(false);
-            runMessage = {text: "SELECT_SHEET", tone: "error"};
+            runMessage = {text: "SELECT_SHEET", step, tone: "error"};
             refresh();
             missing.focus();
             return;
@@ -352,21 +542,30 @@ async function calculate() {
             /\.xlsx$/i.test(file.name) ? {table: await readInput(file, allSheets[index], true)}
                 : {file, sheet: allSheets[index]}));
         if (current !== revision) return;
-        const result = await reconcileAsync({inputs, restored, scope, asOf});
+        const result = await reconcileAsync({inputs, restored, scope, asOf, preview});
         if (current !== revision) return;
+        if (mapping && (preview || mapping.blocked || mapping.changes.some((row,i) =>
+            row.unused.some(column => i !== 0 || !linkColumns.has(column)))))
+            byId("input-mapping").open = true;
+        if (!result) {
+            setRunning(false);
+            runMessage = mapping?.blocked ? {text:"mappingBlocked", step, tone:"error"} : {text:"mappingReady", tone:"ok"};
+            refresh();
+            return;
+        }
         report = result;
         handover.bind(selection);
         setRunning(false);
         runMessage = {text: report.calculation.approvalBlocked ? "approvalBlocked" : "calculated",
                       tone: report.calculation.approvalBlocked ? "error" : "ok"};
         if (report.calculation.issues.length) {
-            runMessage.text += " · " + [...new Set(report.calculation.issues.map(issue => issue.code))].join(", ");
+            runMessage.issues = [...new Set(report.calculation.issues.map(issue => issue.code))];
         }
     } catch (error) {
         if (current !== revision) return;
         setRunning(false);
         const code = error instanceof SyntaxError ? "WORKSHEET_MISMATCH" : error.message;
-        runMessage = {text: code, tone: "error"};
+        runMessage = {text: code, step, tone: "error"};
         const field = new Map([["NEED_SOURCE", "source"], ["NEED_ASSIGNMENTS", "right"],
             ["WORKSHEET_MISMATCH", "right"], ["INVALID_PROFILE", "profile"],
             ["INVALID_SCOPE_OR_DATE", byId("scope").value.trim() ? "asOf" : "scope"]]).get(code);
@@ -408,7 +607,7 @@ function saveFile(name, value, type = "application/json") {
 for (const id of ["source", "right", "sourceSheet", "rightSheet", "scope", "asOf"]) {
     const field = byId(id);
     field.addEventListener(field.type === "file" ? "change" : "input", () => {
-        invalidate();
+        invalidate(id === "scope" ? "project" : id === "asOf" ? "revision" : "document");
         if (id === "source") updateSheets(id, [restored?.inputSelection?.sourceSheet]);
         if (id === "right") updateSheets(id, restored?.inputSelection?.rightSheets);
     });
@@ -416,13 +615,14 @@ for (const id of ["source", "right", "sourceSheet", "rightSheet", "scope", "asOf
 byId("asOf").addEventListener("change", () => {
     if (!validAuditUtc(byId("asOf").value.trim())) {
         invalidate();
-        runMessage = {text: "INVALID_SCOPE_OR_DATE", tone: "error"};
+        runMessage = {text: "INVALID_SCOPE_OR_DATE", step: "checkDate", tone: "error"};
         markError("asOf");
     }
 });
 byId("asOf").value = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 byId("profile").onchange = event => restoreProfile(event.target.files[0]);
-byId("run").onclick = calculate;
+byId("run").onclick = () => calculate();
+byId("inspect-columns").onclick = () => calculate(true);
 byId("cancel-run").onclick = () => {
     invalidate();
     runMessage = {text: "cancelled"};
@@ -435,7 +635,7 @@ function saveCalculation(...args) {
     const meta = report.reconciliation.meta;
     if (!validAuditUtc(meta.asOf) || meta.asOf !== byId("asOf").value.trim()) {
         invalidate();
-        runMessage = {text: "INVALID_SCOPE_OR_DATE", tone: "error"};
+        runMessage = {text: "INVALID_SCOPE_OR_DATE", step: "checkDate", tone: "error"};
         return markError("asOf");
     }
     saveFile(...args);
@@ -451,7 +651,8 @@ window.addEventListener("beforeprint", () => {
             output.className = "print-value";
             label.append(output);
         }
-        const value = field.files ? [...field.files].map(file => file.name).join(", ") :
+        const value = field.type === "checkbox" ? text(field.checked ? "yes" : "no") :
+            field.files ? [...field.files].map(file => file.name).join(", ") :
             field.selectedOptions ? field.selectedOptions[0]?.textContent : field.value;
         output.textContent = value || "—";
     }
@@ -460,9 +661,12 @@ window.addEventListener("beforeprint", () => {
 byId("save-profile").onclick = () => saveCalculation("audit-profile.json", {
     format: "audit-portable-profile-1", profile: report.profile, inputSelection: report.inputSelection,
     scope: report.reconciliation.meta.scope, asOf: report.reconciliation.meta.asOf,
+    ...(mapping ? {inputSchema: mapping.schema} : {}),
     ...(restored?.calculationOptions ? {calculationOptions: restored.calculationOptions} : {}),
 });
+byId("save-scope").onclick = () => saveCalculation("check-scope.json", checkScope(report));
 byId("save-report").onclick = () => saveCalculation("reconciliation.json", report.reconciliation);
+byId("save-review").onclick = () => saveCalculation(...reviewExport(report, document.documentElement.lang));
 byId("save-details").onclick = () => saveCalculation("detail.csv", writeDetail(report), "text/csv;charset=utf-8");
 byId("save-measures").onclick = () => saveCalculation("measures.json", report.measures);
 byId("save-comparison").onclick = () => saveCalculation("comparison.json", comparison);
@@ -493,6 +697,8 @@ byId("lang").onchange = event => {
     refresh();
     drawPortableSources();
 };
+const showSupport = initializeSupport();
+const reviewFocus = initializeReviewFocus();
 const handover = initializeHandover();
 const modelInbox = initializeModelInbox();
 initializePortableSources();

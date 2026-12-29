@@ -9,7 +9,10 @@ function reviewThread({prefix, role, select, incoming, save, fresh, change}) {
     const wire = "edwall.audit.comment.v2", ack = "edwall.audit.comment-receipt.v2";
     const schema = "edwall.audit.comments.v2";
     const labels = {
-        saved: ["Local", "Локально"], imported: ["Imported", "Импортировано"],
+        saved: ["In this window", "В этом окне"], imported: ["Imported", "Импортировано"],
+        unsaved: ["Save the latest discussion before closing.", "Перед закрытием сохраните изменения в обсуждении."],
+        download: ["Download requested. Check the saved history file.", "Запрошено скачивание. Проверьте сохранённый файл истории."],
+        loaded: ["History opened from file.", "История открыта из файла."],
         sent: ["Waiting for receipt", "Ожидание квитанции"], received: ["Received", "Получено"],
         confirmed: ["Receipt confirmed", "Получение подтверждено"],
         unconfirmed: ["Unconfirmed. Save history for manual delivery.", "Не подтверждено. Сохраните историю для ручной передачи."],
@@ -29,6 +32,7 @@ function reviewThread({prefix, role, select, incoming, save, fresh, change}) {
     const compare = (a, b) => a.clock - b.clock || (a.key < b.key ? -1 : a.key === b.key ? 0 : 1);
     const entries = new Map(), pending = new Map(), delivered = new Map();
     const pageSize = 20;
+    let persistence = "";
     let packet, ids, port, nonce, count = 0, clock = 0, page = 0, sorted = [], state = "";
     function valid(entry) {
         return exact(entry, fields) && typeof entry.key === "string" && /^[0-9a-f]{32}$/.test(entry.key) &&
@@ -50,7 +54,7 @@ function reviewThread({prefix, role, select, incoming, save, fresh, change}) {
         field("-save").disabled = !entries.size;
         field("-older").disabled = (page + 1) * pageSize >= entries.size;
         field("-newer").disabled = !page;
-        field("-status").textContent = state ? label(state) : "";
+        field("-status").textContent = [state, persistence].filter(Boolean).map(label).join(" · ");
         const end = Math.max(0, sorted.length - page * pageSize);
         field("").replaceChildren(...sorted.slice(Math.max(0, end - pageSize), end).reverse().map(key => {
             const {item, status} = entries.get(key);
@@ -71,6 +75,7 @@ function reviewThread({prefix, role, select, incoming, save, fresh, change}) {
         change(value);
     }
     function append(item, status) {
+        persistence = "unsaved";
         clock = Math.max(clock, item.clock);
         entries.set(item.key, {item, status});
         let pos = sorted.length;
@@ -95,6 +100,7 @@ function reviewThread({prefix, role, select, incoming, save, fresh, change}) {
         if (packet?.sha256 === value?.sha256) return;
         detach();
         packet = value;
+        persistence = state = "";
         entries.clear();
         sorted = [];
         page = clock = 0;
@@ -188,6 +194,7 @@ function reviewThread({prefix, role, select, incoming, save, fresh, change}) {
             clock = Math.max(clock, item.clock);
             entries.set(key, {item, status: "imported"});
         }
+        persistence = additions.size === entries.size ? "loaded" : "unsaved";
         sorted = [...entries.keys()].sort((a, b) => compare(entries.get(a).item, entries.get(b).item));
         page = 0;
         return true;
@@ -195,8 +202,11 @@ function reviewThread({prefix, role, select, incoming, save, fresh, change}) {
     field("-older").onclick = () => { page++; paint(); };
     field("-newer").onclick = () => { page--; paint(); };
     field("-save").onclick = () => {
-        if (fresh() && packet && sorted.length) save({schema, sha256: packet.sha256,
-            comments: sorted.map(key => entries.get(key).item)});
+        if (fresh() && packet && sorted.length) {
+            save({schema, sha256: packet.sha256, comments: sorted.map(key => entries.get(key).item)});
+            persistence = "download";
+            paint();
+        }
     };
     field("-load").onchange = async event => {
         const file = event.target.files[0], current = packet;
