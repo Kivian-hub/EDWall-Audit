@@ -102,7 +102,7 @@ const AuditLinks = (() => {
         async function attach(packet) {
             const state = get();
             if (!state?.events.length) return;
-            const subset = L.select(state,packet.values.map(row => row.tag));
+            const subset = L.select(L.forHandover(state),packet.values.map(row => row.tag));
             if (subset.events.length) packet.documentLinks = await L.seal(subset);
             if (get() !== state) throw Error("changed");
         }

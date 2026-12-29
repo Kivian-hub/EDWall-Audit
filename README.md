@@ -15,7 +15,7 @@ EDWall Audit checks equipment tag names and engineering data against the project
 - **Data quality.** Find unknown classes, missing properties, incorrect units and values outside the permitted range or list. Columns without a match are listed separately so you know what the check left out.
 - **Cross-check a second register.** Compare one numeric property and its unit using the equipment tag. Audit flags conflicting values, missing or ambiguous references and links to the wrong class.
 - **Evidence for corrections.** Open a finding to see the original row, the cell address and the expected value. Leave a comment and return a CSV report to the supplier. Recheck the revised register to see which findings remain.
-- **PDF drawings, diagrams and tables.** Check the text layer against Standard class patterns. Review exact matches and similar spellings on the original page. Add comments and propose corrections. Exchange the draft or the document register with 3D, Hub and Handover. [How to check PDF tags](docs/Portable.md#pdf-tag-check-and-document-links).
+- **PDF drawings, diagrams and tables.** Check text and scans against Standard class patterns. Download PDF and Excel reports. Review exact matches and similar spellings on the original page. Add comments and propose corrections. Exchange the draft or the document register with 3D, Hub and Handover. [How to check PDF tags](docs/Portable.md#pdf-tag-check-and-document-links).
 - **Handover.** Once all findings are resolved, record who reviewed the data and why. Save the reviewed values, units and source references for [Handover](https://github.com/Kivian-hub/EDWall-Handover) to prepare equipment passports. The original register stays intact.
 
 ## Quickstart
@@ -53,7 +53,7 @@ EDWall Audit проверяет имена тегов оборудования �
 - **Проверка характеристик.** Audit находит неизвестные классы, пропуски, неверные единицы измерения и значения за пределами диапазона или допустимого перечня. Отдельно видны столбцы, которые остались вне проверки.
 - **Проверка данных из другой ведомости.** Сравните числовую характеристику и единицу измерения по тегу оборудования. Audit покажет расхождения, отсутствующие и неоднозначные связи, а также ссылки на оборудование другого класса.
 - **Обоснованные замечания поставщику.** Из результата можно открыть исходную строку, увидеть адрес ячейки и сравнить значение с требованием. Добавьте комментарий, верните отчёт в CSV и проверьте следующую редакцию реестра. Так видно, какие замечания устранены.
-- **Чертежи, схемы и таблицы в PDF.** Audit ищет в текстовом слое теги по маскам классов из Standard. Сверьте точные и похожие обозначения с оригиналом на нужной странице, оставьте замечание или предложите исправление. Черновой отчёт и реестр связей можно передать в 3D, Hub и Handover. [Как проверить теги в PDF](docs/Portable.md#теги-в-pdf-и-связи-с-документами).
+- **Чертежи, схемы и таблицы в PDF.** Audit ищет теги в тексте и сканах по маскам Standard и формирует отчёты PDF и Excel. Сверьте точные и похожие обозначения с оригиналом на нужной странице, оставьте замечание или предложите исправление. Черновой отчёт и реестр связей можно передать в 3D, Hub и Handover. [Как проверить теги в PDF](docs/Portable.md#теги-в-pdf-и-связи-с-документами).
 - **Данные для паспортов.** Когда замечаний больше нет, укажите, кто проверил реестр и на каком основании принял решение. Проверенные значения вместе с единицами и ссылками на источники можно передать в [Handover](https://github.com/Kivian-hub/EDWall-Handover#русский). Исходный файл останется без изменений.
 
 ### Как проверить реестр
@@ -75,3 +75,17 @@ EDWall Audit проверяет имена тегов оборудования �
 - Для [независимого согласования](docs/Review.md) нужны отдельные учётные записи автора и проверяющего. [Серверный пакет](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) требует Python 3.12 или новее и отдельного доступа к `edwall-contracts==0.1.4`. В публичную поставку эта зависимость не входит.
 
 [Обмен пакетами](docs/Exchange.md#русский) · [Контрольные суммы](https://github.com/Kivian-hub/EDWall-Audit/releases/latest/download/SHA256SUMS.txt) · [Помощь](SUPPORT.md)
+
+## Scheduled PDF review
+
+Start the Audit server with the options below. Use an existing database with a reviewer account, a local input folder and a published Standard workbook or CSV ZIP. Keep the server running. It uses a separate headless Edge or Chromium process for local recognition. The operator can close the browser.
+
+    python -m tectum.audit.web --db Audit.db --project North --scope Local serve --pdf-folder Incoming --pdf-standard Standard.xlsx --pdf-at 02:00 --pdf-outbox Exchange
+
+The first check catches up with the last scheduled time. Use --pdf-minutes 15 instead of --pdf-at for interval checks. The server includes subfolders and retains the original PDF for each revision. Sign in as a reviewer and open **Data review** → **PDF review queue**. Open a report marked **In progress**. Follow the [review steps](docs/Portable.md#pdf-tag-check-and-document-links). Checking commits the review and the Audit register together. The server writes separate JSON files for 3D, Hub and Handover in the exchange directory. The default is the database filename with .exports appended. Use a private local folder supporting hard links. Import the relevant file under **Document links** in the receiving project. Only accepted matches are included for Handover. Back up the database and protect access to both directories.
+
+## Проверка PDF по расписанию
+
+В команде выше укажите существующую базу с учётной записью проверяющего, папку входящих PDF и публикацию Standard в Excel или ZIP с таблицами CSV. Сервер должен оставаться запущенным. Для локального распознавания сервер самостоятельно запускает фоновый процесс Edge или Chromium. Браузер инженера можно закрыть.
+
+При первом запуске сервер выполняет пропущенную проверку. Время 02:00 указано по местным часам. Для проверки с интервалом замените --pdf-at 02:00 на --pdf-minutes 15. Сервер обходит подпапки и сохраняет оригиналы всех редакций. Войдите как проверяющий, откройте **Нормоконтроль PDF** на странице проверки данных. Выберите отчёт **В работе** и пройдите [этапы проверки](docs/Portable.md#теги-в-pdf-и-связи-с-документами). Кнопка **Проверен** одновременно сохраняет результат и связи в Audit. Сервер запишет файлы JSON для 3D, Hub и Handover в отдельные папки получателей. По умолчанию к имени базы добавляется .exports. Для обмена используйте закрытую локальную папку с поддержкой жёстких ссылок. Откройте соответствующий файл в разделе **Связи с документами** проекта-получателя. В Handover передаются только принятые совпадения. Сохраняйте резервную копию базы и ограничьте доступ к обеим папкам.

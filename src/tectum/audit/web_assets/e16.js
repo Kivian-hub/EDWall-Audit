@@ -207,6 +207,90 @@ function run(operation, step = "open") {
     };
 }
 
+// A document is opened from its immutable server copy. Each action uses the
+// version that was last acknowledged by the server.
+let inboxOwner, inboxDialog, inboxList;
+function drawInbox(){
+    const host=byId("pdf-inbox");
+    const allowed=session && ["author","reviewer"].includes(session.role);
+    host.hidden=!allowed;
+    if(inboxOwner!==session){
+        inboxDialog?.destroy();
+        inboxDialog=inboxList=null;
+        inboxOwner=session;
+        if(allowed) refreshInbox(session);
+    }
+    host.replaceChildren();
+    if(!allowed || !inboxList)return;
+    const account=session;
+    const tr=(en,ru)=>document.documentElement.lang==="ru"?ru:en;
+    const action=(en,ru,fn)=>{
+        const button=node("button",tr(en,ru));button.type="button";
+        button.onclick=async()=>{
+            button.disabled=true;
+            try{await fn();}catch{setNotice(tr("Reload the list and check your permissions.","Обновите список и проверьте права."),true);}
+            finally{button.disabled=false;}
+        };
+        return button;
+    };
+    const head=node("h2",tr("PDF review queue","Нормоконтроль PDF"));
+    host.append(head,action("Refresh","Обновить",()=>refreshInbox(account)));
+    const plan=inboxList.at || (inboxList.interval+" "+tr("minutes","мин"));
+    host.append(node("p",inboxList.folder+" · "+plan+" · "+(inboxList.problem?tr("Folder unavailable","Папка недоступна"):
+        inboxList.running?tr("Checking documents","Проверка документов"):
+        tr("Next check","Следующая проверка")+" "+(inboxList.next||"—"))));
+    if(inboxList.delivery_problem)host.append(node("p",tr("Document links are saved in Audit. Check write access to the exchange directory. The server will retry.",
+        "Связи сохранены в Audit. Проверьте доступ к папке обмена. Сервер повторит выгрузку.")));
+    const table=node("table",""),rows=node("tbody","");
+    for(const item of inboxList.items){
+        const row=node("tr",""),open=node("td","");
+        row.append(node("td",item.name),node("td",item.digest.slice(0,12)),
+            node("td",item.state==="checked"?tr("Checked","Проверен"):item.state==="failed"?
+                tr("Could not read file","Не удалось прочитать файл"):tr("In progress","В работе")),
+            node("td",item.by_user),open);
+        if(item.state!=="failed")open.append(action("Open report","Открыть отчёт",async()=>{
+            const path="/pdf-inbox/"+item.id;
+            const [record,file]=await Promise.all([api(path+"/report"),api(path+"/file",undefined,true)]);
+            if(session!==account)throw Error();
+            inboxDialog?.destroy();
+            let version=record.version,loading=true;
+            inboxDialog=EDWallPDF.mount({module:"Audit",user:account.name,isolated:true,
+                language:()=>document.documentElement.lang, project:()=>account.project,
+                readOnly:()=>session!==account||item.state==="checked",
+                async set(report){
+                    if(loading)return;
+                    if(account!==session)throw Error("changed");
+                    const res=await api(path,{version,report}).catch(()=>{throw Error("changed");});
+                    version=res.version;
+                    if(res.state==="checked"){
+                        inboxList.delivery_problem=res.delivery_problem;
+                        item.state="checked";item.by_user=account.name;
+                        try{
+                            const latest=await api("/document-links");
+                            if(session===account){linkState=EDWallLinks.validate(latest);linkDialog?.refresh();}
+                        }catch{/* Reopen the register to refresh after a lost reply. */}
+                        drawInbox();
+                    }
+                }});
+            await inboxDialog.load(record.report,file);
+            loading=false;
+            inboxDialog.show();
+        }));
+        rows.append(row);
+    }
+    table.append(rows);host.append(table);
+}
+async function refreshInbox(account){
+    try{
+        const data=await api("/pdf-inbox");
+        if(session===account){inboxList=data.enabled?data:null;drawInbox();}
+    }catch{
+        if(session===account)byId("pdf-inbox").textContent="PDF · "+(document.documentElement.lang==="ru"?
+            "Не удалось загрузить очередь. Обновите страницу.":"Cannot open the queue. Reload the page.");
+    }
+}
+
+
 let inspectionOwner;
 let linkState, linkDialog, pdfDialog;
 async function storeLinks(next) {
@@ -234,7 +318,7 @@ function renderLinks() {
     } else if (linkState) {
         const language = () => document.documentElement.lang;
         const account = session;
-        pdfDialog ??= EDWallPDF.mount({module:"Audit",host:byId("review-pdf"),language,
+        pdfDialog ??= EDWallPDF.mount({module:"Audit",host:byId("review-pdf"),language,readOnly:()=>account.role==="reader",user:account.name,
             project:()=>account.project,
             onLinks:account.role === "reader" ? undefined : async registry => {
                 if (session !== account) throw Error("changed");
@@ -320,6 +404,7 @@ function render() {
     appearanceLabels();
     support.render();
     renderLinks();
+    drawInbox();
     const isOperator = session?.role === "operator";
     byId("signed-out").hidden = Boolean(session);
     byId("logout").hidden = !session;

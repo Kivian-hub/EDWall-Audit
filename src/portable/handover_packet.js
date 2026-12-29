@@ -88,7 +88,7 @@ async function buildHandoverPacket(result, files, issues, review, registry = nul
     const payload = {scope, asOf, profile, inputs, blocked: Boolean(issues.length), issues, review, rows, totals};
     if (registry) {
         const tags = rows.map((_,i) => AuditLinks.tagAt(result,i));
-        const subset = EDWallLinks.select(registry,tags);
+        const subset = EDWallLinks.select(EDWallLinks.forHandover(registry),tags);
         if (subset.events.length) {
             payload.documentLinks = await EDWallLinks.seal(subset);
             rows.forEach((row,i) => { if (row.id !== tags[i]) row.tag = tags[i]; });

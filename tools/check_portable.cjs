@@ -162,6 +162,15 @@ async function documentChecks() {
     assert.equal(register.events[0].module,"3D");
     assert.equal(register.events[2].action,"confirm");
     assert.equal(register.events[2].module,"Audit");
+    const captured = pdf.manual(loaded,0,2,[0.2,0.3,0.15,0.1],"P-105","^P-[0-9]{3}$");
+    assert.equal(captured.documents[0].inspection.masks.length,1);
+    const accepted = pdf.accept(captured,0,"Engineer","Checked");
+    assert.equal(L.forHandover(pdf.toLinks(accepted,"Audit")).events.length,0);
+    const info={reviewer:"Engineer",comment:"Sheet checked",at:correction.at};
+    assert.throws(()=>pdf.update(accepted,0,info),/unfinished/);
+    const checked=pdf.update(accepted,0,{...info,seen:[1,2]});
+    assert.equal(L.rows(pdf.checkedRegistry(checked)).length,2);
+    assert.throws(()=>pdf.review(checked,0,0,correction));
     console.log("PDF draft, class mask deviations, corrected name and shared review history passed.");
 }
 documentChecks().catch(error=>{ console.error(error); process.exitCode=1; });

@@ -313,7 +313,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy",
-                         "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src blob:; "
+                         "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; worker-src blob:; "
                          "base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
         for name, value in headers.items():
             self.send_header(name.replace("_", "-"), value)
@@ -375,7 +375,8 @@ class Handler(BaseHTTPRequestHandler):
         size = int(lengths[0])
         if not size and optional:
             return b""
-        if not 0 < size <= MAX_BODY:
+        limit = 128 * 1024 * 1024 if re.fullmatch("/api/pdf-inbox/[a-f0-9]{64}", self.path) else MAX_BODY
+        if not 0 < size <= limit:
             raise Refused(413, "INVALID_BODY_SIZE")
         if not optional and self.headers.get_content_type() != "application/json":
             raise Refused(415, "JSON_REQUIRED")
@@ -413,6 +414,7 @@ class Handler(BaseHTTPRequestHandler):
                   "/review": ("e16.html", "text/html"), "/review.js": ("e16.js", "text/javascript"),
                   "/document-register.js": ("document-register.js", "text/javascript"),
                   "/pdf-reader.js": ("pdf-reader.js", "text/javascript"),
+                  "/offline-ocr.js": ("offline-ocr.js", "text/javascript"),
                   "/pdf-review.js": ("pdf-review.js", "text/javascript"),
                   "/review_details.js": ("review_details.js", "text/javascript"),
                   "/e16": ("e16.html", "text/html"), "/e16.js": ("e16.js", "text/javascript"),
@@ -481,6 +483,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.dispatch_templates(workspace, account, post)
         if account["role"] == "operator":
             raise Refused(403, "ACCESS_DENIED")
+        if route == "/api/pdf-inbox" or route.startswith("/api/pdf-inbox/"):
+            if account["role"] not in ("author","reviewer"):
+                raise Refused(403, "ACCESS_DENIED")
+            inbox = getattr(workspace, "pdf_inbox", None)
+            if route == "/api/pdf-inbox" and not post:
+                return self.reply(dict(enabled=False) if not inbox else dict(enabled=True, **inbox.listing()))
+            part = re.fullmatch("/api/pdf-inbox/([a-f0-9]{64})(?:/(file|report|handover|links))?", route)
+            if not part or inbox is None:
+                raise Refused(404,"NOT_FOUND")
+            ident, kind = part.groups()
+            if not post and kind:
+                value = inbox.get(ident, kind)
+                if kind=="file":
+                    return self.send(200, value, "application/pdf", Content_Disposition="attachment")
+                return self.reply(value)
+            if post and not kind:
+                return self.reply(inbox.save(ident,self.payload(),account))
+            raise Refused(404,"NOT_FOUND")
         if route == "/api/document-links":
             return self.reply(document_links.access(workspace, account, self.payload() if post else None))
         exchange = re.fullmatch(r"/api/(inbound|outbound)(/preview)?", parsed_route.path)
@@ -751,6 +771,12 @@ def main():
     serve = commands.add_parser("serve")
     serve.add_argument("--stop-on-eof", action="store_true", help="Stop when the launcher closes standard input")
     serve.add_argument("--port", type=int, default=8766)
+    serve.add_argument("--pdf-outbox", type=Path, help="Local directory for approved handoffs, grouped by recipient")
+    serve.add_argument("--pdf-folder", type=Path, help="Server folder of PDF documents, including subfolders")
+    serve.add_argument("--pdf-standard", type=Path, help="Published Standard workbook or CSV archive")
+    plan = serve.add_mutually_exclusive_group()
+    plan.add_argument("--pdf-minutes", type=int, default=15, help="Check every 1 to 1440 minutes")
+    plan.add_argument("--pdf-at", help="Daily check in local time, HH:MM")
     serve.add_argument("--source-root", action="append", default=[], metavar="ALIAS=PATH")
     serve.add_argument("--source-sqlite", action="append", default=[], metavar="ALIAS=CONFIG")
     args = parser.parse_args()
@@ -794,6 +820,12 @@ def run_command(args, parser, server):
             workspace.remove(args.name)
         else:
             workspace.adapters = SourceAdapters(args.source_root, args.source_sqlite, registry=workspace.store.path)
+            if args.pdf_folder or args.pdf_standard or args.pdf_at or args.pdf_outbox:
+                from .pdf_inbox import Inbox
+                if not args.pdf_folder or not args.pdf_standard:
+                    parser.error("Specify --pdf-folder and --pdf-standard together")
+                workspace.pdf_inbox = Inbox(workspace,args.pdf_folder,args.pdf_standard,args.pdf_minutes,args.pdf_at,args.pdf_outbox)
+                workspace.pdf_inbox.start()
             server.workspace = workspace
             server.origin = f"http://127.0.0.1:{server.server_port}"
             print(server.origin, flush=True)
@@ -807,6 +839,8 @@ def run_command(args, parser, server):
     except KeyboardInterrupt:
         pass
     finally:
+        if hasattr(workspace,"pdf_inbox"):
+            workspace.pdf_inbox.close()
         workspace.worker.shutdown(cancel_futures=True)
 
 
