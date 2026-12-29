@@ -14,6 +14,7 @@ FIELDS = set(WIDTH) | {"page", "origin", "module", "action"}
 
 
 def initialize(db):
+    db.execute("CREATE TABLE IF NOT EXISTS document_edition (issue TEXT PRIMARY KEY, body TEXT NOT NULL)")
     db.execute("""CREATE TABLE IF NOT EXISTS document_link_event(
         sequence INTEGER PRIMARY KEY, event_id TEXT UNIQUE NOT NULL, body TEXT NOT NULL,
         recorded_by TEXT NOT NULL, recorded_at TEXT NOT NULL)""")
@@ -22,6 +23,36 @@ def initialize(db):
 def require(test):
     if not test:
         raise ValueError("INVALID_DOCUMENT_LINKS")
+
+
+def validate_editions(items):
+    require(isinstance(items,list) and len(items)<=150000)
+    seen=set()
+    for item in items:
+        require(isinstance(item,dict) and item.keys()=={"document","revision","sha256","publication","at","author","number"})
+        for k,v in item.items():
+            require(isinstance(v,str) and len(v.encode("utf-16-le"))<=1024 and
+                    (k=="revision" or v.strip()) and not re.search(r"[\x00-\x1f\x7f-\x9f]",v))
+        require(re.fullmatch("[a-f0-9]{64}",item["sha256"]))
+        datetime.fromisoformat(item["at"].replace("Z","+00:00"))
+        key=tuple(item[k] for k in ("document","revision","sha256","publication"))
+        require(key not in seen)
+        seen.add(key)
+
+
+def editions(db):
+    return [json.loads(r[0]) for r in db.execute("SELECT body FROM document_edition ORDER BY rowid")]
+
+
+def add_editions(db, items):
+    validate_editions(items)
+    for e in items:
+        key=encode([e[k] for k in ("document","revision","sha256","publication")])
+        saved=db.execute("SELECT body FROM document_edition WHERE issue=?",(key,)).fetchone()
+        if saved:
+            require(json.loads(saved[0])==e)
+        else:
+            db.execute("INSERT INTO document_edition VALUES (?,?)",(key,encode(e)))
 
 
 def validate(row, previous):
@@ -59,10 +90,11 @@ def access(workspace, account, change=None):
         rows = [json.loads(row[0]) for row in db.execute(
             "SELECT body FROM document_link_event ORDER BY sequence")]
         if change is not None:
-            require(isinstance(change, dict) and change.keys() == {"project", "expected", "events"})
+            require(isinstance(change, dict) and change.keys() - {"editions"} == {"project", "expected", "events"})
             require(change["project"] == workspace.project and type(change["expected"]) is int)
             batch = change["events"]
-            require(isinstance(batch, list) and 0 < len(batch) <= 150000)
+            require(isinstance(batch, list) and (batch or change.get("editions")) and len(batch) <= 150000)
+            add_editions(db,change.get("editions",[]))
             offset = change["expected"]
             if offset != len(rows):
                 # A dropped response may lead to a replay. No history is ever overwritten.
@@ -80,4 +112,5 @@ def access(workspace, account, change=None):
                 db.executemany("INSERT INTO document_link_event(event_id,body,recorded_by,recorded_at) VALUES (?,?,?,?)",
                                ((e["id"], encode(e), account["name"], recorded) for e in batch))
                 rows.extend(batch)
-        return {"schema": SCHEMA, "project": workspace.project, "events": rows}
+        entries=editions(db)
+        return {"schema": SCHEMA, "project": workspace.project, "events": rows, **({"editions":entries} if entries else {})}

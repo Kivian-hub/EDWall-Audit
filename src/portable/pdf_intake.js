@@ -6,7 +6,10 @@ const AuditPDF = (() => {
     let panel, project = "", activeStandard, generation = 0;
     const reports = new Map();
     const get = () => reports.get(project) || null;
-    const set = data => reports.set(project,data);
+    const set = data => {
+        if(project && data.project!==project)throw Error("project");
+        reports.set(project,data);
+    };
     let queue = Promise.resolve();
     const label = () => document.documentElement.lang;
     const isPdf = name => /[.]pdf$/i.test(name);

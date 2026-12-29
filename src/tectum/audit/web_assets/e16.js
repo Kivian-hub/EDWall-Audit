@@ -244,24 +244,31 @@ function drawInbox(){
     const table=node("table",""),rows=node("tbody","");
     for(const item of inboxList.items){
         const row=node("tr",""),open=node("td","");
-        row.append(node("td",item.name),node("td",item.digest.slice(0,12)),
+        row.append(node("td",item.name),node("td",[item.number!==item.name?item.number:"",item.issue||""].filter(Boolean).join(" · ")||"—"),
             node("td",item.state==="checked"?tr("Checked","Проверен"):item.state==="failed"?
                 tr("Could not read file","Не удалось прочитать файл"):tr("In progress","В работе")),
             node("td",item.by_user),open);
+        if(item.archived)row.append(node("td",tr("Archived revision","Архивная редакция")));
+        else if(item.stale)row.append(node("td",tr("Rules changed · review again","Правила изменились · нужна повторная проверка")));
         if(item.state!=="failed")open.append(action("Open report","Открыть отчёт",async()=>{
             const path="/pdf-inbox/"+item.id;
             const [record,file]=await Promise.all([api(path+"/report"),api(path+"/file",undefined,true)]);
             if(session!==account)throw Error();
             inboxDialog?.destroy();
             let version=record.version,loading=true;
-            inboxDialog=EDWallPDF.mount({module:"Audit",user:account.name,isolated:true,
+            inboxDialog=EDWallPDF.mount({module:"Audit",user:account.name,isolated:true,connected:!!account.hub,previousReview:()=>record.previous,
                 language:()=>document.documentElement.lang, project:()=>account.project,
                 readOnly:()=>session!==account||item.state==="checked",
                 async set(report){
                     if(loading)return;
                     if(account!==session)throw Error("changed");
-                    const res=await api(path,{version,report}).catch(()=>{throw Error("changed");});
+                    const res=await api(path,{version,report,predecessor:record.predecessor}).catch(()=>{throw Error("changed");});
                     version=res.version;
+                    if(res.state!=="checked"){
+                        const refreshed=await api(path+"/report");
+                        if(refreshed.version!==version)throw Error("changed");
+                        record.previous=refreshed.previous;record.predecessor=refreshed.predecessor;
+                    }
                     if(res.state==="checked"){
                         inboxList.delivery_problem=res.delivery_problem;
                         item.state="checked";item.by_user=account.name;
@@ -297,9 +304,10 @@ async function storeLinks(next) {
     const previous = linkState;
     if (!previous || next.project !== previous.project) throw Error("project");
     const events = next.events.slice(previous.events.length);
-    if (!events.length) return;
+    const editions=next.editions?.slice(previous.editions?.length||0)||[];
+    if (!events.length&&!editions.length) return;
     try {
-        const saved = await api("/document-links", {project:previous.project,expected:previous.events.length,events});
+        const saved = await api("/document-links", {project:previous.project,expected:previous.events.length,events,editions});
         if (linkState !== previous) throw Error("changed");
         linkState = EDWallLinks.validate(saved);
     } catch (error) {
@@ -307,25 +315,114 @@ async function storeLinks(next) {
         throw error;
     }
 }
+let hubOwner, hubBusy=false, hubSeen=0, hubSources={}, hubStandard=0;
+const sharedPanel=node("section");
+sharedPanel.id="shared-project";
+sharedPanel.hidden=true;
+byId("pdf-inbox").before(sharedPanel);
+function clearShared(){
+    hubOwner=null;hubSeen=hubStandard=0;hubSources={};
+    sharedPanel.replaceChildren();sharedPanel.hidden=true;
+}
+async function refreshShared(){
+    if(!session?.hub || !["author","reviewer","reader"].includes(session.role)){
+        clearShared();return;
+    }
+    if(hubBusy)return;
+    const owner=session;
+    const tr=(en,ru)=>document.documentElement.lang==="ru"?ru:en;
+    if(owner!==hubOwner){clearShared();hubOwner=owner;}
+    hubBusy=true;
+    try{
+        const value=await api("/shared-project?since="+hubSeen);
+        if(session===owner&&byId("project-selection")&&JSON.stringify(owner.connection?.projects)!==JSON.stringify(value.projects)){
+            owner.connection=value;
+            const picker=byId("project-selection");
+            picker.replaceChildren();
+            EDWallLinks.projectPicker(picker,owner.project,value,document.documentElement.lang==="ru");
+        }
+        if(session!==owner)return;
+        const modelChanged=!!value.sources["3D"];
+        for(const [source,row] of Object.entries(value.sources)){
+            hubSources[source]=row;
+            hubSeen=Math.max(hubSeen,row.version);
+        }
+        sharedPanel.hidden=false;
+        const title=tr("Project data via Hub","Данные проекта через Hub");
+        const status=value.online?tr("Connected","На связи"):value.problem==="conflict"?
+            tr("Version conflict. Check the source","Конфликт версий. Проверьте источник"):
+            tr("Offline. Showing saved data","Нет связи. Показаны сохранённые данные");
+        const models=hubSources["3D"]?.data.records||[], delivery=hubSources.Handover?.data;
+        const standard=hubSources.Standard;
+        if(!sharedPanel.firstChild||modelChanged||sharedPanel.lang!==document.documentElement.lang){
+            const input=node("input"), rows=node("div"), heading=node("h3"), detail=node("p");
+            input.type="search";input.placeholder=tr("Find a model tag","Найти тег модели");
+            input.setAttribute("aria-label",input.placeholder);
+            const show=()=>{
+                rows.replaceChildren();
+                const key=input.value.trim();
+                for(const row of models.filter(r=>!key||r.tag.includes(key)).slice(0,30)){
+                    const open=node("button",[row.tag,row.name,row.class,row.storey].filter(Boolean).join(" · "));
+                    open.type="button";open.onclick=()=>linkDialog?.show(row.tag);rows.append(open);
+                }
+            };
+            input.oninput=show;
+            const panel=node("details");
+            panel.append(node("summary",tr("Model sources for review","Данные модели для проверки")+" · "+models.length),input,rows);
+            panel.ontoggle=()=>{if(panel.open)show();};
+            sharedPanel.replaceChildren(heading,detail,panel);
+            EDWallLinks.catalogPanel(sharedPanel,()=>EDWallLinks.dossier(linkState||EDWallLinks.empty(owner.project),hubSources),
+                document.documentElement.lang==="ru");
+            sharedPanel.lang=document.documentElement.lang;
+        }
+        sharedPanel.firstChild.textContent=title+" · "+status;
+        sharedPanel.children[1].textContent=[standard?"Standard · "+standard.data.revision:"",
+            delivery?"Handover · "+delivery.revision+" · "+delivery.tags.length:""].filter(Boolean).join("     ");
+        if(standard&&pdfDialog&&hubStandard!==standard.version){
+            const blob=await api("/shared-standard",undefined,true);
+            if(session!==owner)return;
+            const rules=await EDWallPDF.publication(new File([blob],"Standard.xlsx"));
+            if(session===owner){await pdfDialog.applyStandard(rules);hubStandard=standard.version;}
+        }
+    }catch{
+        if(session===owner){sharedPanel.hidden=false;sharedPanel.replaceChildren();
+            sharedPanel.textContent=tr("Check the Hub connection and Standard publication.","Проверьте подключение к Hub и публикацию Standard.");}
+    }finally{hubBusy=false;}
+}
+setInterval(()=>{if(!document.hidden && session?.hub)refreshShared();},4000);
+
+
 function renderLinks() {
     const allowed = session && !["operator","supplier"].includes(session.role);
     byId("source-documents").hidden = !(allowed && session.role !== "reader" &&
         selected?.inspection?.checks.some(row => row.documentId));
     if (!allowed) {
+        clearShared();
         linkDialog?.destroy();
         pdfDialog?.destroy();
         pdfDialog = linkDialog = linkState = null;
     } else if (linkState) {
         const language = () => document.documentElement.lang;
         const account = session;
-        pdfDialog ??= EDWallPDF.mount({module:"Audit",host:byId("review-pdf"),language,readOnly:()=>account.role==="reader",user:account.name,
+        pdfDialog ??= EDWallPDF.mount({module:"Audit",host:byId("review-pdf"),connected:!!account.hub,language,readOnly:()=>account.role==="reader",user:account.name,
             project:()=>account.project,
             onLinks:account.role === "reader" ? undefined : async registry => {
                 if (session !== account) throw Error("changed");
                 await storeLinks(EDWallLinks.merge(linkState,registry));
                 linkDialog.refresh();
             }});
-        linkDialog ??= EDWallLinks.mount({module:"Audit",host:byId("register-documents"),
+        linkDialog ??= EDWallLinks.mount({module:"Audit",sources:()=>hubSources,pdf:async row=>{
+                if(pdfDialog?.openLink(row))return;
+                const match=inboxList?.items?.find(i=>i.digest===row.sha256&&i.name===row.document&&(i.issue||"")===row.revision);
+                if(!match||account!==session)return;
+                const path="/pdf-inbox/"+match.id;
+                const [record,file]=await Promise.all([api(path+"/report"),api(path+"/file",undefined,true)]);
+                if(account!==session)return;
+                inboxDialog?.destroy();
+                inboxDialog=EDWallPDF.mount({module:"Audit",user:account.name,isolated:true,connected:!!account.hub,
+                    language:()=>document.documentElement.lang,project:()=>account.project,readOnly:()=>true,previous:record.previous});
+                inboxDialog.load(record.report,file);inboxDialog.openLink(row);
+            },host:byId("register-documents"),connected:!!account.hub,
             language,readOnly:()=>session?.role==="reader",
             onFile:async (file,revision) => {
                 const bytes = new Uint8Array(await file.arrayBuffer());
@@ -410,6 +507,12 @@ function render() {
     byId("logout").hidden = !session;
     byId("operator-notice").hidden = !isOperator;
     byId("workspace").hidden = !session || isOperator;
+    byId("project-selection")?.remove();
+    if(session&&!isOperator){
+        const select=node("div");select.id="project-selection";
+        byId("workspace").prepend(select);
+        EDWallLinks.projectPicker(select,session.project,session.connection,document.documentElement.lang==="ru");
+    }
     if (!session || isOperator) {
         inspectionOwner = undefined;
         for (const id of ["identity", "register", "observations", "decision", "pins", "inspection"]) {
@@ -519,6 +622,7 @@ async function refresh() {
     linkState = EDWallLinks.validate(await api("/document-links"));
     if (selected) await load(selected.id);
     else render();
+    if(session?.hub)await refreshShared();
 }
 
 const params = new URLSearchParams(location.search);

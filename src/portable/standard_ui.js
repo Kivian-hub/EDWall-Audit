@@ -23,6 +23,7 @@ function initializeStandardReview() {
         choose:project => {
             if (project !== project.trim() || project.length > $("project").maxLength) throw Error("project");
             $("project").value = project;
+            projectNames();
         },
         host:$("documents"), change() { ++generation;dirty=true;drawLog(); }
     });
@@ -30,7 +31,27 @@ function initializeStandardReview() {
         if (!documentLinks.merge(registry)) documents.merge(registry);
     });
     $("document").onchange=()=>AuditPDF.file($("document").files[0],value("doc-revision"),value("project"));
+    const picker=el("select"), savedProjects=new Set();
+    picker.setAttribute("aria-label",document.documentElement.lang==="ru"?"Выбор проекта":"Select project");
+    $("project").after(picker);
+    function projectNames(){
+        const current=value("project");
+        if(current)savedProjects.add(current);
+        const ru=byId("lang").value==="ru";
+        picker.replaceChildren(new Option(ru?"Новый проект":"New project",""),
+            ...[...savedProjects].map(name=>new Option(name,name)));
+        picker.value=current;
+    }
+    picker.onchange=()=>{
+        $("project").value=picker.value;
+        $("project").dispatchEvent(new Event("input"));
+        $("project").dispatchEvent(new Event("change"));
+        if(!value("project"))$("project").focus();
+    };
+    byId("lang").addEventListener("change",projectNames);
+    projectNames();
     $("project").addEventListener("change",() => {
+        projectNames();
         const name = value("project");
         AuditPDF.publication(pub,name);
     });
@@ -219,6 +240,7 @@ function initializeStandardReview() {
                 pub = loaded;
                 updateStages();
                 $("project").value = pub.meta.project_id;
+                projectNames();
                 AuditPDF.publication(pub, pub.meta.project_id);
             } else {
                 if (kind === "table" && /\.xlsx$/i.test(file.name)) {
@@ -262,6 +284,7 @@ function initializeStandardReview() {
         table=data;pub=example;
         $("project").value=t("sampleName");$("revision").value="R1";
         pub.meta.project_id = value("project");
+        projectNames();
         AuditPDF.publication(pub, value("project"));
         updateStages();setup();display("sampleNote");
     }

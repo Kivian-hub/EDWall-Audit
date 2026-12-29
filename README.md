@@ -89,3 +89,23 @@ The first check catches up with the last scheduled time. Use --pdf-minutes 15 in
 В команде выше укажите существующую базу с учётной записью проверяющего, папку входящих PDF и публикацию Standard в Excel или ZIP с таблицами CSV. Сервер должен оставаться запущенным. Для локального распознавания сервер самостоятельно запускает фоновый процесс Edge или Chromium. Браузер инженера можно закрыть.
 
 При первом запуске сервер выполняет пропущенную проверку. Время 02:00 указано по местным часам. Для проверки с интервалом замените --pdf-at 02:00 на --pdf-minutes 15. Сервер обходит подпапки и сохраняет оригиналы всех редакций. Войдите как проверяющий, откройте **Нормоконтроль PDF** на странице проверки данных. Выберите отчёт **В работе** и пройдите [этапы проверки](docs/Portable.md#теги-в-pdf-и-связи-с-документами). Кнопка **Проверен** одновременно сохраняет результат и связи в Audit. Сервер запишет файлы JSON для 3D, Hub и Handover в отдельные папки получателей. По умолчанию к имени базы добавляется .exports. Для обмена используйте закрытую локальную папку с поддержкой жёстких ссылок. Откройте соответствующий файл в разделе **Связи с документами** проекта-получателя. В Handover передаются только принятые совпадения. Сохраняйте резервную копию базы и ограничьте доступ к обеим папкам.
+
+## Sharing a project
+
+**With Hub.** On the same computer, configure one project per server and set the process variable `EDWALL_HUB_CONFIG` to that module's private connection file. Use the same project name throughout. Restart the server. Restoring the connection retries pending changes. Check the displayed connection status before using cached data.
+
+**Without Hub, including Portable.** In Audit, review the PDF and mark it as checked. Choose **Excel** or **CSV** under **Register format**. Save confirmed links for Handover separately. In the receiving module, open **Document links**, load the register, check the project and confirm. Transfer the original file without editing or resaving it. Use the PDF or Excel review report for comments. Documents and links created in 3D stay there. Export model tags separately for Audit. Keep all files in storage authorized for the project.
+
+## Обмен данными проекта
+
+**С Hub.** На одном компьютере настройте один проект на каждый сервер. Задайте каждому процессу свою переменную `EDWALL_HUB_CONFIG` с путём к закрытому файлу подключения этого модуля. Название проекта должно совпадать. Перезапустите сервер. При восстановлении связи сервер повторит передачу. Перед работой с сохранёнными записями проверьте состояние подключения.
+
+**Без Hub, в том числе в Portable.** В Audit завершите проверку PDF и нажмите «Проверен». В поле «Формат реестра» выберите **Excel** или **CSV**. Отдельно сохраните подтверждённые связи для Handover. В принимающем модуле откройте «Связи с документами», выберите файл, проверьте проект и подтвердите загрузку. Передавайте исходную выгрузку без правок и пересохранения. Для замечаний используйте отчёт в PDF или Excel. Документы и связи из 3D остаются в 3D. Теги модели для Audit можно сохранить отдельно. Храните файлы только в разрешённой папке проекта.
+
+## Project selection and revisions
+
+Choose the project before opening a PDF. Set the document number and revision, then save them before comparing editions. If the file name changes, reuse the document number. A checked revision retains its own decisions even if a later drawing has no tags. Review the alternative OCR reading at the highlighted location. Check each page and download PDF or Excel before marking the report as checked.
+
+## Выбор проекта и ревизии
+
+Перед загрузкой PDF выберите проект. Задайте и сохраните номер документа и ревизию. При смене имени файла укажите тот же номер документа. Решения по проверенной ревизии сохраняются, даже если на новом чертеже нет тегов. Сверьте альтернативное чтение OCR по подсветке. Проверьте страницы, скачайте отчёт PDF или Excel и нажмите «Проверен».

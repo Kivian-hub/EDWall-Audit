@@ -460,7 +460,8 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(401, "SIGN_IN_REQUIRED")
         if not post and route == "/api/me":
             return self.reply({"name": account["name"], "role": account["role"],
-                               "project": workspace.project, "scope": workspace.scope}, Audit_View=account["view"])
+                               "project": workspace.project, "scope": workspace.scope,
+                               **({"hub": True,"connection":workspace.hub.status()} if getattr(workspace,"hub",None) else {})}, Audit_View=account["view"])
         if route == "/api/issues":
             try:
                 return self.reply(workspace.issues.access(account, self.payload() if post else None))
@@ -483,6 +484,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.dispatch_templates(workspace, account, post)
         if account["role"] == "operator":
             raise Refused(403, "ACCESS_DENIED")
+        if not post and parsed_route.path in ("/api/shared-project","/api/shared-standard"):
+            if account["role"] not in ("author","reviewer","reader") or not getattr(workspace,"hub",None):
+                raise Refused(403, "ACCESS_DENIED")
+            from .hub_exchange import view
+            if parsed_route.path == "/api/shared-standard":
+                import base64
+                item = workspace.hub.received("Standard")
+                if not item:
+                    raise Refused(404,"NOT_FOUND")
+                return self.send(200,base64.b64decode(item["data"]["workbook"]),"application/octet-stream")
+            since = parse_qs(parsed_route.query).get("since", ["0"])[0]
+            if not re.fullmatch("[0-9]{1,18}", since):
+                raise Refused(400,"INVALID_REQUEST")
+            return self.reply(view(workspace.hub,int(since)))
         if route == "/api/pdf-inbox" or route.startswith("/api/pdf-inbox/"):
             if account["role"] not in ("author","reviewer"):
                 raise Refused(403, "ACCESS_DENIED")
@@ -820,7 +835,12 @@ def run_command(args, parser, server):
             workspace.remove(args.name)
         else:
             workspace.adapters = SourceAdapters(args.source_root, args.source_sqlite, registry=workspace.store.path)
-            if args.pdf_folder or args.pdf_standard or args.pdf_at or args.pdf_outbox:
+            from . import hub_exchange
+            hub_exchange.start(workspace,args)
+            if workspace.hub and args.pdf_outbox:
+                parser.error("Use Hub delivery or an independent export folder, not both.")
+            if (args.pdf_folder or args.pdf_standard or args.pdf_at or args.pdf_outbox) and not (
+                    workspace.hub and args.pdf_folder and not args.pdf_standard):
                 from .pdf_inbox import Inbox
                 if not args.pdf_folder or not args.pdf_standard:
                     parser.error("Specify --pdf-folder and --pdf-standard together")
@@ -839,6 +859,8 @@ def run_command(args, parser, server):
     except KeyboardInterrupt:
         pass
     finally:
+        if getattr(workspace,"hub",None):
+            workspace.hub.close()
         if hasattr(workspace,"pdf_inbox"):
             workspace.pdf_inbox.close()
         workspace.worker.shutdown(cancel_futures=True)
