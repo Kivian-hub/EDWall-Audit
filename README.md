@@ -25,7 +25,7 @@ EDWall Audit checks equipment tag names and engineering data against the project
 
 ![Loading the project requirements and register, inspecting findings and tracing a value back to the source](docs/images/audit-review-en.gif)
 
-[Column mapping](docs/images/audit-portable-atlas.png) · [Check results](docs/images/findings-en.png) · [Original row](docs/images/source-en.png) · [Formats, limits and review history](docs/Portable.md)
+[Published requirements and incoming register](docs/images/register-en.png) · [Check results](docs/images/findings-en.png) · [Original row](docs/images/source-en.png) · [Formats, limits and review history](docs/Portable.md)
 
 A reference to a document still needs a person to inspect it. Audit records the file and the reviewer’s note. If a rule is outside the supported profile, it remains open for manual review. Save the history before closing the tab. Filters affect the screen only, and exports include the full review.
 
@@ -62,7 +62,7 @@ EDWall Audit проверяет имена тегов оборудования �
 
 ![Загрузка требований и реестра, отбор замечаний и переход к исходной строке](docs/images/audit-review-ru.gif)
 
-[Загрузка файлов](docs/images/audit-portable-eims.png) · [Результаты](docs/images/findings-ru.png) · [Исходная строка](docs/images/source-ru.png) · [Форматы, ограничения и история](docs/Portable.md#русский)
+[Загрузка файлов](docs/images/register-ru.png) · [Результаты](docs/images/findings-ru.png) · [Исходная строка](docs/images/source-ru.png) · [Форматы, ограничения и история](docs/Portable.md#русский)
 
 Если в реестре указан документ, его содержание проверяет инженер. Audit сохраняет сведения о файле и комментарий. Правила, которые программа не умеет проверить автоматически, остаются открытыми. Перед закрытием вкладки скачайте историю. Выгрузка включает все результаты независимо от фильтра.
 
