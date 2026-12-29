@@ -14,6 +14,17 @@ Select **Check register**. Use **Needs attention** to review findings. Open a ce
 
 Enter a name and reason. **Request corrections** saves the complete CSV report. Correct the original data outside Audit, give the new file a new revision and run the check again. Once no findings remain, **Download reviewed values for Handover** saves Audit-review.json (up to 10,000 values and 8 MiB). Save the review history separately before closing or replacing it. It restores notes and decisions for reference. Reopen the source files to repeat a check.
 
+## PDF tag check and document links
+
+1. Open a Standard publication under **Check against a standard** or choose **PDF tag check** and load Standard rules there. Add one or more PDFs, choose a folder, or open a draft report from 3D, Hub or Handover. Audit also checks PDFs when you register a delivery, attach a document to a tag or choose the original for a document check. Files added before the rules are available wait in this tab. For regular checks, choose a folder and start the schedule if your browser supports folder access. Keep the tab open.
+2. Check the project and the Standard revision. Search by document, tag or class. Choose **Review spelling** to find similar names that deviate from a class pattern. Open **Show in PDF** to compare the original text on the page. If the original is no longer available in the tab, select the same file again. Audit verifies its checksum.
+3. Choose **Review**. Enter the reviewer and a comment. Confirm or reject the link, leave a comment or propose a corrected tag that follows the class pattern. The original spelling remains visible. Save the draft as JSON to continue the review later. Export the table as CSV for the supplier. The draft and table can contain sensitive excerpts.
+4. **Add to document links** records mentions and link decisions. **Document links** lets you search by tag or document, link a file manually, inspect history, resolve conflicting decisions, or save and import a register. Check the project before merging. Confirming a link does not approve the equipment data. Keep the PDFs separately.
+
+**Limits.** The PDF checker reads text, including text on drawings and in tables. It flags pages without readable text and class patterns that need manual review. It does not perform OCR. Check scans, protected documents and incomplete results manually. The panel accepts up to 128 MiB and 500 pages per PDF. The limits for source deliveries and manual evidence checks still apply. The separate extraction preview uses a narrower range of PDF layouts.
+
+**Sharing.** A reviewed register can include the document history for its exact tags. Clear the option before export to omit excerpts and notes. The review history can include links from all your projects. Save it before switching tabs or projects. If the history exceeds 8 MiB, save each project's links separately and clear the history option. For a reconciliation, check the separate option to share links with Handover. It may already be selected for a register received from 3D. Only matching tags are included. Save that register separately before replacing the calculation. Neither transfer includes the original PDFs.
+
 ## Reconcile records from several tables
 
 Select **Reconciliation** for the following workflow.
@@ -50,6 +61,17 @@ If a step fails, select **Review details for support** next to the message. Chec
 Нажмите **Проверить реестр** и выберите **Требуют внимания**. Откройте ячейку, добавьте и сохраните замечание. Если в реестре указан документ, сами изучите его содержание. Укажите проверяющего, выберите файл с соответствующим именем, добавьте комментарий и зафиксируйте проверку. Для неподдерживаемых правил нужна отдельная проверка. Учитываются только сопоставленные данные.
 
 Укажите имя и основание решения. **Вернуть на исправление** сохранит полный отчёт в CSV. Исправьте исходные данные вне Audit, присвойте файлу новую редакцию и повторите проверку. После устранения замечаний нажмите **Скачать проверенные данные для Handover**. В файл Audit-review.json помещается до 10 000 значений и 8 МиБ. До закрытия вкладки сохраните историю отдельно. Из неё можно восстановить замечания и решения. Для новой проверки понадобятся исходные файлы.
+
+### Теги в PDF и связи с документами
+
+1. Откройте публикацию Standard в разделе **Проверка по стандарту** или выберите **Теги в PDF** и загрузите правила там. Добавьте PDF, выберите папку или откройте черновой отчёт из 3D, Hub или Handover. Audit также проверяет PDF при регистрации поставки, привязке файла к тегу и выборе оригинала для проверки документа. До загрузки правил файлы ожидают в открытой вкладке. Если браузер поддерживает доступ к папке, для повторных проверок включите расписание и оставьте вкладку открытой.
+2. Сверьте проект и редакцию Standard. Найдите документ, тег или класс. Фильтр **Проверить написание** покажет обозначения, похожие на теги, но нарушающие маску класса. Выберите **Показать в PDF** и сравните написание с оригиналом на указанной странице. Если оригинала во вкладке уже нет, выберите тот же файл. Audit сверит контрольную сумму.
+3. Нажмите **Проверить**. Укажите проверяющего и замечание. Можно подтвердить или отклонить связь, оставить комментарий или предложить исправление по маске класса. Исходное написание сохранится. Чтобы продолжить проверку позже, сохраните черновик в JSON. Для поставщика выгрузите таблицу в CSV. В обоих файлах могут быть конфиденциальные фрагменты документов.
+4. Нажмите **Добавить в связи с документами**, чтобы перенести упоминания и решения о связях в реестр. В разделе **Связи с документами** можно искать по тегу и документу, привязывать файлы вручную, просматривать историю, разрешать разногласия, сохранять и открывать реестр. Перед объединением сверьте проект. Подтверждение связи не означает согласования данных об оборудовании. Храните оригиналы PDF отдельно.
+
+**Ограничения.** Проверка использует текстовый слой PDF, включая текст на чертежах и в таблицах. Audit указывает страницы без читаемого текста и маски, которые требуют ручной проверки. Распознавания текста на изображениях нет. Сканированные и защищённые документы, а также неполные результаты проверьте вручную. Панель принимает PDF до 128 МиБ и 500 страниц. При регистрации поставок и проверке документов действуют собственные ограничения. Предпросмотр извлечения полей по шаблону поддерживает меньше вариантов PDF.
+
+**Передача.** В проверенные данные для Handover можно включить историю связей для точных совпадений тегов. Чтобы исключить фрагменты и замечания, снимите флажок перед выгрузкой. История проверки может включать связи всех ваших проектов. Сохраните её перед сменой вкладки или проекта. Если история превышает 8 МиБ, выгрузите реестр каждого проекта отдельно и снимите флажок сохранения связей в истории. Для сверки таблиц включите передачу связей в Handover отдельно. У реестра из 3D флажок уже может быть установлен. Программа передаёт связи только для совпадающих тегов. Перед новым расчётом сохраните этот реестр отдельно. Оригиналы PDF в выгрузки не входят.
 
 ### Сверка записей из нескольких таблиц
 

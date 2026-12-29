@@ -235,6 +235,8 @@ input::placeholder { color: var(--muted); opacity: 1; }
       <span data-msg="searchKey">Filter tag / key</span> <kbd>Ctrl K</kbd>
     </button>
   </nav>
+  <div class="tools commands" id="pdf-check"></div>
+  <p id="pdf-intake-status" role="status" class="hint"></p>
   <!-- STANDARD_WORKSPACE -->
   <section id="reconciliation-page">
   <h1 data-msg="title">Reconciliation</h1>
@@ -292,6 +294,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
         <span id="run-percent" aria-hidden="true"></span>
         <p id="run-status" role="status"></p>
         <p id="check-scope" hidden></p>
+        <div id="reconciliation-documents" class="actions commands" hidden></div>
         <div id="review-groups" class="actions" hidden>
           <button type="button" id="group-all"></button>
           <button type="button" id="group-ambiguous"></button>
@@ -329,6 +332,10 @@ input::placeholder { color: var(--muted); opacity: 1; }
       <section id="handover-panel" hidden class="panel" aria-labelledby="handover-heading">
         <h2 id="handover-heading" data-msg="handoverHeading">Handover Portable</h2>
         <p id="handover-summary" aria-live="polite"></p>
+        <label class="attestation" id="share-document-choice" hidden>
+          <input type="checkbox" id="share-document-links" autocomplete="off">
+          <span data-msg="shareDocuments">Include document references and their history for these tags. File contents stay here.</span>
+        </label>
         <section id="source-link-panel" hidden>
           <label class="attestation">
             <input type="checkbox" id="source-link-permission" aria-describedby="source-link-info" autocomplete="off">

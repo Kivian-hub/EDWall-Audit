@@ -13,7 +13,7 @@
       <label><span data-std="chooseRegister"></span><input type="file" id="std-table" accept=".csv,.xlsx"></label>
       <label id="std-sheets" hidden><span data-std="sheet"></span><select id="std-sheet"></select></label>
       <div class="inputs">
-        <label><span data-std="project"></span><input type="text" id="std-project" maxlength="128" autocomplete="off"></label>
+        <label><span data-std="project"></span><input type="text" id="std-project" maxlength="512" autocomplete="off"></label>
         <label><span data-std="revision"></span><input type="text" id="std-revision" maxlength="120" autocomplete="off"></label>
       </div>
     </section>
@@ -51,6 +51,7 @@
     <button class="primary" id="std-run" type="button" disabled data-std="check"></button>
     <button type="button" id="std-sample" data-std="sample"></button>
     <button type="button" id="std-template" disabled data-std="template"></button>
+    <span id="std-documents"></span>
   </div>
   <p id="std-notice" role="status" aria-live="polite"></p>
   <section id="std-report" class="panel" hidden>
@@ -77,16 +78,18 @@
       <label><span data-std="note"></span><input type="text" id="std-comment" maxlength="1024"></label>
       <div id="std-proof" hidden>
         <label><span data-std="docFile"></span><input type="file" id="std-document"></label>
+        <label><span data-std="docRevision"></span><input type="text" id="std-doc-revision" maxlength="512" autocomplete="off"></label>
         <button type="button" id="std-document-check" data-std="documentCheck"></button>
         <p role="status" id="std-doc-status"></p>
       </div>
-      <div class="actions commands"><button id="std-comment-add" type="button" data-std="add"></button><button type="button" id="std-close" data-std="back"></button></div>
+      <div class="actions commands"><button type="button" id="std-tag-documents" data-std="tagDocuments"></button><button id="std-comment-add" type="button" data-std="add"></button><button type="button" id="std-close" data-std="back"></button></div>
     </aside>
   </section>
   <section class="panel" id="std-review" hidden>
     <h2 data-std="decision"></h2>
     <p data-std="localOnly"></p>
     <p id="std-scope"></p>
+    <label class="attestation"><input type="checkbox" id="std-transfer-links" checked autocomplete="off"><span data-std="sendLinks"></span></label>
     <div class="inputs">
       <label><span data-std="reviewer"></span><input type="text" id="std-reviewer" autocomplete="off" maxlength="120"></label>
       <label><span data-std="reason"></span><input type="text" id="std-reason" maxlength="1024"></label>
@@ -100,6 +103,7 @@
   <details class="panel" id="std-journal">
     <summary data-std="journal"></summary>
     <p class="hint" data-std="keep"></p>
+    <label class="attestation"><input type="checkbox" id="std-save-links" checked autocomplete="off"><span data-std="keepLinks"></span></label>
     <div class="actions">
       <button type="button" id="std-log-save" data-std="saveLog" disabled></button>
       <label><span data-std="openLog"></span><input type="file" id="std-log-open" accept=".json"></label>

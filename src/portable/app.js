@@ -27,6 +27,7 @@ const ru = {
     noEvidence: "Выберите строку в таблице для просмотра доказательств.",
     noDeliveries: "Зарегистрированных поставок нет.",
     appTitle: "EDWall · Аудит Портативный",
+    shareDocuments: "Передать ссылки на документы и историю связей этих тегов. Содержимое файлов останется здесь.",
     languageLabel: "Язык",
     workspacesLabel: "Разделы аудита",
     previous: "Назад", next: "Далее", key: "Исходный ключ", sourceAmount: "Исходное",
@@ -85,6 +86,7 @@ Object.assign(en, {sourceRegistered: "Delivery registered", sourceRepeated: "Del
     noEvidence: "Select a contribution row to view its locators.",
     noDeliveries: "No deliveries registered yet.",
     appTitle: "EDWall · Audit Portable",
+    shareDocuments: "Include document references and their history for these tags. File contents stay here.",
     languageLabel: "Language",
     workspacesLabel: "Audit workspaces"});
 Object.assign(en, {
@@ -379,6 +381,7 @@ function refresh() {
     byId("save-scope").disabled = !report;
     byId("reconciliation-page").classList.toggle("has-results", !!report);
     for (const id of ["result-files", "comparison-panel"]) byId(id).hidden = !report;
+    documentLinks.paint();
     modelInbox.paint();
     handover.paint();
     profileLabel();
@@ -397,6 +400,7 @@ function refresh() {
 function invalidate(reason) {
     reviewFocus.reset();
     handover.reset(reason);
+    documentLinks.bind(null);
     activeRun?.();
     setRunning(false);
     for (const id of ["source", "right", "scope", "asOf", "rightSheet", "profile"]) {
@@ -553,6 +557,7 @@ async function calculate(preview = false) {
             refresh();
             return;
         }
+        documentLinks.bind(result);
         report = result;
         handover.bind(selection);
         setRunning(false);
@@ -699,6 +704,7 @@ byId("lang").onchange = event => {
 };
 const showSupport = initializeSupport();
 const reviewFocus = initializeReviewFocus();
+const documentLinks = AuditLinks.reconciliation();
 const handover = initializeHandover();
 const incomingModel = location.hash.startsWith("#edwall-3d=");
 const modelInbox = initializeModelInbox();

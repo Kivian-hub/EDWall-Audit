@@ -19,7 +19,7 @@ async function checkInbox(browser, file) {
         'const bytes=await document.querySelector("input").files[0].arrayBuffer();' +
         'port.postMessage({...window.envelope,bytes},[bytes])};</script>');
     await opener.goto(pathToFileURL(file("3D.html")).href);
-    async function deliver(name, count, patch) {
+    async function deliver(name, count, patch, valid = !patch) {
         const sha256 = hash(await fs.readFile(file(name)));
         await opener.setInputFiles("input", file(name));
         await opener.evaluate(data => { window.envelope = data; window.receipt = null; }, {
@@ -31,8 +31,8 @@ async function checkInbox(browser, file) {
         const receipt = await opener.evaluate(() => window.receipt);
         assert.equal(await result.evaluate(() => !opener && !location.hash), true);
         assert.deepEqual(receipt, {type: "edwall.portable.receipt.v1", nonce, sha256: patch?.sha256 ?? sha256,
-            status: patch ? "rejected" : "received", count: patch ? 0 : count});
-        if (patch) {
+            status: valid ? "received" : "rejected", count: valid ? count : 0});
+        if (!valid) {
             assert.equal(await result.inputValue("#scope"), "PS-01");
             assert(await result.isDisabled("#handover-send"));
         }
@@ -45,13 +45,31 @@ async function checkInbox(browser, file) {
     assert.match(await large.innerText("#counts"), /1200 tags/);
     assert.doesNotMatch(await large.innerText("#counts"), /1200 count/);
     await large.close();
-    const page = await deliver("small.xlsx", 3);
+    function seal(tags) {
+        const events = tags.map((tag,i) => ({
+            id:"ref-" + i, parent:"", tag, document:"Pump.pdf", revision:"A", origin:"mention",
+            module:"3D", sha256:"a".repeat(64), page:1, fragment:tag, locator:"", note:"",
+            author:"", at:"", action:"found",
+        }));
+        // A publication can be reused for a different engineering project.
+        const registry = {schema:"edwall.document-links.v1",project:"Station",events};
+        return {registry,sha256:hash(JSON.stringify(registry))};
+    }
+    const documentLinks = seal(['001,"Д"', "Case-2"]);
+    for (const bad of [seal(["case-2"]),{...documentLinks,sha256:"0".repeat(64)}]) {
+        await (await deliver("small.xlsx",3,{documentLinks:bad})).close();
+    }
+    const page = await deliver("small.xlsx", 3, {documentLinks}, true);
     assert.equal(await page.inputValue("#scope"), "P-001/R07");
     async function save() {
         const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#handover-save")]);
         return JSON.parse(await fs.readFile(await dl.path(), "utf8"));
     }
     const {payload} = await save();
+    assert.deepEqual(payload.documentLinks, documentLinks);
+    await page.uncheck("#share-document-links");
+    assert(!Object.hasOwn((await save()).payload,"documentLinks"));
+    await page.check("#share-document-links");
     assert.equal(payload.inputs[1].sha256, hash(await fs.readFile(file("small.xlsx"))));
     assert.equal(payload.totals[0].source, "3");
     assert.equal(payload.totals[0].id, "count");
@@ -76,6 +94,7 @@ async function checkInbox(browser, file) {
     assert.equal(actual.inputs[1].sha256, payload.inputs[1].sha256);
     assert.equal(actual.rows[0].recipients[0].recipient, '["000AB"]');
     assert(!actual.blocked);
+    assert.deepEqual(actual.documentLinks,seal(['001,"Д"']));
     await page.click("#model-options details summary");
     assert(await page.isVisible("#scope"));
     assert.equal(await page.inputValue("#scope"), "P-001/R07");

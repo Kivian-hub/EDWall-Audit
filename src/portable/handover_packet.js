@@ -68,7 +68,7 @@ function handoverRows(result) {
     return rows;
 }
 
-async function buildHandoverPacket(result, files, issues, review) {
+async function buildHandoverPacket(result, files, issues, review, registry = null) {
     const {scope, asOf} = result.reconciliation.meta;
     const {totals} = result.reconciliation;
     const profile = result.profile.profileId + "@" + result.profile.version;
@@ -86,6 +86,14 @@ async function buildHandoverPacket(result, files, issues, review) {
     });
     const rows = handoverRows(result);
     const payload = {scope, asOf, profile, inputs, blocked: Boolean(issues.length), issues, review, rows, totals};
+    if (registry) {
+        const tags = rows.map((_,i) => AuditLinks.tagAt(result,i));
+        const subset = EDWallLinks.select(registry,tags);
+        if (subset.events.length) {
+            payload.documentLinks = await EDWallLinks.seal(subset);
+            rows.forEach((row,i) => { if (row.id !== tags[i]) row.tag = tags[i]; });
+        }
+    }
     // Native JSON property order is part of the file format. The regular sorted
     // reconciliation exporter would change the digest on manual import.
     const bytes = new TextEncoder().encode(JSON.stringify(payload));

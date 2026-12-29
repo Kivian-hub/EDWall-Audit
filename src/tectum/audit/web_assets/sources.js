@@ -2,6 +2,38 @@
 
 let deliveries = [], adapters = [], intake = null, chain = null, cellEvidence = null, deliveryId = null;
 let cellRequest = 0;
+let pdfPanel;
+const reviewedPdfs = new Set();
+
+// Read exactly the authorized original. A failed PDF check cannot undo
+// registration or make the rest of the delivery disappear.
+async function checkDeliveryPdfs(receipt, current) {
+    const panel = pdfPanel;
+    if (!receipt || !panel) return;
+    const valid = () => current === generation && panel === pdfPanel;
+    const unread = [];
+    for (const item of receipt.sources) {
+        if (!valid()) return;
+        if (!/[.]pdf$/i.test(item.path)) continue;
+        const key = JSON.stringify([item.path,item.originalRevision,item.sha256]);
+        if (reviewedPdfs.has(key)) continue;
+        try {
+            const response = await auditRequest("/api/sources/" + receipt.id +
+                "/original?source=" + encodeURIComponent(item.id));
+            if (!response.ok) throw Error("REQUEST_FAILED");
+            const bytes = new Uint8Array(await response.arrayBuffer());
+            if (!valid()) return;
+            await panel.scan({name:item.path,revision:item.originalRevision,sha256:item.sha256,bytes});
+            if (!valid()) return;
+            reviewedPdfs.add(key);
+        } catch {
+            unread.push(item.path);
+        }
+    }
+    if (valid()) byId("delivery-pdf-status").textContent = unread.length ?
+        (document.documentElement.lang === "ru" ? "Не удалось проверить теги в PDF. " :
+            "Could not check tags in PDF. ") + unread.join(", ") : "";
+}
 
 function clearCellEvidence() {
     cellRequest++;
@@ -18,6 +50,10 @@ function sourceKind(kind) {
 }
 
 function resetSources() {
+    pdfPanel?.destroy();
+    pdfPanel = null;
+    reviewedPdfs.clear();
+    byId("delivery-pdf-status").textContent = "";
     deliveries = adapters = [];
     intake = chain = cellEvidence = deliveryId = null;
     for (const id of ["source-descriptor", "cell-column", "cell-sheet"]) byId(id).value = "";
@@ -35,6 +71,11 @@ function optionsFor(id, values) {
 }
 
 function drawSources() {
+    if (session && ["reader","operator"].includes(session.role)) {
+        pdfPanel ??= EDWallPDF.mount({module:"Audit",host:byId("delivery-pdf"),
+            language:()=>document.documentElement.lang,project:()=>session.project});
+        pdfPanel.refresh();
+    }
     byId("source-intake").hidden = session?.role !== "operator";
     byId("source-details").hidden = !intake;
     optionsFor("source-adapter", adapters.map(item => [item.id, item.id + " · " + sourceKind(item.kind)]));
@@ -105,6 +146,7 @@ async function refreshSources() {
     intake = details;
     chain = history;
     draw();
+    await checkDeliveryPdfs(details,current);
 }
 
 function initSources() {

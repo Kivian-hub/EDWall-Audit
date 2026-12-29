@@ -64,6 +64,7 @@ function initializeModelInbox() {
         restored = settings;
         restoreSheets(settings.inputSelection);
         byId("rightSheet").value = "Tag Register";
+        documentLinks.bind(result, model);
         report = result;
         handover.bind(handover.snapshot());
         byId("filter").value = "all";
@@ -83,6 +84,10 @@ function initializeModelInbox() {
             const {table, standard, count, scope} = model;
             const staged = await reconcileAsync({model: {table, standard, count, works}, scope, asOf, inputs: []});
             if (checkpoint !== revision || !staged) return false;
+            if (!works && model.registry) {
+                const permitted = new Set(staged.result.reconciliation.contributions.map(row => row.id));
+                if (model.registry.events.some(entry => !permitted.has(entry.tag))) throw Error("modelInvalid");
+            }
             commit(model, works, staged, asOf);
             busy = false;
             show(works ? "modelCost" : "modelReceived");
@@ -131,7 +136,7 @@ function initializeModelInbox() {
         try {
             const {type, sender, receiver, count, bytes, standard} = data;
             if (type !== "edwall.portable.send.v1" || sender !== "3D" || receiver !== "Audit" ||
-                data.nonce !== nonce || Object.keys(data).length !== 8 || !sha256 ||
+                data.nonce !== nonce || Object.keys(data).length !== (Object.hasOwn(data,"documentLinks") ? 9 : 8) || !sha256 ||
                 !Number.isInteger(count) || count < 1 || count > 100000 ||
                 !(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > limit ||
                 (standard !== null && (!clean(standard.project) || !clean(standard.revision) ||
@@ -142,7 +147,9 @@ function initializeModelInbox() {
             const file = new File([raw], "Model.xlsx",
                 {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
             const table = {name: file.name, sha256, ...await readWorksheet(raw, file.name, "Tag Register", true)};
-            accepted = await apply({table, file, sha256, count, scope, standard}, null, checkpoint);
+            const registry = Object.hasOwn(data,"documentLinks") ?
+                await EDWallLinks.open(data.documentLinks) : null;
+            accepted = await apply({table, file, sha256, count, scope, standard, registry}, null, checkpoint);
         } catch {
             if (checkpoint === revision) show("modelInvalid", true);
         } finally {

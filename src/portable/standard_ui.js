@@ -17,6 +17,23 @@ function initializeStandardReview() {
     const changes = new Map();
     const value = id => $(id).value.trim();
     const perPage = 20;
+    let generation = 0;
+    const documents = AuditLinks.review({
+        project:() => value("project"),
+        choose:project => {
+            if (project !== project.trim() || project.length > $("project").maxLength) throw Error("project");
+            $("project").value = project;
+        },
+        host:$("documents"), change() { ++generation;dirty=true;drawLog(); }
+    });
+    AuditPDF.mount(registry => {
+        if (!documentLinks.merge(registry)) documents.merge(registry);
+    });
+    $("document").onchange=()=>AuditPDF.file($("document").files[0],value("doc-revision"),value("project"));
+    $("project").addEventListener("change",() => {
+        const name = value("project");
+        AuditPDF.publication(pub,name);
+    });
     const display = (key, error = false) => {
         noticeKey = t(key) ? key : "invalid";
         noticeError = error;
@@ -25,6 +42,7 @@ function initializeStandardReview() {
     };
     function invalidate() {
         report = current = null;
+        documents.refresh();
         $("origin").hidden = $("report").hidden = $("review").hidden = true;
         $("feedback").textContent = $("comment").value = $("reason").value = "";
         $("rows").replaceChildren();
@@ -196,9 +214,12 @@ function initializeStandardReview() {
             if (type === "file") {
                 const loaded = await StandardCheck.publication(file);
                 if (changes.get(type) !== ticket) return;
+                requireThat(loaded.meta.project_id.length <= $("project").maxLength &&
+                    loaded.meta.project_id === loaded.meta.project_id.trim(),"invalid");
                 pub = loaded;
                 updateStages();
                 $("project").value = pub.meta.project_id;
+                AuditPDF.publication(pub, pub.meta.project_id);
             } else {
                 if (kind === "table" && /\.xlsx$/i.test(file.name)) {
                     const workbook = await openWorkbook(new Uint8Array(await file.arrayBuffer()));
@@ -210,7 +231,10 @@ function initializeStandardReview() {
                 requireThat(parsed.rows.length && parsed.rows.length <= 2000 && parsed.columns.length <= 250,"tooLarge");
                 if (changes.get(type) === ticket) table = parsed;
             }
-        } catch (e) {error = e.message;}
+        } catch (e) {
+            if (type === "file" && changes.get(type) === ticket) AuditPDF.publication(null,"");
+            error = e.message;
+        }
         finally {
             pending--;
             setup();
@@ -218,7 +242,6 @@ function initializeStandardReview() {
         }
     }
     async function sample() {
-        if (pending) return;
         if (pending) return;
         resetRelated();
         $("file").value = $("table").value = "";
@@ -231,12 +254,15 @@ function initializeStandardReview() {
         const data = await readInput(new File([sampleRows.join("\r\n")],t("sampleFile")),null);
         const example = {file:t("sampleName"), digest:"demo-v1", meta:{profile:"EDWall",revision:"R1",project_id:"Demo"},
             stages:[{id:"design",name:byId("lang").value === "ru" ? "Проектирование" : "Design"}],
-            classes:new Map([["MOTOR",{code:"MOTOR",id:"MOTOR",name:"Motor"}]]),masks:new Map(),
+            classes:new Map([["MOTOR",{code:"MOTOR",id:"MOTOR",name:"Motor"}]]),
+            masks:new Map([["MOTOR",[{class_id:"MOTOR",dialect:"ECMAScript",match_mode:"full",case_sensitive:"true",expression:"^M-[0-9]{3}$"}]]]),
             rules:[["POWER","kW","250"],["VOLTAGE","V","690"]].map(([code,unit,high])=>({
                 classId:"MOTOR",stage:"design",kind:"decimal",state:"required",code,unit,low:"0",high
             }))};
         table=data;pub=example;
         $("project").value=t("sampleName");$("revision").value="R1";
+        pub.meta.project_id = value("project");
+        AuditPDF.publication(pub, value("project"));
         updateStages();setup();display("sampleNote");
     }
     function csv(name, rows) {
@@ -288,7 +314,7 @@ function initializeStandardReview() {
     function openRow(item,button) {
         current=item;returnTo=button;
         $("proof").hidden=item.status!=="evidence";
-        $("document").value=$("doc-status").textContent="";
+        $("document").value=$("doc-revision").value=$("doc-status").textContent="";
         const source=(item.linked?related:table).rows.find(row=>row.index===item.row);
         $("origin").hidden=false;
         $("location").textContent=[item.source,item.sheet,item.cell,item.column||t("columnMissing"),t(item.status),item.requirement].filter(Boolean).join(" · ");
@@ -341,7 +367,7 @@ function initializeStandardReview() {
         drawTable();
     }
     function drawLog(){
-        $("log-save").disabled=!journal.length;
+        $("log-save").disabled=!journal.length && !documents.hasAny();
         $("events").replaceChildren();
         for (const event of journal) {
             const item=el("li");
@@ -357,9 +383,9 @@ function initializeStandardReview() {
             display("tooMany",true);
             return false;
         }
-        journal=list;dirty=true;drawLog();return true;
+        journal=list;++generation;dirty=true;drawLog();return true;
     }
-    function decide(action){
+    async function decide(action){
         if(!report)return;
         const reviewer=value("reviewer"),reason=value("reason");
         const message=(key,isError=true)=>{
@@ -375,6 +401,11 @@ function initializeStandardReview() {
             const {project,revision,standard,stage}=report.record;
             packet={format:"edwall.audit.review.v1",project,revision,standard,stage,issuedAt:new Date().toISOString(),
                 decision:"reviewed",reason,reviewer,values};
+            const source=report, version=generation;
+            try { if ($("transfer-links").checked) await documents.attach(packet); }
+            catch { return message("linkError"); }
+            if(source!==report || version!==generation || reviewer!==value("reviewer") || reason!==value("reason"))
+                return message("linkError");
             if(!values.length||values.length>10000||enc.encode(JSON.stringify(packet)).length>maxLog||
                 values.some(r=>Object.entries(r).some(([k,v])=>v.length>(k==="value"?4096:512))))return message("issueLimit");
         }
@@ -404,6 +435,7 @@ function initializeStandardReview() {
         const input=$("log-open");
         try{
             if(dirty){$("log-status").textContent=t("historyWarning");return;}
+            const version = generation;
             const file=input.files[0];requireThat(file && file.size<=maxLog);
             const raw=JSON.parse(await file.text());
             requireThat(raw.format==="edwall.audit.history.v1" && Array.isArray(raw.entries)&&raw.entries.length<=1000);
@@ -413,7 +445,9 @@ function initializeStandardReview() {
                     ["cell","property","tag"].every(k=>entry[k]===undefined||typeof entry[k]==="string")&&
                     (!entry.findings||(Array.isArray(entry.findings)&&entry.findings.every(s=>typeof s==="string"))));
             }
-            if(dirty)throw new Error("historyWarning");
+            const applyLinks = await documents.read(Object.hasOwn(raw,"documentLinks") ? raw.documentLinks : []);
+            if(dirty || generation!==version)throw new Error("historyWarning");
+            applyLinks(); ++generation;
             journal=raw.entries;invalidate();drawLog();$("log-status").textContent=t("restored");
         } catch (e){$("log-status").textContent=t("logInvalid");}
         finally{input.value="";}
@@ -422,7 +456,7 @@ function initializeStandardReview() {
         for (const node of document.querySelectorAll("[data-std]")) node.textContent=t(node.dataset.std);
         display(noticeKey,noticeError);
         $("feedback").textContent=$("log-status").textContent="";
-        drawLog();drawReport();
+        documents.refresh();drawLog();drawReport();
     }
     $("other").onchange=()=>loadRelated(true);
     $("other-sheet").onchange=()=>loadRelated(false);
@@ -431,9 +465,22 @@ function initializeStandardReview() {
     $("link-property").onchange=linkedColumns;
     for(const key of ["link-tag","link-field","link-unit"])$(key).onchange=invalidate;
     $("log-open").onchange=restore;
-    $("log-save").onclick=()=>{
-        saveFile("Audit-history.json",JSON.stringify({format:"edwall.audit.history.v1",entries:journal}),"application/json;charset=utf-8");
-        dirty=false;
+    $("transfer-links").onchange=$("save-links").onchange=()=>{++generation;};
+    $("log-save").onclick=async()=>{
+        const version=generation;
+        const saved={format:"edwall.audit.history.v1",entries:journal};
+        try {
+            if (documents.hasAny() && $("save-links").checked) saved.documentLinks=await documents.backup();
+            if (generation!==version) throw Error("changed");
+            const data=JSON.stringify(saved);
+            if(enc.encode(data).length>maxLog) {
+                $("log-status").textContent=t("historySize");
+                return;
+            }
+            saveFile("Audit-history.json",data,"application/json;charset=utf-8");
+            dirty=documents.hasAny() && !saved.documentLinks;
+            $("log-status").textContent=dirty?t("logOnly"):"";
+        } catch { $("log-status").textContent=t("linkError"); }
     };
     $("run").onclick=check;
     $("csv").onclick=csvReport;
@@ -446,6 +493,7 @@ function initializeStandardReview() {
     $("next").onclick=()=>{page++;drawTable();};
     $("filter").onchange=$("search").oninput=()=>{page=0;drawTable();};
     $("close").onclick=()=>{$("origin").hidden=true;returnTo?.focus();current=null;};
+    $("tag-documents").onclick=()=>{ if(current) documents.show(current.tag); };
     $("comment-add").onclick=()=>{
         if(!current||!value("comment"))return $("comment").focus();
         const {cell,property,tag}=current;
@@ -459,9 +507,16 @@ function initializeStandardReview() {
         if(!file || !file.size || file.size>limit || file.name!==item?.value || !reviewer || !reason){
             $("doc-status").textContent=t("docError");return;
         }
+        const revision=value("doc-revision");
         const digest=await StandardCheck.hash(await file.arrayBuffer());
         if(!report || current!==item || item.status!=="evidence" || file!==$("document").files[0])return;
-        if(!add({action:"documentChecked",reviewer,reason,cell:item.cell,property:item.property,tag:item.tag,document:file.name,documentHash:digest}))return;
+        if (reviewer!==value("reviewer") || reason!==value("comment") || revision!==value("doc-revision")) return;
+        let next;
+        try { next=documents.checked(item,digest,revision,reviewer,reason); }
+        catch { $("doc-status").textContent=t("linkError");return; }
+        if(!add({action:"documentChecked",reviewer,reason,cell:item.cell,property:item.property,tag:item.tag,
+                document:file.name,documentHash:digest,documentRevision:revision}))return;
+        documents.commit(next);
         item.status="ok";
         item.expected=t("documentChecked")+" · "+reviewer;
         $("comment").value="";

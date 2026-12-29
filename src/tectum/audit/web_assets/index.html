@@ -8,6 +8,9 @@
 <link rel="stylesheet" href="/appearance.css">
 <script src="/appearance.js" defer></script>
 <script src="/session_guard.js" defer></script>
+<script src="/document-register.js" defer></script>
+<script src="/pdf-reader.js" defer></script>
+<script src="/pdf-review.js" defer></script>
 <script src="/sources.js" defer></script>
 <script src="/issues.js" defer></script>
 <script src="/exchange.js" defer></script>
@@ -163,6 +166,8 @@
     </div>
     <div id="sources-section" class="layout" hidden>
       <div>
+        <div id="delivery-pdf" class="actions"></div>
+        <p id="delivery-pdf-status" role="status"></p>
         <section id="source-intake" class="panel" hidden>
           <h2 data-i="Register a delivery">Register a delivery</h2>
           <div class="fields">

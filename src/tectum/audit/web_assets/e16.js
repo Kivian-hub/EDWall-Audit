@@ -2,6 +2,9 @@
 
 const byId = id => document.getElementById(id);
 const ru = {
+    "Add references from this review":"Добавить ссылки из этой проверки",
+    "References added for review":"Ссылки добавлены для проверки",
+    "These references are already in the register":"Эти ссылки уже внесены в реестр",
     Jobs: "Задания", "Extraction preview": "Предпросмотр извлечения",
     "Audit pages": "Страницы аудита", Language: "Язык",
     "EDWall · Audit Server — Data review": "EDWall · Сервер аудита — Согласование данных",
@@ -205,6 +208,67 @@ function run(operation, step = "open") {
 }
 
 let inspectionOwner;
+let linkState, linkDialog, pdfDialog;
+async function storeLinks(next) {
+    const previous = linkState;
+    if (!previous || next.project !== previous.project) throw Error("project");
+    const events = next.events.slice(previous.events.length);
+    if (!events.length) return;
+    try {
+        const saved = await api("/document-links", {project:previous.project,expected:previous.events.length,events});
+        if (linkState !== previous) throw Error("changed");
+        linkState = EDWallLinks.validate(saved);
+    } catch (error) {
+        if (error.message === "STALE_DOCUMENT_LINKS") throw Error("changed");
+        throw error;
+    }
+}
+function renderLinks() {
+    const allowed = session && !["operator","supplier"].includes(session.role);
+    byId("source-documents").hidden = !(allowed && session.role !== "reader" &&
+        selected?.inspection?.checks.some(row => row.documentId));
+    if (!allowed) {
+        linkDialog?.destroy();
+        pdfDialog?.destroy();
+        pdfDialog = linkDialog = linkState = null;
+    } else if (linkState) {
+        const language = () => document.documentElement.lang;
+        const account = session;
+        pdfDialog ??= EDWallPDF.mount({module:"Audit",host:byId("review-pdf"),language,
+            project:()=>account.project,
+            onLinks:account.role === "reader" ? undefined : async registry => {
+                if (session !== account) throw Error("changed");
+                await storeLinks(EDWallLinks.merge(linkState,registry));
+                linkDialog.refresh();
+            }});
+        linkDialog ??= EDWallLinks.mount({module:"Audit",host:byId("register-documents"),
+            language,readOnly:()=>session?.role==="reader",
+            onFile:async (file,revision) => {
+                const bytes = new Uint8Array(await file.arrayBuffer());
+                if (session === account) await pdfDialog.scan({name:file.name,revision,bytes});
+            },
+            get:()=>linkState,set:storeLinks});
+        linkDialog.refresh();
+        pdfDialog.refresh();
+    }
+}
+byId("source-documents").onclick = run(async () => {
+    const inspection = selected.inspection;
+    const assets = new Map(inspection.assets.map(asset=>[asset.objectId,asset]));
+    const links = [];
+    for (const [i,record] of inspection.checks.entries()) {
+        if (!record.documentId) continue;
+        const asset = assets.get(record.objectId);
+        links.push({id:"Audit:inspection:" + selected.id + ":" + i, module:"Audit",origin:"mention",
+            tag:asset.sourceCode,document:record.documentId,revision:record.documentRevision,
+            locator:record.locator,author:record.author,at:record.observedAt,
+            note:[asset.site,asset.position,asset.instance].join(" · ")});
+    }
+    const next = EDWallLinks.addMany(linkState,links);
+    const added = next.events.length > linkState.events.length;
+    await storeLinks(next);
+    setNotice(added ? "References added for review" : "These references are already in the register");
+});
 function renderInspection() {
     const report = selected.inspection;
     const target = byId("inspection");
@@ -255,6 +319,7 @@ function render() {
     document.querySelectorAll("[data-i-aria]").forEach(item => { item.setAttribute("aria-label", local(item.dataset.iAria)); });
     appearanceLabels();
     support.render();
+    renderLinks();
     const isOperator = session?.role === "operator";
     byId("signed-out").hidden = Boolean(session);
     byId("logout").hidden = !session;
@@ -366,6 +431,7 @@ async function load(id) {
 
 async function refresh() {
     records = await api("/e16");
+    linkState = EDWallLinks.validate(await api("/document-links"));
     if (selected) await load(selected.id);
     else render();
 }

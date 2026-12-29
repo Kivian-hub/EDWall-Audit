@@ -15,6 +15,7 @@ EDWall Audit checks equipment tag names and engineering data against the project
 - **Data quality.** Find unknown classes, missing properties, incorrect units and values outside the permitted range or list. Columns without a match are listed separately so you know what the check left out.
 - **Cross-check a second register.** Compare one numeric property and its unit using the equipment tag. Audit flags conflicting values, missing or ambiguous references and links to the wrong class.
 - **Evidence for corrections.** Open a finding to see the original row, the cell address and the expected value. Leave a comment and return a CSV report to the supplier. Recheck the revised register to see which findings remain.
+- **PDF drawings, diagrams and tables.** Check the text layer against Standard class patterns. Review exact matches and similar spellings on the original page. Add comments and propose corrections. Exchange the draft or the document register with 3D, Hub and Handover. [How to check PDF tags](docs/Portable.md#pdf-tag-check-and-document-links).
 - **Handover.** Once all findings are resolved, record who reviewed the data and why. Save the reviewed values, units and source references for [Handover](https://github.com/Kivian-hub/EDWall-Handover) to prepare equipment passports. The original register stays intact.
 
 ## Quickstart
@@ -52,6 +53,7 @@ EDWall Audit проверяет имена тегов оборудования �
 - **Проверка характеристик.** Audit находит неизвестные классы, пропуски, неверные единицы измерения и значения за пределами диапазона или допустимого перечня. Отдельно видны столбцы, которые остались вне проверки.
 - **Проверка данных из другой ведомости.** Сравните числовую характеристику и единицу измерения по тегу оборудования. Audit покажет расхождения, отсутствующие и неоднозначные связи, а также ссылки на оборудование другого класса.
 - **Обоснованные замечания поставщику.** Из результата можно открыть исходную строку, увидеть адрес ячейки и сравнить значение с требованием. Добавьте комментарий, верните отчёт в CSV и проверьте следующую редакцию реестра. Так видно, какие замечания устранены.
+- **Чертежи, схемы и таблицы в PDF.** Audit ищет в текстовом слое теги по маскам классов из Standard. Сверьте точные и похожие обозначения с оригиналом на нужной странице, оставьте замечание или предложите исправление. Черновой отчёт и реестр связей можно передать в 3D, Hub и Handover. [Как проверить теги в PDF](docs/Portable.md#теги-в-pdf-и-связи-с-документами).
 - **Данные для паспортов.** Когда замечаний больше нет, укажите, кто проверил реестр и на каком основании принял решение. Проверенные значения вместе с единицами и ссылками на источники можно передать в [Handover](https://github.com/Kivian-hub/EDWall-Handover#русский). Исходный файл останется без изменений.
 
 ### Как проверить реестр
