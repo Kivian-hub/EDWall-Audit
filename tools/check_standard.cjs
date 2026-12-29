@@ -32,6 +32,23 @@ const before=JSON.stringify(table.rows.map(r=>[...r.cells]));
 const rows=evaluate(pub,table,"design",mapping);
 assert.deepEqual(Array.from(rows,r=>r.status),["duplicate","ok","duplicate","above","unknownClass","missing"]);
 assert.equal(rows[3].cell,"C3");
+function checkName(value, masks, numeric = false) {
+    const cells = new Map(table.rows[0].cells);
+    cells.set("Tag", {value, numeric});
+    const publication = {...pub, masks: new Map(masks.length ? [["pump", masks]] : [])};
+    const findings = evaluate(publication, {...table, rows:[{index:6,cells}]}, "design", mapping);
+    const tag = findings.find(row=>row.property==="Tag");
+    if (tag) assert.equal(tag.cell,"A6");
+    return tag?.status;
+}
+const unsupported = {...mask,expression:"^.*$"};
+assert.equal(checkName("P-001", [unsupported,mask]), undefined);
+assert.equal(checkName("X-001", [mask]), "badTag");
+assert.equal(checkName("X-001", [mask,unsupported]), "manual");
+assert.equal(checkName("X-001", []), undefined);
+assert.equal(checkName("", []), "missing");
+assert.equal(checkName("P-001 ", []), "spacing");
+assert.equal(checkName("1", [], true), "numericId");
 assert.equal(before,JSON.stringify(table.rows.map(r=>[...r.cells])));
 assert.throws(()=>evaluate(pub,table,"design",{...mapping,units:{POWER:"Value"}}),/badMapping/);
 assert.throws(()=>parse({Manifest:[]}),/badStandard/);

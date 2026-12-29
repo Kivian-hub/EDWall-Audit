@@ -2,9 +2,11 @@
 
 ## Check against a standard
 
-Extract the ZIP and open **Audit-Portable.html** in Edge or Chrome. Work on copies. Under **Check against a standard**, open the published Synapse 1.0.0 or EDWall 3D 1.1.0 export from EDWall Standard (XLSX or the original ZIP with CSV tables). Select the project stage. **Download column template** gives you headings for this publication.
+Extract the ZIP and open **Audit-Portable.html** in Edge or Chrome. Work on copies. Under **Check against a standard**, open a published EDWall Standard export in the basic format (1.0.0) or the EDWall 3D format (1.1.0) (XLSX or the original ZIP with CSV tables). Select the project stage. **Download column template** gives you headings for this publication.
 
 Load your CSV or XLSX with one row per equipment tag. Preserve leading zeros by formatting tags as text. Select the worksheet and verify the tag and class columns. Match properties by code or name. Put units in separate columns, such as POWER and POWER_unit. Check the project identifier and enter a register revision. Limits per review are 32 MiB per file, 2,000 equipment rows, 250 columns and 50,000 checks.
+
+**Checking tag names.** Select **Check register**, choose **Needs attention** and enter `Tag` in the search box. Open the cell address to inspect the original row. A class can have several naming patterns. The full name must match at least one. If the standard has no pattern for that class, Audit still checks for missing or duplicate tags, extra spaces at either end and numeric Excel cells. If no pattern matches and Audit cannot interpret one of them, the rule stays open for manual review.
 
 To verify a related schedule, expand **Compare a numeric property with another register**. Load a second register (CSV or XLSX), select an equipment class, a numeric property and the reference, value and unit columns. Each reference must match a single tag of the selected class. Units must match exactly. All comparison rows go into the report. Only the original equipment properties go into the passport. Choose **Remove related register** to clear that input.
 
@@ -37,9 +39,11 @@ If a step fails, select **Review details for support** next to the message. Chec
 
 ### Проверка по стандарту
 
-Распакуйте архив и откройте **Audit-Portable.html** в Edge или Chrome. Выберите **RU**. Работайте с копиями файлов. В разделе **Проверка по стандарту** откройте выгрузку опубликованной редакции из EDWall Standard для Synapse 1.0.0 или EDWall 3D 1.1.0. Подходит XLSX или исходный архив ZIP с таблицами CSV. Выберите стадию проекта. Команда **Скачать шаблон столбцов** сохранит заголовки для этой редакции.
+Распакуйте архив и откройте **Audit-Portable.html** в Edge или Chrome. Выберите **RU**. Работайте с копиями файлов. В разделе **Проверка по стандарту** откройте выгрузку опубликованной редакции из EDWall Standard в базовом формате (1.0.0) или формате EDWall 3D (1.1.0). Подходит XLSX или исходный архив ZIP с таблицами CSV. Выберите стадию проекта. Команда **Скачать шаблон столбцов** сохранит заголовки для этой редакции.
 
 Откройте CSV или XLSX, в котором одному тегу оборудования соответствует одна строка. Для сохранения ведущих нулей записывайте теги как текст. Проверьте лист, столбцы тега и класса и соответствие свойств по коду или названию. Выделите для единиц отдельные столбцы, например POWER и POWER_unit. Уточните код проекта и редакцию реестра. За один раз можно проверить до 2 000 строк оборудования, 250 столбцов и 50 000 условий. Каждый файл должен быть не больше 32 МиБ.
+
+**Проверка имён тегов.** Нажмите **Проверить реестр**, выберите **Требуют внимания** и введите `Tag` в поле поиска. Нажмите на адрес ячейки, чтобы открыть исходную строку. Для одного класса стандарт может задавать несколько шаблонов. Имя целиком должно соответствовать хотя бы одному из них. Даже без шаблона Audit отмечает пропуски, повторы, пробелы по краям и теги, сохранённые в Excel как числа. Если совпадений нет и хотя бы один шаблон программе неизвестен, правило остаётся открытым для ручной проверки.
 
 Для проверки связанной ведомости раскройте **Сверить числовую характеристику с другим реестром**. Откройте второй реестр в CSV или XLSX. Выберите класс оборудования, числовое свойство и столбцы ссылки на тег, значения и единицы. У каждой ссылки должно быть одно соответствие в выбранном классе. Единицы должны совпадать точно. Строки сравнения попадут в отчёт. Для паспорта сохраняются только характеристики исходного реестра оборудования. Команда **Убрать связанный реестр** отключает проверку второй ведомости.
 
