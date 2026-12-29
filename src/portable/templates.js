@@ -1,10 +1,6 @@
 "use strict";
 
-/* AU-5 Portable template runtime: JSON-Pointer extraction for the offline preview.
- * Mirrors tectum.audit.templates.validate_template / extract_json for this kind.
- * Portable preview intentionally supports json-pointer templates only.
- */
-
+// Keep the same versioned template identity across offline previews.
 const templateFileLimit = 1024 * 1024;
 const templateDocumentLimit = 32 * 1024 * 1024;
 const templateVersionPattern = /^[0-9]+\.[0-9]+\.[0-9]+$/;
@@ -47,13 +43,11 @@ function resolvePointer(document, pointer) {
 }
 
 function validateTemplate(template) {
+    const kind = nativeTemplateKind(template);
+    if (kind) return validateNativeTemplate(template, kind);
     if (!templateRecord(template) || Object.keys(template).sort().join("|") !==
         ["id", "version", "documentKind", "records", "where", "fields"].sort().join("|")) {
-        if (templateRecord(template) && ["sheet", "namespace", "recordPattern", "paragraphFields", "headerLabels"]
-            .some(key => Object.hasOwn(template, key))) {
-            templateFail("UNSUPPORTED_TEMPLATE_KIND", "template", "Portable preview supports JSON-pointer templates only");
-        }
-        templateFail("INVALID_TEMPLATE", "template", "expected keys: id, version, documentKind, records, where, fields");
+        templateFail("INVALID_TEMPLATE", "template", "unrecognized template structure");
     }
     if (typeof template.id !== "string" || !template.id.trim()) {
         templateFail("INVALID_TEMPLATE", "id", "id must be non-empty text");
@@ -89,6 +83,7 @@ async function templateSha256(template) {
 
 async function extractJson(document, template, source = null) {
     validateTemplate(template);
+    templateCheck(!nativeTemplateKind(template), "TEMPLATE_KIND_MISMATCH");
     if (!templateRecord(document) || document.kind !== template.documentKind) {
         templateFail("UNSUPPORTED_DOCUMENT_KIND", "/kind", "document kind does not match the template");
     }
@@ -110,7 +105,7 @@ async function extractJson(document, template, source = null) {
             if (actual !== expected) { matched = false; break; }
         }
         if (!matched) continue;
-        const fields = {};
+        const fields = Object.create(null);
         for (const [name, rule] of Object.entries(template.fields)) {
             const pointer = base + rule.pointer;
             const value = resolvePointer(record, rule.pointer);

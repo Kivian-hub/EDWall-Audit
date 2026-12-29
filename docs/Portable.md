@@ -1,6 +1,18 @@
 # EDWall Audit Portable
 
-Audit Portable works locally. Use approved training files only.
+## Check against a standard
+
+Extract the ZIP and open **Audit-Portable.html** in Edge or Chrome. Work on copies. Under **Check against a standard**, open the published Synapse 1.0.0 or EDWall 3D 1.1.0 export from EDWall Standard (XLSX or the original ZIP with CSV tables). Select the project stage. **Download column template** gives you headings for this publication.
+
+Load your CSV or XLSX with one row per equipment tag. Preserve leading zeros by formatting tags as text. Select the worksheet and verify the tag and class columns. Match properties by code or name. Put units in separate columns, such as POWER and POWER_unit. Check the project identifier and enter a register revision. Limits per review are 32 MiB per file, 2,000 equipment rows, 250 columns and 50,000 checks.
+
+Select **Check register**. Use **Needs attention** to review findings. Open a cell, enter a comment and save it. For a document reference, inspect the original yourself. Enter the reviewer, select the matching file and record the check with a comment. Unknown rules require manual review. The check covers mapped data only.
+
+Enter a name and reason. **Request corrections** saves the complete CSV report. Correct the original data outside Audit, give the new file a new revision and run the check again. Once no findings remain, **Download reviewed values for Handover** saves Audit-review.json (up to 10,000 values and 8 MiB). Save the review history separately before closing or replacing it. It restores notes and decisions for reference. Reopen the source files to repeat a check.
+
+## Reconcile records from several tables
+
+Select **Reconciliation** for the following workflow.
 
 1. Extract the archive and open **Audit-Portable.html** in Edge or Chrome. No installation or internet connection is needed.
 2. Select the source and assignment tables in CSV or XLSX. For workbooks, check the sheet names. Check the scope and time, then select **Calculate**.
@@ -11,7 +23,7 @@ Audit Portable works locally. Use approved training files only.
 7. When the source includes project, site, position, equipment, document, revision and tag, you can choose **Allow source links for this calculation** before sending it to Handover. Keep the three windows open. From EDWall, open the source and check the highlighted cell. **Original table fields** shows the unmodified row. Press Escape to return. Clear the checkbox to stop further visits from that window.
 8. For a saved link, repeat the calculation with the same files, sheets, profile, scope, time and review choices. Allow links and select **Open a link from EDWall**. If a reference differs, select the original files or request a new link. The index limit is 32 MiB. You can send the calculation without links. Saved copies and links remain private and cannot be recalled.
 
-Extraction preview in this edition works with JSON templates and registered originals. Manual check notes last only in the current window until you change the selection or repeat extraction. Use Audit Server for PDF, DOCX, XML and spreadsheet templates, and for formal review. A local note or receipt grants no customer approval.
+**Extraction preview** uses JSON templates and registered originals. It supports JSON Pointer, UTF-8 text reports, XML with explicit namespaces, a named XLSX sheet with two header rows, and DOCX paragraphs and tables. PDF support is limited to simple PDF 1.4 pages with individually positioned ASCII text. There is no OCR. Check the preview against the original. Local preview notes last until you change the selection or repeat extraction. Use Server for independent review and approval.
 
 Keep original files, project copies and downloads private. If a result looks wrong, verify the source and template version before using it.
 
@@ -21,7 +33,19 @@ If a step fails, select **Review details for support** next to the message. Chec
 
 ## Русский
 
-Audit Portable работает локально. Используйте только разрешённые учебные данные.
+### Проверка по стандарту
+
+Распакуйте архив и откройте **Audit-Portable.html** в Edge или Chrome. Выберите **RU**. Работайте с копиями файлов. В разделе **Проверка по стандарту** откройте выгрузку опубликованной редакции из EDWall Standard для Synapse 1.0.0 или EDWall 3D 1.1.0. Подходит XLSX или исходный архив ZIP с таблицами CSV. Выберите стадию проекта. Команда **Скачать шаблон столбцов** сохранит заголовки для этой редакции.
+
+Откройте CSV или XLSX, в котором одному тегу оборудования соответствует одна строка. Для сохранения ведущих нулей записывайте теги как текст. Проверьте лист, столбцы тега и класса и соответствие свойств по коду или названию. Выделите для единиц отдельные столбцы, например POWER и POWER_unit. Уточните код проекта и редакцию реестра. За один раз можно проверить до 2 000 строк оборудования, 250 столбцов и 50 000 условий. Каждый файл должен быть не больше 32 МиБ.
+
+Нажмите **Проверить реестр** и выберите **Требуют внимания**. Откройте ячейку, добавьте и сохраните замечание. Если в реестре указан документ, сами изучите его содержание. Укажите проверяющего, выберите файл с соответствующим именем, добавьте комментарий и зафиксируйте проверку. Для неподдерживаемых правил нужна отдельная проверка. Учитываются только сопоставленные данные.
+
+Укажите имя и основание решения. **Вернуть на исправление** сохранит полный отчёт в CSV. Исправьте исходные данные вне Audit, присвойте файлу новую редакцию и повторите проверку. После устранения замечаний нажмите **Скачать проверенные данные для Handover**. В файл Audit-review.json помещается до 10 000 значений и 8 МиБ. До закрытия вкладки сохраните историю отдельно. Из неё можно восстановить замечания и решения. Для новой проверки понадобятся исходные файлы.
+
+### Сверка записей из нескольких таблиц
+
+Откройте раздел сверки для работы с несколькими таблицами.
 
 1. Распакуйте архив и откройте **Audit-Portable.html** в Edge или Chrome. Установка и подключение к интернету не требуются.
 2. Выберите исходную таблицу и таблицу назначений в формате CSV или XLSX. Проверьте названия листов, область и время. Нажмите **Рассчитать**.
@@ -32,7 +56,7 @@ Audit Portable работает локально. Используйте тол�
 7. Если в таблице указаны проект, площадка, позиция, экземпляр оборудования, документ, редакция и тег, перед отправкой в Handover можно выбрать **Разрешить переходы к источникам этой сверки**. Оставьте три окна открытыми. Из EDWall перейдите к источнику и сверьте выделенную ячейку. Раздел **Исходные поля таблицы** показывает строку без изменений. Для возврата нажмите Escape. Снимите отметку, чтобы запретить новые переходы из этого окна.
 8. Для сохранённой ссылки повторите расчёт с теми же файлами, листами, профилем, областью, временем и отметками проверки. Разрешите переходы и выберите **Открыть ссылку из EDWall**. При несовпадении сведений выберите исходные файлы или запросите новую ссылку. Указатель ограничен 32 МиБ. Сверку можно отправить без ссылок. Храните копии и ссылки в защищённом месте. Сохранённые файлы отозвать нельзя.
 
-Предпросмотр извлечения в этой версии работает с шаблонами JSON и зарегистрированными оригиналами. Ручные отметки хранятся в текущем окне до смены выбора или повторного извлечения. Для работы с шаблонами PDF, DOCX, XML и электронных таблиц, а также для официального согласования используйте Audit Server. Локальная отметка и квитанция не подтверждают приёмку заказчиком.
+Для предпросмотра извлечения зарегистрируйте оригинал и выберите шаблон JSON. Поддерживаются JSON Pointer, текстовые отчёты UTF-8, XML с явно заданными пространствами имён, именованный лист XLSX с двумя строками заголовков, абзацы и таблицы DOCX. Для PDF 1.4 поддерживается только простой текст ASCII с явно заданными позициями. Сканированные страницы не распознаются. Сверьте результат с оригиналом. Ручные отметки в предпросмотре остаются в текущем окне до смены выбора или повторного извлечения. Для независимого согласования нужен Server.
 
 Храните оригиналы, копии проекта и выгрузки в защищённом месте. Если результат вызывает сомнения, проверьте исходный документ и версию шаблона.
 

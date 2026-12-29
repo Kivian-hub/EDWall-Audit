@@ -51,7 +51,7 @@ const ru = {
     SOURCE_HASH_MISMATCH: "Хеш исходного файла изменился",
     UNSUPPORTED_PROFILE: "Неподдерживаемый профиль", INVALID_PROFILE: "Некорректный профиль",
     previewTitle: "Предпросмотр извлечения",
-    previewLimits: "Офлайн-предпросмотр: только шаблоны JSON-pointer. Все данные остаются на этом устройстве.",
+    previewLimits: "Шаблоны для JSON, TXT, XLSX, XML, DOCX и простых PDF с текстом. Файлы остаются на устройстве.",
     previewTemplateSection: "Шаблон и версия", previewTemplateLabel: "Версионный шаблон",
     previewRefreshTemplates: "Обновить шаблоны", previewTemplateFile: "JSON шаблона",
     previewRegisterTemplate: "Зарегистрировать шаблон", previewSourcesSection: "Зарегистрированный источник",
@@ -700,6 +700,7 @@ byId("lang").onchange = event => {
 const showSupport = initializeSupport();
 const reviewFocus = initializeReviewFocus();
 const handover = initializeHandover();
+const incomingModel = location.hash.startsWith("#edwall-3d=");
 const modelInbox = initializeModelInbox();
 initializePortableSources();
 initializePortableTemplates();
@@ -712,3 +713,4 @@ const initialLang = (linkedLang === "en" || linkedLang === "ru")
     : (savedLang === "ru" ? "ru" : "en");
 byId("lang").value = initialLang;
 byId("lang").onchange({target: byId("lang")});
+initializeStandardReview();

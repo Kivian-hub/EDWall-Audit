@@ -20,6 +20,7 @@ async function replay(lang) {
         page.on("request", req => { if (/^https?:/i.test(req.url())) errors.push(req.url()); });
         page.on("pageerror", error => errors.push(error.message));
         await page.goto(pathToFileURL(portable).href + "?lang=" + lang);
+        await page.click("#workspace-reconciliation");
         for (const job of jobs) {
             const dir = path.join(folder, job.id);
             const files = job.names.map(name => Array.from(fs.readFileSync(path.join(dir, name))));

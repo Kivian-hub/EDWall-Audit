@@ -11,6 +11,8 @@ PORTABLE = Path(__file__).resolve().parent
 
 def build(output):
     template = (PORTABLE / "audit.html").read_text(encoding="utf-8")
+    template = template.replace("/* STANDARD_STYLES */", (PORTABLE / "standard.css").read_text(encoding="utf-8"))
+    template = template.replace("<!-- STANDARD_WORKSPACE -->", (PORTABLE / "standard.html").read_text(encoding="utf-8"))
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     template = template.replace("{{AUDIT_VERSION}}", version)
     atlas = (ROOT / "src/tectum/audit/web_assets/atlas.css").read_text(encoding="utf-8")
@@ -25,10 +27,12 @@ def build(output):
     code = "\n".join(path.read_text(encoding="utf-8") for path in [
         assets / "appearance.js", assets / "review_export.js", assets / "preview_fields.js",
         PORTABLE / "sources.js", PORTABLE / "sources_ui.js",
+        PORTABLE / "templates_office.js", PORTABLE / "templates_pdf.js",
         PORTABLE / "templates.js", PORTABLE / "templates_ui.js",
         PORTABLE / "handover_packet.js", PORTABLE / "handover_transport.js",
         PORTABLE / "review_thread.js", PORTABLE / "sheets.js", PORTABLE / "model.js", PORTABLE / "source_navigation.js",
         PORTABLE / "handover.js",
+        PORTABLE / "standard_check.js", PORTABLE / "standard_strings.js", PORTABLE / "standard_ui.js",
         PORTABLE / "review_focus.js", PORTABLE / "support.js", PORTABLE / "app.js",
     ])
     policy = (ROOT / "src/tectum/audit/source_policy.json").read_text(encoding="utf-8")

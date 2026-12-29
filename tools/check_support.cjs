@@ -110,6 +110,7 @@ async function viewport(page, lang, controls) {
 
 async function scenario(page,lang) {
     await page.goto(pathToFileURL(app).href+"?lang="+lang);
+    await page.click("#workspace-reconciliation");
     const ru=lang==="ru";
     const word=(en,rus)=>ru?rus:en;
     const incident=(...args)=>details(page,lang,...args);

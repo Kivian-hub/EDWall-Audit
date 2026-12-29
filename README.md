@@ -2,56 +2,70 @@
 
 [Русский](#русский) · [Help](SUPPORT.md) · [Releases](https://github.com/Kivian-hub/EDWall-Audit/releases/latest)
 
-An order for €12.34 shows up as €24.68 after you join two spreadsheets. Which number should you use? Audit shows the original amount, the matches that doubled it and the exact cell to check.
+EDWall Audit checks incoming engineering data against the project standard. You can start with the register a supplier actually sent, even when column names vary, equipment tags repeat or some values are missing. Audit shows what needs correcting, where each value came from and which requirements it fails.
 
 **[Download Audit Portable (ZIP)](https://github.com/Kivian-hub/EDWall-Audit/releases/latest/download/EDWall-Audit-Portable.zip)**
 
 **This is an early alpha version of the product, tested on synthetic data.** Portable works offline in Edge or Chrome without an installer, Python or a server.
 
+## What the review covers
+
+- **Equipment and project stage.** Match the supplier’s columns to the published definitions. Audit uses the equipment class and selected stage to determine which values are required, optional or inapplicable.
+- **Data quality.** Find duplicate or malformed tags, unknown classes, missing properties, incorrect units and values outside the permitted range or list. Columns without a match are listed separately so you know what the check left out.
+- **Evidence for corrections.** Open a finding to see the original row, the cell address and the expected value. Leave a comment and return a CSV report to the supplier. Recheck the revised register to see which findings remain.
+- **Handover.** Once all findings are resolved, record who reviewed the data and why. Save the reviewed values, units and source references for [Handover](https://github.com/Kivian-hub/EDWall-Handover) to prepare equipment passports. The original register stays intact.
+
 ## Quickstart
 
-1. Extract the ZIP and open `Audit-Portable.html`. Save the two example files below as CSV. On GitHub, open each file and choose **Download raw file**.
-2. Under **Source**, select [Orders.csv](examples/Orders.csv). Under **Assignments**, select [Teams.csv](examples/Teams.csv). Leave the other fields as they are and click **Calculate**.
-3. Select **Ambiguous** and open row `001`. Two teams, North and West, match that order. The original amount is €12.34. The joined rows add up to €24.68.
-4. Choose **Open source cell** to check `Orders.csv`, cell B2. Press **Esc** to return. Confirm who should receive the cost before assigning it.
+1. Extract the ZIP and open `Audit-Portable.html`. **Check against a standard** opens first. Choose **Try a sample register** to explore without preparing files.
+2. For your own data, open a published [EDWall Standard](https://github.com/Kivian-hub/EDWall-Standard) export (Excel or a ZIP of CSV tables) and choose the project stage. Open the incoming CSV or Excel register, check the worksheet and enter the register revision.
+3. Confirm the tag, class, property and unit columns. Select **Check register** and filter by **Needs attention**. Click a cell address to see the source row.
 
-![Order 001 matches two teams. Audit shows the source amount and the joined amount side by side](docs/images/audit-portable-atlas.png)
+![Loading the project requirements and register, inspecting findings and tracing a value back to the source](docs/images/audit-review-en.gif)
 
-[See the original cell](docs/images/source-en.png) · [Use your own CSV or Excel files](docs/Portable.md)
+[Column mapping](docs/images/audit-portable-atlas.png) · [Check results](docs/images/findings-en.png) · [Original row](docs/images/source-en.png) · [Formats, limits and review history](docs/Portable.md)
 
-For Excel files, check which sheet is selected. Keep assignment files in the same order when reusing a saved profile. A filter changes the visible rows. **Send to Handover** includes the whole calculation, so check all rows before sharing. Save the packet and discussion before closing the tabs.
+A reference to a document still needs a person to inspect it. Audit records the file and the reviewer’s note. If a rule is outside the supported profile, it remains open for manual review. Save the history before closing the tab. Filters affect the screen only, and exports include the full review.
 
 ## Which download do I need?
 
-- **Review a calculation locally** — use Portable above. Scanned pages need manual review. Audit does not read text from images.
-- **Discuss the results with a recipient** — [download the complete suite](https://github.com/Kivian-hub/EDWall-Hub/releases/latest/download/EDWall-Portable.zip) and open `EDWall.html`. You can also save a packet and open it in [Handover](https://github.com/Kivian-hub/EDWall-Handover).
-- **Record an independent decision** — the [Python package](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) needs Python 3.12 or later and separate access to `edwall-contracts==0.1.4`. The public download alone cannot run the server. [Installation](TEST-INPUTS.md#installation-for-a-clean-checkout) · [Review process](docs/Review.md) · [Package exchange](docs/Exchange.md)
+- **Check registers locally** with Portable. It also registers incoming files by revision, previews fields extracted from JSON, TXT, XLSX, XML, DOCX and a limited subset of text PDFs and reconciles records from several tables.
+- **Prepare equipment passports** with the [complete suite](https://github.com/Kivian-hub/EDWall-Hub/releases/latest/download/EDWall-Portable.zip). Open `EDWall.html` and save the review from Audit as `Audit-review.json` for Handover.
+- **Record an independent decision** with separate author and reviewer accounts. The [Python package](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) needs Python 3.12 or later and separate access to `edwall-contracts==0.1.4`. The public download alone cannot run the server. [Installation](TEST-INPUTS.md#installation-for-a-clean-checkout) · [Review process](docs/Review.md) · [Package exchange](docs/Exchange.md)
 
 [Checksums](https://github.com/Kivian-hub/EDWall-Audit/releases/latest/download/SHA256SUMS.txt) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
 
 ## Русский
 
-В заказе указано 12,34 евро. После объединения двух таблиц получилось 24,68. В Audit можно увидеть, откуда взялась вторая сумма, и открыть исходную ячейку.
+EDWall Audit проверяет инженерные данные на соответствие стандарту проекта. Можно загрузить реестр в том виде, в каком его прислал поставщик, даже если столбцы названы по-разному, обозначения оборудования дублируются, а часть характеристик пропущена. По итогам проверки видно, что нужно исправить, в какой ячейке и какое требование нарушено.
 
 **[Скачать Audit Portable (ZIP)](https://github.com/Kivian-hub/EDWall-Audit/releases/latest/download/EDWall-Audit-Portable.zip)**
 
 **Ранняя альфа-версия продукта, протестированная на синтетических данных.** Для работы без интернета достаточно Edge или Chrome. Установка, Python и сервер не нужны.
 
-### Проверьте сумму в примере
+### Что даёт проверка
 
-1. Распакуйте архив, откройте `Audit-Portable.html` и выберите **RU**. Скачайте [Orders.csv](examples/Orders.csv) и [Teams.csv](examples/Teams.csv). На странице каждого файла нажмите **Download raw file**.
-2. В поле **Исходные CSV или XLSX** выберите `Orders.csv`, в поле **Назначения CSV или XLSX** — `Teams.csv`. Остальные поля оставьте как есть. Нажмите **Рассчитать**.
-3. Нажмите **Спорно** и выберите строку `001`. К заказу подошли сразу два исполнителя, North и West. При объединении таблиц сумма 12,34 евро попала в расчёт дважды.
-4. Нажмите **Открыть исходную ячейку**. В ячейке B2 файла `Orders.csv` вы увидите исходные 12,34 евро. Нажмите **Esc**, чтобы вернуться. Прежде чем распределять затраты, уточните исполнителя.
+- **Требования для конкретного оборудования.** Сопоставьте столбцы реестра со свойствами из стандарта. По классу оборудования и стадии проекта Audit определит, какие данные уже обязательны, какие можно уточнить позже и какие здесь неприменимы.
+- **Список отклонений.** Audit находит повторяющиеся теги и ошибки в обозначениях, неизвестные классы, пропуски, неверные единицы измерения и значения за пределами диапазона или допустимого перечня. Отдельно видны столбцы, которые остались вне проверки.
+- **Обоснованные замечания поставщику.** Из результата можно открыть исходную строку, увидеть адрес ячейки и сравнить значение с требованием. Добавьте комментарий, верните отчёт в CSV и проверьте следующую редакцию реестра. Так видно, какие замечания устранены.
+- **Данные для паспортов.** Когда замечаний больше нет, укажите, кто проверил реестр и на каком основании принял решение. Проверенные значения вместе с единицами и ссылками на источники можно передать в [Handover](https://github.com/Kivian-hub/EDWall-Handover#русский). Исходный файл останется без изменений.
 
-![Для заказа 001 найдены два назначения. В таблице видны исходная сумма и сумма после соединения](docs/images/audit-portable-eims.png)
+### Как проверить реестр
 
-[Как выглядит исходная ячейка](docs/images/source-ru.png) · [Работа с файлами](docs/Portable.md)
+1. Распакуйте архив, откройте `Audit-Portable.html` и выберите **RU**. Сразу откроется **Проверка по стандарту**. Если своих файлов пока нет, нажмите **Открыть учебный реестр**.
+2. Для своего проекта загрузите опубликованную редакцию [EDWall Standard](https://github.com/Kivian-hub/EDWall-Standard#russian) в Excel или ZIP с таблицами CSV. Выберите стадию, откройте полученный реестр в CSV или Excel, проверьте лист и укажите редакцию реестра.
+3. Проверьте, какие столбцы соответствуют тегу, классу, характеристикам и единицам. Нажмите **Проверить реестр**, выберите **Требуют внимания** и откройте исходную строку по адресу ячейки.
 
-В книгах Excel проверьте выбранный лист. Если загружаете сохранённый профиль, оставьте файлы назначений в прежнем порядке. При работе со сканами сверяйте текст вручную. Распознавания текста на изображениях в Audit нет.
+![Загрузка требований и реестра, отбор замечаний и переход к исходной строке](docs/images/audit-review-ru.gif)
 
-Для обсуждения скачайте [комплект приложений](https://github.com/Kivian-hub/EDWall-Hub/releases/latest/download/EDWall-Portable.zip) и откройте `EDWall.html`. Команда **Передать в Handover** отправляет весь расчёт, включая скрытые фильтром строки. До закрытия вкладок сохраните пакет и историю обсуждения.
+[Загрузка файлов](docs/images/audit-portable-eims.png) · [Результаты](docs/images/findings-ru.png) · [Исходная строка](docs/images/source-ru.png) · [Форматы, ограничения и история](docs/Portable.md#русский)
 
-Для [согласования](docs/Review.md) нужны отдельные учётные записи автора и проверяющего. [Серверный пакет](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) требует Python 3.12 или новее и отдельного доступа к `edwall-contracts==0.1.4`. В публичную поставку эта зависимость не входит.
+Если в реестре указан документ, его содержание проверяет инженер. Audit сохраняет сведения о файле и комментарий. Правила, которые программа не умеет проверить автоматически, остаются открытыми. Перед закрытием вкладки скачайте историю. Выгрузка включает все результаты независимо от фильтра.
+
+### Какую версию выбрать
+
+- **Portable** подходит для локальной проверки. В нём также можно вести учёт поступивших файлов по редакциям, извлекать по шаблонам данные из JSON, TXT, XLSX, XML, DOCX и простых текстовых PDF и сверять записи из разных таблиц.
+- Для подготовки паспортов скачайте [комплект приложений](https://github.com/Kivian-hub/EDWall-Hub/releases/latest/download/EDWall-Portable.zip) и откройте `EDWall.html`. В Audit нажмите **Скачать проверенные данные для Handover** и откройте полученный файл `Audit-review.json` в Handover.
+- Для [независимого согласования](docs/Review.md) нужны отдельные учётные записи автора и проверяющего. [Серверный пакет](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) требует Python 3.12 или новее и отдельного доступа к `edwall-contracts==0.1.4`. В публичную поставку эта зависимость не входит.
 
 [Обмен пакетами](docs/Exchange.md#русский) · [Контрольные суммы](https://github.com/Kivian-hub/EDWall-Audit/releases/latest/download/SHA256SUMS.txt) · [Помощь](SUPPORT.md)

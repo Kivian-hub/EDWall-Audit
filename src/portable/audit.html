@@ -208,6 +208,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
   .register th:last-child { width: 24%; }
   #counts, #check-scope, #input-order, #handover-summary, #run-status { overflow-wrap: anywhere; }
 }
+/* STANDARD_STYLES */
 </style>
 </head>
 <body>
@@ -226,6 +227,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
 </header>
 <main id="main-content">
   <nav class="tools" aria-label="Audit workspaces">
+    <button id="workspace-standard" type="button" aria-pressed="false" data-std="title">Check against a standard</button>
     <button id="workspace-reconciliation" type="button" aria-pressed="true" data-msg="title">Reconciliation</button>
     <button id="workspace-sources" type="button" aria-pressed="false" data-msg="sourcesTitle">Source deliveries</button>
     <button id="workspace-preview" type="button" aria-pressed="false" data-msg="previewTitle">Extraction preview</button>
@@ -233,6 +235,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
       <span data-msg="searchKey">Filter tag / key</span> <kbd>Ctrl K</kbd>
     </button>
   </nav>
+  <!-- STANDARD_WORKSPACE -->
   <section id="reconciliation-page">
   <h1 data-msg="title">Reconciliation</h1>
   <div class="layout">
@@ -501,7 +504,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
   <section id="preview-page" hidden>
     <h1 data-msg="previewTitle">Extraction preview</h1>
     <p id="preview-status" role="status"></p>
-    <p class="subtle" data-msg="previewLimits">Offline preview: JSON-pointer templates only. Everything stays on this device.</p>
+    <p class="subtle" data-msg="previewLimits">Use templates for JSON, TXT, XLSX, XML, DOCX and simple text PDFs. Files stay on this device.</p>
     <div class="layout">
       <div>
         <section class="panel">

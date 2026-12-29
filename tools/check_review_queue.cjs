@@ -82,6 +82,7 @@ async function signIn(p, route, actor, job) {
             const note = lang === "ru" ? "Проверить обе бригады" : "Check both teams";
             p = await page(width);
             await p.goto(url);
+            await p.click("#workspace-reconciliation");
             await run(p, ext);
             await capture(p, lang + "-review");
             for (const escape of [true, false]) {
@@ -119,6 +120,7 @@ async function signIn(p, route, actor, job) {
             await p.context().close();
             p = await page(width);
             await p.goto(url);
+            await p.click("#workspace-reconciliation");
             await run(p, ext, profile);
             await p.click("#case-discuss");
             await p.setInputFiles("#handover-history-load", file(history));

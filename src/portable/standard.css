@@ -1,0 +1,32 @@
+#standard-page { overflow-wrap:anywhere; }
+#standard-page .std-intro { max-width:78ch; margin-block:0 20px }
+#standard-page .panel { margin-bottom:16px }
+#standard-page .std-files { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px }
+#standard-page .std-files .panel { display:flex; flex-direction:column; gap:10px }
+#standard-page .std-files .inputs { margin-top:auto; grid-template-columns:repeat(2,minmax(0,1fr)) }
+#standard-page .std-files p { margin:0 }
+#standard-page summary { cursor:pointer; font-weight:600; color:var(--accent); padding:5px 0 }
+#standard-page select, #standard-page input { min-width:0; max-width:100% }
+#standard-page details[open] summary, #standard-page .tools { margin-bottom:14px }
+#standard-page .std-field { display:grid; grid-template-columns:minmax(160px,1fr) minmax(0,1fr) minmax(0,1fr); gap:12px; align-items:end; padding:10px 0; border-top:1px solid var(--line) }
+#standard-page .std-summary { font-size:1.08em; margin-bottom:16px; font-variant-numeric:tabular-nums }
+#standard-page tr[data-result=ok] td:nth-child(6) { color:var(--accent) }
+#standard-page tr[data-result=issue] td:nth-child(6) { font-weight:600 }
+#standard-page .std-origin { margin-top:14px; background:var(--tint); padding:14px; border-left:4px solid var(--accent) }
+#standard-page .std-origin h3 { margin:0 }
+#std-original { display:grid; grid-template-columns:minmax(100px,1fr) minmax(0,2fr); gap:5px 14px }
+#std-original dd { margin:0; white-space:pre-wrap }
+#std-original .selected { font-weight:700; text-decoration:underline }
+#std-notice { margin:12px 0 20px }
+#std-notice[data-error=true], #std-feedback[data-error=true] { font-weight:bold; border-left:4px solid currentColor; padding-left:12px }
+#std-rows td { min-width:6rem; max-width:22rem }
+#std-rows td:nth-child(4) { white-space:pre-wrap; font-variant-numeric:tabular-nums }
+#std-rows td:nth-child(6) { min-width:10rem }
+#std-events li { padding:8px 0; border-bottom:1px solid var(--line) }
+@media(max-width:780px) {
+  #standard-page .std-files, #standard-page .std-field, #standard-page .std-files .inputs { grid-template-columns:minmax(0,1fr) }
+  #standard-page .actions > *, #standard-page .tools > * { max-width:100%; flex-grow:1 }
+  #standard-page .tools label { flex:1 1 12rem }
+  #standard-page h1 { font-size:clamp(28px,7.5vw,38px) }
+}
+@media print { #standard-page .std-files,#std-map,#std-review input,#std-journal { display:none } }
