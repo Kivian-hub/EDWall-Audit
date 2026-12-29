@@ -195,6 +195,9 @@ class Inbox:
 
     def deliver(self):
         """Replay undelivered approvals after an interruption without editing a prior file."""
+        if getattr(self.ws, "hub", None):
+            self.ws.hub.wake.set()
+            return
         if not self.delivery_lock.acquire(blocking=False):
             return
         try:
@@ -213,7 +216,7 @@ class Inbox:
                 filename = f"PDF - {title} - {sha[:12]} - {key[:12]}.json"
                 for recipient, data in (("3D",full), ("Hub",full), ("Handover",clean)):
                     registry = json.loads(data)
-                    if not registry["events"]:
+                    if not registry["events"] and not registry.get("editions"):
                         continue
                     folder = self.outbox / recipient
                     folder.mkdir(mode=0o700, exist_ok=True)
@@ -313,7 +316,7 @@ class Inbox:
                 with self.ws.store.db() as db:
                     if db.execute("SELECT 1 FROM pdf_inspection WHERE id=? AND state!='failed'",(key,)).fetchone():
                         continue
-                config = dict(name=name, revision=sha[:12], project=self.ws.project,
+                config = dict(name=name, revision="", project=self.ws.project,
                               filename=self.standard.name, masks=sorted(learned)[:200])
                 data = analyze(self.engine,pdf,rules,config,self.stop)
                 state = "working"
@@ -330,12 +333,36 @@ class Inbox:
 
     def listing(self):
         with self.ws.store.db() as db:
-            rows = db.execute("SELECT id,name,digest,state,modified,by_user,version FROM pdf_inspection "
+            rows = db.execute("SELECT id,name,digest,state,modified,by_user,version,publication,rowid,"
+                              "coalesce(json_extract(draft,'$.documents[0].inspection.number'),name) AS number,"
+                              "json_extract(draft,'$.documents[0].inspection.issue') AS issue FROM pdf_inspection "
                               "ORDER BY modified DESC,name").fetchall()
-        return dict(items=[dict(r) for r in rows],running=self.active, problem=self.problem,
+        try:
+            stamp=digest(self.standard.read_bytes())
+        except OSError:
+            stamp=None
+        issued={}
+        for r in rows:
+            if r["state"]=="checked":
+                issued.setdefault(r["number"],r["id"])
+        items=[]
+        for r in rows:
+            item=dict(r)
+            item.pop("rowid")
+            item["archived"]=item["state"]=="checked" and issued.get(item["number"])!=item["id"]
+            item["stale"]=bool(stamp and stamp!=item.pop("publication"))
+            items.append(item)
+        return dict(items=items,running=self.active, problem=self.problem,
                     delivery_problem=self.delivery_problem,
                     folder=self.root.name,interval=self.minutes,at=self.at,
                     next=self.next.isoformat(timespec="minutes") if self.next else None)
+
+    @staticmethod
+    def prior(db,key,doc):
+        number=doc["inspection"].get("number") or doc["name"]
+        return db.execute("""SELECT id,draft FROM pdf_inspection WHERE id!=? AND state='checked'
+            AND coalesce(json_extract(draft,'$.documents[0].inspection.number'),name)=?
+            ORDER BY modified DESC,rowid DESC LIMIT 1""",(key,number)).fetchone()
 
     def get(self,key,kind):
         columns={"file":"original","report":"draft","handover":"handover","links":"links"}
@@ -343,9 +370,13 @@ class Inbox:
         with self.ws.store.db() as db:
             row=db.execute("SELECT version,state,"+columns[kind]+" FROM pdf_inspection WHERE id=?",(key,)).fetchone()
             check(row and row[1]!="failed" and row[2] is not None)
+            prior = self.prior(db,key,json.loads(row[2])["documents"][0]) if kind=="report" else None
             if kind=="file":
                 return row[2]
-            return dict(version=row[0],report=json.loads(row[2]))
+            result=dict(version=row[0],report=json.loads(row[2]))
+            if prior:
+                result.update(predecessor=prior[0],previous=json.loads(prior[1])["documents"][0])
+            return result
 
 
     def save(self, key, body, account):
@@ -353,6 +384,9 @@ class Inbox:
         # A stale browser may neither replace a review nor modify a checked issue.
         record = self.get(key,"report")
         check(type(body.get("version")) is int and record["version"] == body["version"])
+        if "predecessor" in body or "predecessor" in record:
+            check(body.get("predecessor")==record.get("predecessor"))
+            body={k:v for k,v in body.items() if k!="predecessor"}
         check(body.keys()=={"version","report"} and isinstance(body["report"],dict))
         old = record["report"]["documents"][0]
         nxt = body["report"]
@@ -366,7 +400,8 @@ class Inbox:
         check(isinstance(meta,dict) and isinstance(meta.get("seen"),list)
               and len(meta["seen"])<=doc["pages"] and len(set(meta["seen"]))==len(meta["seen"])
               and all(type(p) is int and 1<=p<=doc["pages"] for p in meta["seen"]))
-        check(meta.keys()==prev.keys() and not prev["at"] and meta["ocr"]==prev["ocr"] and
+        check(meta.keys() in (prev.keys(),prev.keys()|{"number","issue"}) and
+              all(isinstance(meta.get(k,""),str) and len(meta.get(k,""))<=512 for k in ("number","issue")) and not prev["at"] and meta["ocr"]==prev["ocr"] and
               meta["rules"]==prev["rules"] and meta["reviewer"] in ("",account["name"],prev["reviewer"]) and
               type(meta["comment"]) is str and len(meta["comment"])<=4096)
         check(isinstance(meta["masks"],list) and meta["masks"][:len(prev["masks"])]==prev["masks"]
@@ -410,6 +445,11 @@ class Inbox:
             built=analyze(self.engine,b"",b"",{"review":nxt},self.stop)
             links,clean=built["links"],built["clean"]
         with self.ws.store.db(write=True) as db:
+            if links:
+                active=self.prior(db,key,doc)
+                if (meta.get("number") or doc["name"])==(prev.get("number") or old["name"]):
+                    check((active[0] if active else None)==record.get("predecessor"))
+                document_links.add_editions(db,links.get("editions",[]))
             updated=db.execute("""UPDATE pdf_inspection SET draft=?, state=?, version=version+1,
                 modified=?,by_user=?,links=?,handover=? WHERE id=? AND version=? AND state='working'""",
                 (serialize(nxt),state,now(),account["name"],serialize(links) if links else None,
