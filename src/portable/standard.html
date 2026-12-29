@@ -27,6 +27,26 @@
     <p class="hint" data-std="mappingTip"></p>
     <div id="std-fields"></div>
   </details>
+  <details id="std-linked" class="panel" hidden>
+    <summary data-std="linkTitle"></summary>
+    <p class="hint" data-std="linkHelp"></p>
+    <div class="inputs">
+      <label><span data-std="linkFile"></span><input type="file" id="std-other" accept=".csv,.xlsx"></label>
+      <label id="std-other-books" hidden><span data-std="sheet"></span><select id="std-other-sheet"></select></label>
+    </div>
+    <div id="std-link-options" hidden>
+      <div class="inputs">
+        <label><span data-std="class"></span><select id="std-link-class"></select></label>
+        <label><span data-std="property"></span><select id="std-link-property"></select></label>
+      </div>
+      <div class="inputs">
+        <label><span data-std="equipmentRef"></span><select id="std-link-tag"></select></label>
+        <label><span data-std="column"></span><select id="std-link-field"></select></label>
+        <label><span data-std="unit"></span><select id="std-link-unit"></select></label>
+      </div>
+    </div>
+    <button id="std-unlink" type="button" hidden data-std="unlink"></button>
+  </details>
   <div class="actions commands">
     <button class="primary" id="std-run" type="button" disabled data-std="check"></button>
     <button type="button" id="std-sample" data-std="sample"></button>

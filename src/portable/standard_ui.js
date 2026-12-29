@@ -12,6 +12,7 @@ function initializeStandardReview() {
     const {requireThat} = StandardCheck;
     let pub, table, report, pending = 0, page = 0, current = null, returnTo = null;
     let journal = [], dirty = false, noticeKey = "chooseFiles", noticeError = false;
+    let related = null;
     const columns = new Map();
     const changes = new Map();
     const value = id => $(id).value.trim();
@@ -27,7 +28,8 @@ function initializeStandardReview() {
         $("origin").hidden = $("report").hidden = $("review").hidden = true;
         $("feedback").textContent = $("comment").value = $("reason").value = "";
         $("rows").replaceChildren();
-        $("run").disabled = !table || !pub || !!pending;
+        $("run").disabled = !table || !pub || !!pending || (!!$("other").files.length && !related);
+        $("linked").hidden = !(table && pub);
         $("template").disabled = !pub || !!pending;
         display(pub && table ? "ready" : "chooseFiles");
     }
@@ -93,6 +95,73 @@ function initializeStandardReview() {
             $("fields").append(row);
         }
         if (!items.size) display("unknownClass",true);
+        linkedOptions();
+    }
+    function linkedRules() {
+        if (!pub) return [];
+        return pub.rules.filter(r => r.stage===$("stage").value && columns.has(r.code) &&
+            ["decimal","number","integer"].includes(r.kind) && r.state!=="notApplicable");
+    }
+    function linkedOptions() {
+        $("link-options").hidden=!related;
+        $("unlink").hidden=!$("other").files.length;
+        if (!related || !pub || !table) return;
+        const selected=$("link-class").value;
+        const ids=new Set(linkedRules().map(r=>r.classId));
+        $("link-class").replaceChildren(...[...ids].map(id=>option(id,pub.classes.get(id).code)));
+        if(ids.has(selected))$("link-class").value=selected;
+        linkedProperties();
+    }
+    function linkedProperties() {
+        const previous=$("link-property").value;
+        const rules=linkedRules().filter(r=>r.classId===$("link-class").value);
+        $("link-property").replaceChildren(...rules.map(r=>option(r.code)));
+        if(rules.some(r=>r.code===previous))$("link-property").value=previous;
+        linkedColumns();
+    }
+    function linkedColumns() {
+        invalidate();
+        const code=$("link-property").value;
+        for (const [key,names] of [["tag",["tag","тег","equipment tag","обозначение"]],["field",[code]],["unit",[code+"_unit",code+"_ед"]]]) {
+            const menu=$("link-"+key);
+            const label=option("",t("choose"));label.dataset.std="choose";
+            menu.replaceChildren(label,...related.columns.map(c=>option(c)));
+            const matches=related.columns.filter(c=>names.some(n=>normalized(n)===normalized(c)));
+            menu.value=matches.length===1?matches[0]:"";
+        }
+    }
+    function resetRelated() {
+        changes.set("other",(changes.get("other")||0)+1);
+        related=null;$("other").value="";$("other-sheet").replaceChildren();$("other-books").hidden=true;
+        linkedOptions();invalidate();
+    }
+    async function loadRelated(workbook) {
+        const file=$("other").files[0];
+        if(!file)return resetRelated();
+        const ticket=(changes.get("other")||0)+1;
+        changes.set("other",ticket);
+        related=null;pending++;
+        linkedOptions();invalidate();display("loading");
+        let error;
+        try {
+            requireThat(file.size<=limit,"tooLarge");
+            if(workbook){
+                $("other-sheet").replaceChildren();$("other-books").hidden=true;
+                if(/\.xlsx$/i.test(file.name)){
+                    const book=await openWorkbook(new Uint8Array(await file.arrayBuffer()));
+                    if(changes.get("other")!==ticket)return;
+                    $("other-sheet").replaceChildren(...book.sheets.map(s=>option(s.getAttribute("name"))));
+                    $("other-books").hidden=false;
+                }
+            }
+            const data=await readInput(file,$("other-sheet").value||null);
+            requireThat(data.rows.length && data.rows.length<=2000 && data.columns.length<=250,"tooLarge");
+            if(changes.get("other")===ticket)related=data;
+        } catch(e){error=e.message;}
+        finally {
+            pending--;invalidate();linkedOptions();
+            if(error&&changes.get("other")===ticket)display(error,true);
+        }
     }
     function setup() {
         $("map").hidden = !(pub && table);
@@ -151,6 +220,7 @@ function initializeStandardReview() {
     async function sample() {
         if (pending) return;
         if (pending) return;
+        resetRelated();
         $("file").value = $("table").value = "";
         $("sheet").replaceChildren();$("sheets").hidden = true;
         const sampleRows = [
@@ -192,12 +262,20 @@ function initializeStandardReview() {
         try {
             const map=mapping();
             const results=StandardCheck.evaluate(pub,table,$("stage").value,map);
+            let link;
+            if (related) {
+                link={property:value("link-property"),equipmentClass:value("link-class"),
+                    tag:$("link-tag").value,field:$("link-field").value,unit:$("link-unit").value};
+                const comparisons=checkLinkedRegister(table,map,related,link,pub.classes,50000-results.length);
+                results.push(...comparisons);
+            }
             const stage=$("stage").selectedOptions[0].textContent;
             const standard=pub.meta.revision;
             const record={project,revision,standard,stage,source:table.name,sourceHash:table.sha256,
                 publication:pub.file,publicationHash:pub.digest,sheet:table.sheet||""};
+            if (related) Object.assign(record,{related:related.name,relatedHash:related.sha256,relatedSheet:related.sheet || "",link});
             const prior=journal.find(r=>r.project===project && r.stage===stage && r.revision===revision && r.sheet===record.sheet);
-            if (prior && (prior.sourceHash!==record.sourceHash || prior.publicationHash!==record.publicationHash)) {
+            if (prior && (prior.sourceHash!==record.sourceHash || prior.publicationHash!==record.publicationHash || prior.relatedHash!==record.relatedHash)) {
                 return display("sameFile",true);
             }
             const used = new Set([map.tag,map.cls,...Object.values(map.fields),...Object.values(map.units)]);
@@ -211,7 +289,7 @@ function initializeStandardReview() {
         current=item;returnTo=button;
         $("proof").hidden=item.status!=="evidence";
         $("document").value=$("doc-status").textContent="";
-        const source=table.rows.find(row=>row.index===item.row);
+        const source=(item.linked?related:table).rows.find(row=>row.index===item.row);
         $("origin").hidden=false;
         $("location").textContent=[item.source,item.sheet,item.cell,item.column||t("columnMissing"),t(item.status),item.requirement].filter(Boolean).join(" · ");
         $("original").replaceChildren();
@@ -235,7 +313,7 @@ function initializeStandardReview() {
             const row=el("tr");
             row.dataset.result=r.status==="ok"?"ok":"issue";
             for(const v of [r.tag,r.classId,r.property,[r.value,r.unit].filter(Boolean).join(" "),r.expected,t(r.status)]) row.append(el("td",v||"—"));
-            const button=el("button",r.cell);
+            const button=el("button",r.linked?r.source+" · "+r.cell:r.cell);
             button.type="button";button.title=[r.source,r.sheet,r.cell].filter(Boolean).join(" · ");
             button.onclick=()=>openRow(r,button);
             const td=el("td");td.append(button);row.append(td);$("rows").append(row);
@@ -255,6 +333,7 @@ function initializeStandardReview() {
             const earlier=new Set(prev.findings),now=new Set(bad);
             summary.push(t("closed")+" · "+[...earlier].filter(k=>!now.has(k)).length,t("newIssues")+" · "+[...now].filter(k=>!earlier.has(k)).length);
         }
+        if(related)summary.push(t("linkRows")+" · "+related.rows.length);
         if(report.unmapped.length)summary.push(t("unused")+" · "+report.unmapped.join(", "));
         $("summary").textContent=summary.join("  /  ");
         $("scope").textContent=bad.length?t("notReviewed"):t("eligible")+" · "+good;
@@ -291,7 +370,7 @@ function initializeStandardReview() {
         let packet;
         if(action==="approved"){
             if(findings.length)return message("notReviewed");
-            const values=report.results.map(({tag,classId,property,value,unit,source,sheet,cell})=>
+            const values=report.results.filter(r=>!r.linked).map(({tag,classId,property,value,unit,source,sheet,cell})=>
                 ({tag,classId,property,value,unit,source,sheet,cell}));
             const {project,revision,standard,stage}=report.record;
             packet={format:"edwall.audit.review.v1",project,revision,standard,stage,issuedAt:new Date().toISOString(),
@@ -308,17 +387,17 @@ function initializeStandardReview() {
         const a=report.record, comments=new Map();
         for (const entry of journal) {
             if (!["comment","documentChecked"].includes(entry.action) || entry.sourceHash!==a.sourceHash ||
-                entry.publicationHash!==a.publicationHash || entry.project!==a.project || entry.revision!==a.revision ||
+                entry.publicationHash!==a.publicationHash || entry.relatedHash!==a.relatedHash || entry.project!==a.project || entry.revision!==a.revision ||
                 entry.stage!==a.stage || entry.sheet!==a.sheet) continue;
-            const key=JSON.stringify([entry.cell,entry.property]);
+            const key=JSON.stringify([entry.cell,entry.property,!!entry.linked]);
             if (!comments.has(key)) comments.set(key,[]);
             comments.get(key).push(entry.reason);
         }
         csv("Audit-checks.csv",[
-            ["project","revision","standard","stage","tag","class","property","value","unit","expected","status","source","sheet","cell","reviewer","reason","comments","source_sha256","standard_sha256"],
+            ["project","revision","standard","stage","tag","class","property","value","unit","expected","status","source","sheet","cell","reviewer","reason","comments","source_sha256","standard_sha256","compared_with","register_sha256"],
             ...report.results.map(r=>[a.project,a.revision,a.standard,a.stage,r.tag,r.classId,r.property,r.value,r.unit,
                 r.expected,t(r.status),r.source,r.sheet,r.cell,value("reviewer"),value("reason"),
-                comments.get(JSON.stringify([r.cell,r.property]))?.join(" / ")||"",a.sourceHash,a.publicationHash])
+                comments.get(JSON.stringify([r.cell,r.property,!!r.linked]))?.join(" / ")||"",r.linked?a.relatedHash:a.sourceHash,a.publicationHash,r.requirement,a.sourceHash])
         ]);
     }
     async function restore(){
@@ -345,6 +424,12 @@ function initializeStandardReview() {
         $("feedback").textContent=$("log-status").textContent="";
         drawLog();drawReport();
     }
+    $("other").onchange=()=>loadRelated(true);
+    $("other-sheet").onchange=()=>loadRelated(false);
+    $("unlink").onclick=resetRelated;
+    $("link-class").onchange=linkedProperties;
+    $("link-property").onchange=linkedColumns;
+    for(const key of ["link-tag","link-field","link-unit"])$(key).onchange=invalidate;
     $("log-open").onchange=restore;
     $("log-save").onclick=()=>{
         saveFile("Audit-history.json",JSON.stringify({format:"edwall.audit.history.v1",entries:journal}),"application/json;charset=utf-8");
@@ -364,7 +449,7 @@ function initializeStandardReview() {
     $("comment-add").onclick=()=>{
         if(!current||!value("comment"))return $("comment").focus();
         const {cell,property,tag}=current;
-        if(add({action:"comment",reviewer:value("reviewer"),reason:value("comment"),cell,property,tag})){
+        if(add({action:"comment",reviewer:value("reviewer"),reason:value("comment"),cell,property,tag,linked:!!current.linked})){
             $("comment").value="";$("location").textContent+=" · "+t("recorded");
         }
     };

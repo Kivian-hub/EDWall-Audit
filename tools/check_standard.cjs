@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const source = ["decimal.js", "standard_check.js"]
+const source = ["decimal.js", "standard_check.js", "standard_links.js"]
     .map(name => fs.readFileSync(path.join(__dirname, "../src/portable", name), "utf8")).join("\n");
 const {issue, matches, evaluate, parse} = vm.runInNewContext(source + "\nStandardCheck;", {columnLabel:i=>"ABCDE"[i]});
 const rule = {code:"POWER", classId:"pump", stage:"design", state:"required",
@@ -36,3 +36,20 @@ assert.equal(before,JSON.stringify(table.rows.map(r=>[...r.cells])));
 assert.throws(()=>evaluate(pub,table,"design",{...mapping,units:{POWER:"Value"}}),/badMapping/);
 assert.throws(()=>parse({Manifest:[]}),/badStandard/);
 console.log("Published requirements, exact bounds, missing data, units, masks, mapping and source cells checked.");
+
+const linked = vm.runInNewContext(source + "\ncheckLinkedRegister;", {columnLabel:i=>"ABCDE"[i]});
+const config = {tag:"Tag",field:"Value",unit:"Unit",property:"POWER",equipmentClass:"pump"};
+const ref = {name:"Schedule.csv",columns,rows:table.rows};
+const result = linked(table,mapping,ref,config,pub.classes,30);
+assert.deepEqual(Array.from(result, r=>r.status), ["manyReferences","manyReferences","differentClass","linkedUnit"]);
+const other = {...table,rows:[table.rows[0]]};
+const eq = {...table,rows:[{index:2,cells:new Map([["Tag",{value:"P-001"}],
+    ["Value",{value:"4.000"}],["Unit",{value:"kW"}]])}]};
+assert.equal(linked(other,mapping,eq,config,pub.classes,1)[0].status,"ok");
+eq.rows[0].cells.get("Value").value="4.1";
+assert.equal(linked(other,mapping,eq,config,pub.classes,1)[0].status,"linkedValue");
+eq.rows[0].cells.get("Unit").value="W";
+assert.equal(linked(other,mapping,eq,config,pub.classes,1)[0].status,"linkedUnit");
+eq.rows[0].cells.get("Tag").value="P-055";
+assert.equal(linked(other,mapping,eq,config,pub.classes,1)[0].status,"noReference");
+assert.throws(()=>linked(other,mapping,eq,config,pub.classes,0),/tooLarge/);

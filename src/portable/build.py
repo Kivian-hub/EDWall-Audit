@@ -32,7 +32,7 @@ def build(output):
         PORTABLE / "handover_packet.js", PORTABLE / "handover_transport.js",
         PORTABLE / "review_thread.js", PORTABLE / "sheets.js", PORTABLE / "model.js", PORTABLE / "source_navigation.js",
         PORTABLE / "handover.js",
-        PORTABLE / "standard_check.js", PORTABLE / "standard_strings.js", PORTABLE / "standard_ui.js",
+        PORTABLE / "standard_check.js", PORTABLE / "standard_links.js", PORTABLE / "standard_strings.js", PORTABLE / "standard_ui.js",
         PORTABLE / "review_focus.js", PORTABLE / "support.js", PORTABLE / "app.js",
     ])
     policy = (ROOT / "src/tectum/audit/source_policy.json").read_text(encoding="utf-8")
