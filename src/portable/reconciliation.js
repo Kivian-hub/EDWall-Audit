@@ -11,6 +11,23 @@ const json = value => JSON.stringify(value, (_, item) => {
 
 // Only EDWall model exports reserve these headings. Other spreadsheets
 // keep their original columns, including a user's own project field.
+function modelCode(value) {
+    return /^\[([A-Za-z0-9][A-Za-z0-9_.-]{0,63})\] +\S/u.exec(value || "")?.[1];
+}
+function modelIds(columns) {
+    return (columns || []).filter(k=>k==="Project ID (v2)"||k==="Код проекта (v2)");
+}
+function sameModelProject(source, project) {
+    return source===project || (!!modelCode(source) && modelCode(source)===modelCode(project));
+}
+function modelRowProject(columns, value, project, csv) {
+    const keys=modelProjectColumns(columns),ids=modelIds(columns);
+    if(!keys.length)return !ids.length && !(columns.includes("GlobalId") && columns.includes("3D"));
+    if(keys.length!==1 || !project)return false;
+    const source=modelProjectValue(value(keys[0]),csv);
+    return ids.length ? ids.length===1 && !!modelCode(source) && value(ids[0])===modelCode(source) &&
+        sameModelProject(source,project) : source===project && !modelCode(source);
+}
 function modelProjectColumns(columns) {
     if (!columns?.includes("GlobalId") || !columns.includes("3D")) return [];
     return columns.filter(key => key === "Model project" || key === "Проект модели");
@@ -22,9 +39,10 @@ function modelProjectValue(value, csv) {
 
 function matchesModelProject(table, project) {
     const keys = modelProjectColumns(table?.columns);
-    if (!keys.length) return true;
-    return keys.length === 1 && !!project && !!table.rows.length &&
-        table.rows.every(row => modelProjectValue(row.cells.get(keys[0])?.value, table.sheet == null) === project);
+    const columns=table?.columns || [];
+    if (!keys.length && !modelIds(columns).length && !(columns.includes("GlobalId") && columns.includes("3D"))) return true;
+    return !!table.rows.length && table.rows.every(row =>
+        modelRowProject(columns,k=>row.cells.get(k)?.value,project,table.sheet==null));
 }
 
 function supportedProfile(profile) {
@@ -364,8 +382,13 @@ function validAuditUtc(value) {
 }
 
 // Worker callers may yield between batches to service cancellation requests.
-function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}, reportProgress = false) {
-    if (![source, ...rights].every(table => matchesModelProject(table, scope))) throw Error("MODEL_PROJECT");
+function* reconciliationSteps(profile, source, rights, scope, asOf, options = {}, reportProgress = false, unboundPreview = false) {
+    // Legacy direct transfers can be inspected only in an empty window.
+    // They cannot override the project of a normal import or a coded workbook.
+    if (unboundPreview) {
+        if (rights.length !== 1 || rights[0].columns.length !== 11 ||
+            !matchesModelProject(source, scope)) throw Error("MODEL_PROJECT");
+    } else if (![source, ...rights].every(table => matchesModelProject(table, scope))) throw Error("MODEL_PROJECT");
     if (!validAuditUtc(asOf)) throw new Error("INVALID_SCOPE_OR_DATE");
     if (!supportedProfile(profile) || rights.length !== profile.steps.length) throw new Error("UNSUPPORTED_PROFILE");
     if (profile.measureKind === "ratio" && (typeof options.denominator !== "string" || !options.denominator.trim())) {

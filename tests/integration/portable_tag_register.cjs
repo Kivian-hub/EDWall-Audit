@@ -120,6 +120,12 @@ async function main() {
         assert.equal(await page.isVisible("#result-files"), false);
         await page.setInputFiles("#profile", file("profile.json"));
         await page.locator("#profile-note").filter({hasText: "Model"}).waitFor();
+        const scope = await page.inputValue("#scope");
+        page.once("dialog", async dialog => {
+            assert.equal(dialog.type(), "prompt");
+            assert(dialog.message().includes(scope));
+            await dialog.accept(scope);
+        });
         await page.click("#run");
         await page.waitForSelector("#handover-save:enabled");
         assert.equal(await page.isVisible("#result-files"), true);

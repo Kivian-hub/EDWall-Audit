@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import document_links
@@ -26,6 +26,35 @@ LOG = logging.getLogger(__name__)
 def check(value):
     if not value:
         raise ValueError("INVALID_PDF_REVIEW")
+
+
+def issue_order(group):
+    """One total order per document, shared with the offline links register."""
+    by_date = any(not row["issue"] or row["issue"] == row["digest"][:12] for row in group)
+
+    def sort_key(row):
+        issue = row["issue"] or ""
+        parts = re.findall(r"[0-9]+|[^0-9]+", issue.lower())
+        natural = () if by_date else tuple((0, int(part)) if "0" <= part[0] <= "9" else (1, part)
+                                            for part in parts)
+        stamp = datetime.fromisoformat(row["at"])
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        key = json.dumps([row["name"], issue, row["digest"], row["package"]],
+                         ensure_ascii=False, separators=(",", ":"))
+        return int(row["sequence"] or 0), natural, int(stamp.timestamp()*1000), key
+
+    return [row["id"] for row in sorted(group, key=sort_key)]
+
+
+ISSUE_DETAILS = """
+    coalesce(json_extract(draft,'$.documents[0].inspection.number'),name) AS number,
+    coalesce(json_extract(draft,'$.documents[0].inspection.issue'),
+             json_extract(draft,'$.documents[0].revision'),'') AS issue,
+    json_extract(draft,'$.documents[0].standard.package') AS package,
+    json_extract(draft,'$.documents[0].inspection.sequence') AS sequence,
+    json_extract(draft,'$.documents[0].inspection.at') AS at
+"""
 
 
 def digest(data):
@@ -292,14 +321,29 @@ class Inbox:
                 if f.suffix.lower()==".pdf" and not f.is_symlink() and f.resolve().is_relative_to(self.root) and f.is_file():
                     yield f
 
+    def mask_history(self, publication):
+        # The digest isolates publications. Interactive review and scheduled
+        # scans then check the same Standard project, package and revision.
+        with self.ws.store.db() as db:
+            rows = db.execute("""
+                SELECT state, json_extract(draft, '$.project'),
+                       json_extract(draft, '$.documents[0].origin'),
+                       json_extract(draft, '$.documents[0].standard'),
+                       json_extract(draft, '$.documents[0].inspection.masks'),
+                       json_extract(draft, '$.documents[0].inspection.at')
+                FROM pdf_inspection WHERE publication=? AND state IN ('checked','working')
+                  AND json_extract(draft, '$.project')=?
+                  AND json_array_length(draft, '$.documents[0].inspection.masks')>0
+                """, (publication, self.ws.project))
+            return [dict(project=project, origin=origin, standard=json.loads(standard),
+                         masks=json.loads(masks), checked=state == "checked" and bool(at))
+                    for state, project, origin, standard, masks, at in rows if standard and origin == "Audit"]
+
     def scan(self):
         check(0 < self.standard.stat().st_size <= 32*1024*1024)
         rules = self.standard.read_bytes()
         publication = digest(rules)
-        with self.ws.store.db() as db:
-            learned = set()
-            for row in db.execute("SELECT draft FROM pdf_inspection WHERE publication=? AND state!='failed'",(publication,)):
-                learned.update(json.loads(row[0])["documents"][0]["inspection"]["masks"])
+        history = self.mask_history(publication)
         for path in self.files():
             if self.stop.is_set():
                 return
@@ -317,7 +361,7 @@ class Inbox:
                     if db.execute("SELECT 1 FROM pdf_inspection WHERE id=? AND state!='failed'",(key,)).fetchone():
                         continue
                 config = dict(name=name, revision="", project=self.ws.project,
-                              filename=self.standard.name, masks=sorted(learned)[:200])
+                              filename=self.standard.name, history=history)
                 data = analyze(self.engine,pdf,rules,config,self.stop)
                 state = "working"
             except Exception:
@@ -333,22 +377,22 @@ class Inbox:
 
     def listing(self):
         with self.ws.store.db() as db:
-            rows = db.execute("SELECT id,name,digest,state,modified,by_user,version,publication,rowid,"
-                              "coalesce(json_extract(draft,'$.documents[0].inspection.number'),name) AS number,"
-                              "json_extract(draft,'$.documents[0].inspection.issue') AS issue FROM pdf_inspection "
-                              "ORDER BY modified DESC,name").fetchall()
+            rows = db.execute("SELECT id,name,digest,state,modified,by_user,version,publication," +
+                              ISSUE_DETAILS + " FROM pdf_inspection ORDER BY modified DESC,name").fetchall()
         try:
             stamp=digest(self.standard.read_bytes())
         except OSError:
             stamp=None
-        issued={}
+        groups={}
         for r in rows:
             if r["state"]=="checked":
-                issued.setdefault(r["number"],r["id"])
+                groups.setdefault(r["number"],[]).append(r)
+        issued={number:issue_order(group)[-1] for number,group in groups.items()}
         items=[]
         for r in rows:
             item=dict(r)
-            item.pop("rowid")
+            item.pop("at")
+            item.pop("package")
             item["archived"]=item["state"]=="checked" and issued.get(item["number"])!=item["id"]
             item["stale"]=bool(stamp and stamp!=item.pop("publication"))
             items.append(item)
@@ -360,9 +404,15 @@ class Inbox:
     @staticmethod
     def prior(db,key,doc):
         number=doc["inspection"].get("number") or doc["name"]
-        return db.execute("""SELECT id,draft FROM pdf_inspection WHERE id!=? AND state='checked'
-            AND coalesce(json_extract(draft,'$.documents[0].inspection.number'),name)=?
-            ORDER BY modified DESC,rowid DESC LIMIT 1""",(key,number)).fetchone()
+        rows=db.execute("SELECT id,name,digest,"+ISSUE_DETAILS+"""
+            FROM pdf_inspection WHERE state='checked'
+            AND coalesce(json_extract(draft,'$.documents[0].inspection.number'),name)=?""",
+                        (number,)).fetchall()
+        ordered=issue_order(rows)
+        index=ordered.index(key) if key in ordered else len(ordered)
+        if not index:
+            return None
+        return db.execute("SELECT id,draft FROM pdf_inspection WHERE id=?", (ordered[index-1],)).fetchone()
 
     def get(self,key,kind):
         columns={"file":"original","report":"draft","handover":"handover","links":"links"}
@@ -400,14 +450,18 @@ class Inbox:
         check(isinstance(meta,dict) and isinstance(meta.get("seen"),list)
               and len(meta["seen"])<=doc["pages"] and len(set(meta["seen"]))==len(meta["seen"])
               and all(type(p) is int and 1<=p<=doc["pages"] for p in meta["seen"]))
-        check(meta.keys() in (prev.keys(),prev.keys()|{"number","issue"}) and
+        check(isinstance(meta.get("sequence",""),str) and
+              re.fullmatch(r"(?:[1-9][0-9]{0,8})?",meta.get("sequence","")))
+        check((meta.keys()-{"sequence"}) in (prev.keys()-{"sequence"},
+                                            (prev.keys()-{"sequence"})|{"number","issue"}) and
               all(isinstance(meta.get(k,""),str) and len(meta.get(k,""))<=512 for k in ("number","issue")) and not prev["at"] and meta["ocr"]==prev["ocr"] and
-              meta["rules"]==prev["rules"] and meta["reviewer"] in ("",account["name"],prev["reviewer"]) and
+              meta.get("extraction")==prev.get("extraction") and meta["rules"]==prev["rules"] and
+              meta["reviewer"] in ("",account["name"],prev["reviewer"]) and
               type(meta["comment"]) is str and len(meta["comment"])<=4096)
         check(isinstance(meta["masks"],list) and meta["masks"][:len(prev["masks"])]==prev["masks"]
               and len(meta["masks"])-len(prev["masks"])<=len(doc["items"])-len(old["items"]))
         check(len(doc["items"])>=len(old["items"]) and len(doc["items"])<=150000 and
-              len(meta["masks"])<=200 and all(isinstance(x,str) and len(x)<=240 for x in meta["masks"]))
+              len(meta["masks"])<=150000 and all(isinstance(x,str) and 0<len(x)<=240 for x in meta["masks"]))
         for i,item in enumerate(doc["items"]):
             check(isinstance(item,dict) and isinstance(item.get("reviews"),list) and len(item["reviews"])<=1000)
             if i<len(old["items"]):

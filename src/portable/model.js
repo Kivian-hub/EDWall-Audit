@@ -90,7 +90,7 @@ function initializeModelInbox() {
             const asOf = new Date().toISOString();
             const {table, standard, count, scope, project} = model;
             const selected = selectedProject();
-            if (selected && selected !== project) throw Error("modelInvalid");
+            if (selected && !sameModelProject(selected,project)) throw Error("modelInvalid");
             const staged = await reconcileAsync({model: {table, standard, count, works, project}, scope, asOf, inputs: []});
             if (checkpoint !== revision || !staged) return false;
             if (selected !== selectedProject()) throw Error("modelInvalid");
@@ -149,13 +149,13 @@ function initializeModelInbox() {
             if (type !== "edwall.portable.send.v1" || sender !== "3D" || receiver !== "Audit" ||
                 data.nonce !== nonce || data.source !== "model" || Object.keys(data).length !== (identified ? 10 : 9) || Object.hasOwn(data,"documentLinks") || !sha256 ||
                 (identified && (!clean(project) || project.length > projectField.maxLength)) ||
-                (selectedProject() && selectedProject() !== project) ||
+                (selectedProject() && !sameModelProject(selectedProject(),project)) ||
                 !Number.isInteger(count) || count < 1 || count > 100000 ||
                 !(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > limit ||
                 (standard !== null && (!clean(standard.project) || !clean(standard.revision) ||
                 Object.keys(standard).length !== 2))) throw new Error();
             // Older senders have no project field. Only open those in an empty workspace.
-            const scope = project ?? (standard ? standard.project + "/" + standard.revision : "3D/" + sha256);
+            const scope = selectedProject() || (project ?? (standard ? standard.project + "/" + standard.revision : "3D/" + sha256));
             const raw = new Uint8Array(bytes);
             if (scope.length > 512 || await shaBytes(raw) !== sha256) throw new Error();
             const file = new File([raw], "Model.xlsx",

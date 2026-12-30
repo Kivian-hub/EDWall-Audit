@@ -39,8 +39,12 @@ self.onmessage = async ({data}) => {
                 return;
             }
         }
+        const oldModel = !data.model && rights.length === 1 && inputs[1].table?.tagSheet &&
+            rights[0].columns.length === 11 && rights[0].columns.includes("GlobalId") &&
+            rights[0].columns.includes("3D");
+        if (oldModel && data.confirmedProject !== scope) throw Error("BIND_MODEL");
         const steps = reconciliationSteps(profile,
-            source, rights, scope, asOf, restored?.calculationOptions, true);
+            source, rights, scope, asOf, restored?.calculationOptions, true, oldModel || (!!data.model && data.model.project === undefined));
         let step = steps.next();
         while (!step.done) {
             self.postMessage({progress: step.value});

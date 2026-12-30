@@ -129,7 +129,6 @@ function sourceRowProjection(data, predecessor, members, read) {
             columns.every(name => name.trim()) && keys.every(key => columns.includes(key)), "ROW_HEADER_INVALID", id);
         const projects = modelProjectColumns(columns);
         sourceRequire(projects.length <= 1, "MODEL_PROJECT", id);
-        const projectColumn = columns.indexOf(projects[0]);
         const offset = columns.indexOf("_op");
         sourceRequire(delta === (offset !== -1), "ROW_OPERATION_HEADER", id);
         const values = columns.filter(name => name !== "_op");
@@ -147,8 +146,8 @@ function sourceRowProjection(data, predecessor, members, read) {
             sourceRequire(!seen.has(identity), "ROW_KEY_DUPLICATE", address);
             seen.add(identity);
             const operation = record[offset];
-            if (projectColumn >= 0 && operation !== "remove") {
-                sourceRequire(modelProjectValue(record[projectColumn], true) === data.project, "MODEL_PROJECT", address);
+            if (operation !== "remove") {
+                sourceRequire(modelRowProject(columns,k=>record[columns.indexOf(k)],data.project,true), "MODEL_PROJECT", address);
             }
             if (delta) {
                 sourceRequire(["add", "replace", "remove"].includes(operation), "ROW_OPERATION_INVALID", address);
