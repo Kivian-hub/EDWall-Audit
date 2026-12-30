@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const {pathToFileURL} = require("node:url");
-const {chromium} = require("playwright");
+const {chromium} = require(process.env.EDWALL_PLAYWRIGHT_CORE || "playwright");
 const [app, lang, output] = process.argv.slice(2);
 const upload = (name, csv) => ({name, mimeType: "text/csv", buffer: Buffer.from(csv)});
 

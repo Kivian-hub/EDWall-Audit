@@ -5,7 +5,7 @@ const {createHash} = require("node:crypto");
 const fs = require("node:fs/promises");
 const {join} = require("node:path");
 const {pathToFileURL} = require("node:url");
-const {chromium} = require("playwright");
+const {chromium} = require(process.env.EDWALL_PLAYWRIGHT_CORE || "playwright");
 
 const work = process.argv[2];
 const fixture = join(__dirname, "..", "fixtures", "audit-v2");

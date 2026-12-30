@@ -6,7 +6,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
 const {createHash} = require("node:crypto");
-const {chromium} = require("playwright");
+const {chromium} = require(process.env.EDWALL_PLAYWRIGHT_CORE || "playwright");
 
 const work = process.argv[2];
 const app = path.join(work, "Apps", "Audit", "EDWall-Audit-Portable-0.1.0rc8", "Audit-Portable.html");

@@ -1,4 +1,5 @@
 """Project-scoped, append-only document references. Never changes engineering decisions."""
+from .document_editions import check_editions, edition_key
 from datetime import datetime
 import json
 import re
@@ -26,20 +27,7 @@ def require(test):
 
 
 def validate_editions(items):
-    require(isinstance(items,list) and len(items)<=150000)
-    seen=set()
-    for item in items:
-        require(isinstance(item,dict) and item.keys()-{"sequence"}=={"document","revision","sha256","publication","at","author","number"})
-        if "sequence" in item:
-            require(isinstance(item["sequence"],str) and re.fullmatch(r"[1-9][0-9]{0,8}",item["sequence"]))
-        for k,v in item.items():
-            require(isinstance(v,str) and len(v.encode("utf-16-le"))<=1024 and
-                    (k=="revision" or v.strip()) and not re.search(r"[\x00-\x1f\x7f-\x9f]",v))
-        require(re.fullmatch("[a-f0-9]{64}",item["sha256"]))
-        datetime.fromisoformat(item["at"].replace("Z","+00:00"))
-        key=tuple(item[k] for k in ("document","revision","sha256","publication"))
-        require(key not in seen)
-        seen.add(key)
+    check_editions(items, require)
 
 
 def editions(db):
@@ -48,13 +36,17 @@ def editions(db):
 
 def add_editions(db, items):
     validate_editions(items)
-    for e in items:
-        key=encode([e[k] for k in ("document","revision","sha256","publication")])
-        saved=db.execute("SELECT body FROM document_edition WHERE issue=?",(key,)).fetchone()
-        if saved:
-            require(json.loads(saved[0])==e)
-        else:
-            db.execute("INSERT INTO document_edition VALUES (?,?)",(key,encode(e)))
+    # Stay below SQLite's legacy parameter limit. Validate a replay against
+    # the stored object (JSON key ordering is immaterial), never replace it.
+    for offset in range(0, len(items), 400):
+        batch = {encode(edition_key(e)): e for e in items[offset:offset + 400]}
+        placeholders = ",".join("?" for _ in batch)
+        query = f"SELECT issue, body FROM document_edition WHERE issue IN ({placeholders})"
+        for key, body in db.execute(query, tuple(batch)):
+            require(json.loads(body) == batch.pop(key))
+        if batch:
+            db.executemany("INSERT INTO document_edition VALUES (?,?)",
+                           ((key, encode(item)) for key, item in batch.items()))
 
 
 def validate(row, previous):
