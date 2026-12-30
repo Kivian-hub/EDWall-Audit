@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const {pathToFileURL} = require("node:url");
-const {chromium} = require("playwright");
+const {chromium} = require(process.env.EDWALL_PLAYWRIGHT_CORE || "playwright");
 
 async function checkInbox(browser, file) {
     const {createHash} = require("node:crypto");
