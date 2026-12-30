@@ -5,7 +5,7 @@ from io import StringIO
 import json
 from pathlib import PurePosixPath
 from .profile import column_letter
-from .tabular import model_project_columns, model_project_value
+from .tabular import model_project_columns, matches_model_project
 
 
 def project_rows(data, before, lookup, require):
@@ -30,7 +30,6 @@ def project_rows(data, before, lookup, require):
                     and all(key in columns for key in keys), "ROW_HEADER_INVALID", source_id)
             projects = model_project_columns(columns)
             require(len(projects) <= 1, "MODEL_PROJECT", source_id)
-            project_column = columns.index(projects[0]) if projects else None
             action_offset = columns.index("_op") if "_op" in columns else None
             require(delta == (action_offset is not None), "ROW_OPERATION_HEADER", source_id)
             values = [name for name in columns if name != "_op"]
@@ -48,8 +47,8 @@ def project_rows(data, before, lookup, require):
                 require(key not in seen, "ROW_KEY_DUPLICATE", loc)
                 seen.add(key)
                 operation = record[action_offset] if delta else "snapshot"
-                if project_column is not None and operation != "remove":
-                    require(model_project_value(record[project_column], True) == data["project"], "MODEL_PROJECT", loc)
+                if operation != "remove":
+                    require(matches_model_project(columns, lambda k: record[columns.index(k)], data["project"], True), "MODEL_PROJECT", loc)
                 if delta:
                     require(operation in ("add", "replace", "remove"), "ROW_OPERATION_INVALID", loc)
                     require((key in current) == (operation != "add"), "ROW_ACTION_CONFLICT", loc)

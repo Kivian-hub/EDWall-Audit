@@ -548,7 +548,21 @@ async function calculate(preview = false) {
             /\.xlsx$/i.test(file.name) ? {table: await readInput(file, allSheets[index], true)}
                 : {file, sheet: allSheets[index]}));
         if (current !== revision) return;
-        const result = await reconcileAsync({inputs, restored, scope, asOf, preview});
+        const request = {inputs, restored, scope, asOf, preview};
+        let result;
+        try {
+            result = await reconcileAsync(request);
+        } catch (error) {
+            if (error.message !== "BIND_MODEL" || current !== revision) throw error;
+            const name = rightFiles[0].name;
+            const question = document.documentElement.lang === "ru"
+                ? "В старой таблице нет кода проекта. Проверьте источник. Введите название проекта для этой сверки"
+                : "The legacy workbook has no project ID. Verify the source. Type the project name for this comparison";
+            const answer = window.prompt(question + "\n" + name + "\n" + scope);
+            if (current !== revision || answer !== scope || byId("scope").value.trim() !== scope)
+                throw Error("MODEL_PROJECT");
+            result = await reconcileAsync({...request, confirmedProject: scope});
+        }
         if (current !== revision) return;
         if (mapping && (preview || mapping.blocked || mapping.changes.some((row,i) =>
             row.unused.some(column => i !== 0 || !linkColumns.has(column)))))

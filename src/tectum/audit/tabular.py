@@ -153,13 +153,32 @@ def model_project_value(value, csv):
     return value
 
 
-def check_model_project(table, project):
-    keys = model_project_columns(table.columns)
+def model_code(name):
+    match = re.match(r"^\[([A-Za-z0-9][A-Za-z0-9_.-]{0,63})\] +\S", name or "")
+    return match[1] if match else None
+
+
+def matches_model_project(columns, value, project, csv):
+    keys = model_project_columns(columns)
+    ids = [k for k in columns if k in ("Project ID (v2)", "Код проекта (v2)")]
     if not keys:
+        return not ids and not ("GlobalId" in columns and "3D" in columns)
+    if len(keys) != 1 or not project:
+        return False
+    source = model_project_value(value(keys[0]), csv)
+    code = model_code(source)
+    if not ids:
+        return not code and source == project
+    return len(ids) == 1 and bool(code) and code == model_code(project) and value(ids[0]) == code
+
+
+def check_model_project(table, project):
+    if not ("GlobalId" in table.columns and "3D" in table.columns or
+            any(k in table.columns for k in ("Project ID (v2)", "Код проекта (v2)"))):
         return
     csv = table.name.lower().endswith(".csv")
-    if (len(keys) != 1 or not project or not table.rows or
-            any(model_project_value(row.values.get(keys[0]), csv) != project for row in table.rows)):
+    if not table.rows or not all(matches_model_project(table.columns, row.values.get, project, csv)
+                                 for row in table.rows):
         raise ValueError("MODEL_PROJECT")
 
 

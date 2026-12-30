@@ -1,3 +1,115 @@
+function standardMapping(state) {
+    const {$,t,option,columns,el,invalidate,display}=state;
+    const normalized = v => v.toLowerCase().trim().replace(/[_\s-]/gu,"");
+    function guess(names) {
+        const keys = names.filter(Boolean).map(normalized);
+        const hits = state.table.columns.filter(col => keys.includes(normalized(col)));
+        return hits.length === 1 ? hits[0] : "";
+    }
+    function select(select, preferred, kind = "skipped") {
+        const empty = option("",t(kind));
+        empty.dataset.std = kind;
+        select.replaceChildren(empty,...state.table.columns.map(c => option(c)));
+        select.value = preferred;
+    }
+    function attributes() {
+        const items = new Map();
+        const present = new Set(state.table && $("class").value ? state.table.rows.map(row => String(row.cells.get($("class").value)?.value)) : []);
+        for (const rule of state.pub.rules) {
+            if (rule.stage !== $("stage").value) continue;
+            const c = state.pub.classes.get(rule.classId);
+            if (present.size && ![c.code,c.name,c.id].some(k => present.has(k))) continue;
+            if (!items.has(rule.code) || rule.unit) items.set(rule.code,rule);
+        }
+        return items;
+    }
+    function mapFields() {
+        invalidate();
+        columns.clear();
+        $("fields").replaceChildren();
+        if (!state.table || !state.pub) return;
+        const items = attributes();
+        if (items.size * state.table.columns.length > 30000 || items.size > 500) {
+            display("tooLarge",true);
+            $("run").disabled = true;
+            return;
+        }
+        for (const [code, rule] of items) {
+            const row = el("div");
+            row.className = "std-field";
+            row.append(el("strong", [code,rule.title].filter(Boolean).join(" · ")));
+            const choice = (kind, names) => {
+                const label = el("label"), caption = el("span",t(kind)), menu = el("select");
+                caption.dataset.std = kind;
+                select(menu,guess(names));
+                menu.dataset.property = code;
+                menu.dataset.field = kind;
+                menu.addEventListener("change",invalidate);
+                label.append(caption,menu);row.append(label);
+                return menu;
+            };
+            const field = choice("column",[code,rule.title]);
+            const unit = rule.unit ? choice("unit",[code+"_unit",rule.title+"_unit",code+"_ед",code+"_единица"]) : null;
+            columns.set(code,{field,unit});
+            $("fields").append(row);
+        }
+        if (!items.size) display("unknownClass",true);
+        linkedOptions();
+    }
+    function linkedRules() {
+        if (!state.pub) return [];
+        return state.pub.rules.filter(r => r.stage===$("stage").value && columns.has(r.code) &&
+            ["decimal","number","integer"].includes(r.kind) && r.state!=="notApplicable");
+    }
+    function linkedOptions() {
+        $("link-options").hidden=!state.related;
+        $("unlink").hidden=!$("other").files.length;
+        if (!state.related || !state.pub || !state.table) return;
+        const selected=$("link-class").value;
+        const ids=new Set(linkedRules().map(r=>r.classId));
+        $("link-class").replaceChildren(...[...ids].map(id=>option(id,state.pub.classes.get(id).code)));
+        if(ids.has(selected))$("link-class").value=selected;
+        linkedProperties();
+    }
+    function linkedProperties() {
+        const previous=$("link-property").value;
+        const rules=linkedRules().filter(r=>r.classId===$("link-class").value);
+        $("link-property").replaceChildren(...rules.map(r=>option(r.code)));
+        if(rules.some(r=>r.code===previous))$("link-property").value=previous;
+        linkedColumns();
+    }
+    function linkedColumns() {
+        invalidate();
+        const code=$("link-property").value;
+        for (const [key,names] of [["tag",["tag","тег","equipment tag","обозначение"]],["field",[code]],["unit",[code+"_unit",code+"_ед"]]]) {
+            const menu=$("link-"+key);
+            const label=option("",t("choose"));label.dataset.std="choose";
+            menu.replaceChildren(label,...state.related.columns.map(c=>option(c)));
+            const matches=state.related.columns.filter(c=>names.some(n=>normalized(n)===normalized(c)));
+            menu.value=matches.length===1?matches[0]:"";
+        }
+    }
+    return {guess,select,attributes,mapFields,linkedOptions,linkedProperties,linkedColumns};
+}
+
+function exportStandardFindings({report,journal,csv,t,value}){
+    const a=report.record, comments=new Map();
+    for (const entry of journal) {
+        if (!["comment","documentChecked"].includes(entry.action) || entry.sourceHash!==a.sourceHash ||
+            entry.publicationHash!==a.publicationHash || entry.relatedHash!==a.relatedHash || entry.project!==a.project || entry.revision!==a.revision ||
+            entry.stage!==a.stage || entry.sheet!==a.sheet) continue;
+        const key=JSON.stringify([entry.cell,entry.property,!!entry.linked]);
+        if (!comments.has(key)) comments.set(key,[]);
+        comments.get(key).push(entry.reason);
+    }
+    csv("Audit-checks.csv",[
+        ["project","revision","standard","stage","tag","class","property","value","unit","expected","status","source","sheet","cell","reviewer","reason","comments","source_sha256","standard_sha256","compared_with","register_sha256"],
+        ...report.results.map(r=>[a.project,a.revision,a.standard,a.stage,r.tag,r.classId,r.property,r.value,r.unit,
+            r.expected,t(r.status),r.source,r.sheet,r.cell,value("reviewer"),value("reason"),
+            comments.get(JSON.stringify([r.cell,r.property,!!r.linked]))?.join(" / ")||"",r.linked?a.relatedHash:a.sourceHash,a.publicationHash,r.requirement,a.sourceHash])
+    ]);
+}
+
 function initializeStandardReview() {
     const $ = key => byId("std-" + key);
     const t = key => standardLabels[byId("lang").value === "ru" ? "ru" : "en"][key];
@@ -82,95 +194,10 @@ function initializeStandardReview() {
         }
         $("meta").textContent = pub ? [pub.file, pub.meta.profile, pub.meta.revision].join(" · ") : "";
     }
-    const normalized = v => v.toLowerCase().trim().replace(/[_\s-]/gu,"");
-    function guess(names) {
-        const keys = names.filter(Boolean).map(normalized);
-        const hits = table.columns.filter(col => keys.includes(normalized(col)));
-        return hits.length === 1 ? hits[0] : "";
-    }
-    function select(select, preferred, kind = "skipped") {
-        const empty = option("",t(kind));
-        empty.dataset.std = kind;
-        select.replaceChildren(empty,...table.columns.map(c => option(c)));
-        select.value = preferred;
-    }
-    function attributes() {
-        const items = new Map();
-        const present = new Set(table && $("class").value ? table.rows.map(row => String(row.cells.get($("class").value)?.value)) : []);
-        for (const rule of pub.rules) {
-            if (rule.stage !== $("stage").value) continue;
-            const c = pub.classes.get(rule.classId);
-            if (present.size && ![c.code,c.name,c.id].some(k => present.has(k))) continue;
-            if (!items.has(rule.code) || rule.unit) items.set(rule.code,rule);
-        }
-        return items;
-    }
-    function mapFields() {
-        invalidate();
-        columns.clear();
-        $("fields").replaceChildren();
-        if (!table || !pub) return;
-        const items = attributes();
-        if (items.size * table.columns.length > 30000 || items.size > 500) {
-            display("tooLarge",true);
-            $("run").disabled = true;
-            return;
-        }
-        for (const [code, rule] of items) {
-            const row = el("div");
-            row.className = "std-field";
-            row.append(el("strong", [code,rule.title].filter(Boolean).join(" · ")));
-            const choice = (kind, names) => {
-                const label = el("label"), caption = el("span",t(kind)), menu = el("select");
-                caption.dataset.std = kind;
-                select(menu,guess(names));
-                menu.dataset.property = code;
-                menu.dataset.field = kind;
-                menu.addEventListener("change",invalidate);
-                label.append(caption,menu);row.append(label);
-                return menu;
-            };
-            const field = choice("column",[code,rule.title]);
-            const unit = rule.unit ? choice("unit",[code+"_unit",rule.title+"_unit",code+"_ед",code+"_единица"]) : null;
-            columns.set(code,{field,unit});
-            $("fields").append(row);
-        }
-        if (!items.size) display("unknownClass",true);
-        linkedOptions();
-    }
-    function linkedRules() {
-        if (!pub) return [];
-        return pub.rules.filter(r => r.stage===$("stage").value && columns.has(r.code) &&
-            ["decimal","number","integer"].includes(r.kind) && r.state!=="notApplicable");
-    }
-    function linkedOptions() {
-        $("link-options").hidden=!related;
-        $("unlink").hidden=!$("other").files.length;
-        if (!related || !pub || !table) return;
-        const selected=$("link-class").value;
-        const ids=new Set(linkedRules().map(r=>r.classId));
-        $("link-class").replaceChildren(...[...ids].map(id=>option(id,pub.classes.get(id).code)));
-        if(ids.has(selected))$("link-class").value=selected;
-        linkedProperties();
-    }
-    function linkedProperties() {
-        const previous=$("link-property").value;
-        const rules=linkedRules().filter(r=>r.classId===$("link-class").value);
-        $("link-property").replaceChildren(...rules.map(r=>option(r.code)));
-        if(rules.some(r=>r.code===previous))$("link-property").value=previous;
-        linkedColumns();
-    }
-    function linkedColumns() {
-        invalidate();
-        const code=$("link-property").value;
-        for (const [key,names] of [["tag",["tag","тег","equipment tag","обозначение"]],["field",[code]],["unit",[code+"_unit",code+"_ед"]]]) {
-            const menu=$("link-"+key);
-            const label=option("",t("choose"));label.dataset.std="choose";
-            menu.replaceChildren(label,...related.columns.map(c=>option(c)));
-            const matches=related.columns.filter(c=>names.some(n=>normalized(n)===normalized(c)));
-            menu.value=matches.length===1?matches[0]:"";
-        }
-    }
+    const {guess,select,attributes,mapFields,linkedOptions,linkedProperties,linkedColumns}=standardMapping({
+        get pub(){return pub;},get table(){return table;},get related(){return related;},
+        $,t,option,columns,el,invalidate,display
+    });
     function resetRelated() {
         changes.set("other",(changes.get("other")||0)+1);
         related=null;$("other").value="";$("other-sheet").replaceChildren();$("other-books").hidden=true;
@@ -454,23 +481,7 @@ function initializeStandardReview() {
         else csvReport();
         $("reason").value="";message("recorded",false);
     }
-    function csvReport(){
-        const a=report.record, comments=new Map();
-        for (const entry of journal) {
-            if (!["comment","documentChecked"].includes(entry.action) || entry.sourceHash!==a.sourceHash ||
-                entry.publicationHash!==a.publicationHash || entry.relatedHash!==a.relatedHash || entry.project!==a.project || entry.revision!==a.revision ||
-                entry.stage!==a.stage || entry.sheet!==a.sheet) continue;
-            const key=JSON.stringify([entry.cell,entry.property,!!entry.linked]);
-            if (!comments.has(key)) comments.set(key,[]);
-            comments.get(key).push(entry.reason);
-        }
-        csv("Audit-checks.csv",[
-            ["project","revision","standard","stage","tag","class","property","value","unit","expected","status","source","sheet","cell","reviewer","reason","comments","source_sha256","standard_sha256","compared_with","register_sha256"],
-            ...report.results.map(r=>[a.project,a.revision,a.standard,a.stage,r.tag,r.classId,r.property,r.value,r.unit,
-                r.expected,t(r.status),r.source,r.sheet,r.cell,value("reviewer"),value("reason"),
-                comments.get(JSON.stringify([r.cell,r.property,!!r.linked]))?.join(" / ")||"",r.linked?a.relatedHash:a.sourceHash,a.publicationHash,r.requirement,a.sourceHash])
-        ]);
-    }
+    function csvReport(){exportStandardFindings({report,journal,csv,t,value});}
     async function restore(){
         const input=$("log-open");
         try{

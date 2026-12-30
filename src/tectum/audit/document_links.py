@@ -29,7 +29,9 @@ def validate_editions(items):
     require(isinstance(items,list) and len(items)<=150000)
     seen=set()
     for item in items:
-        require(isinstance(item,dict) and item.keys()=={"document","revision","sha256","publication","at","author","number"})
+        require(isinstance(item,dict) and item.keys()-{"sequence"}=={"document","revision","sha256","publication","at","author","number"})
+        if "sequence" in item:
+            require(isinstance(item["sequence"],str) and re.fullmatch(r"[1-9][0-9]{0,8}",item["sequence"]))
         for k,v in item.items():
             require(isinstance(v,str) and len(v.encode("utf-16-le"))<=1024 and
                     (k=="revision" or v.strip()) and not re.search(r"[\x00-\x1f\x7f-\x9f]",v))

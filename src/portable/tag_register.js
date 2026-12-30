@@ -78,10 +78,10 @@ class TagCells {
 function tagRow(xml, index) {
     const start = '<row r="' + index + '">';
     checkTagSheet(xml.length <= tagRowLimit && xml.startsWith(start));
-    const cell = /<c r="([A-L])([1-9]\d{0,5})" t="inlineStr"(?: s="\d{1,3}")?><is><t(?: xml:space="preserve")?>([^<]*)<\/t><\/is><\/c>/y;
+    const cell = /<c r="([A-M])([1-9]\d{0,5})" t="inlineStr"(?: s="\d{1,3}")?><is><t(?: xml:space="preserve")?>([^<]*)<\/t><\/is><\/c>/y;
     cell.lastIndex = start.length;
     const values = [];
-    for (let i = 0; i < 12 && cell.lastIndex < xml.length; i++) {
+    for (let i = 0; i < 13 && cell.lastIndex < xml.length; i++) {
         const match = cell.exec(xml);
         checkTagSheet(match && match[1] === columnLabel(i) && Number(match[2]) === index);
         values.push(tagText(match[3]));
@@ -115,7 +115,7 @@ async function readTagRegister({name, sha256, sheet, tagSheet}) {
             checkTagSheet(++index <= 100001);
             const values = tagRow(pending.slice(offset, end).trimStart(), index);
             if (index === 1) {
-                columns = values.length === expected.length ? expected : [...expected, ru ? "Проект модели" : "Model project"];
+                columns = values.length === expected.length ? expected : [...expected, ...(values.length===13?[ru?"Код проекта (v2)":"Project ID (v2)"]:[]), ru ? "Проект модели" : "Model project"];
                 checkTagSheet(values.every((value, i) => value === columns[i]));
             } else {
                 checkTagSheet(values.length === columns.length);
@@ -128,7 +128,7 @@ async function readTagRegister({name, sha256, sheet, tagSheet}) {
     }
     await readZip(bytes)(path, chunk => consume(decode.decode(chunk, {stream: true})));
     consume(decode.decode());
-    const tail = /^<\/sheetData>\s*(?:<autoFilter ref="A1:([KL])(\d{1,6})"\/>\s*)?<\/worksheet>$/.exec(pending.trim());
+    const tail = /^<\/sheetData>\s*(?:<autoFilter ref="A1:([KLM])(\d{1,6})"\/>\s*)?<\/worksheet>$/.exec(pending.trim());
     checkTagSheet(started && index && tail && (!tail[1] || (tail[1] === columnLabel(columns.length - 1) && Number(tail[2]) === index)));
     return {name, sha256, sheet, columns, rows};
 }
