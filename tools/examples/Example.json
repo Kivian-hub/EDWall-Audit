@@ -1,0 +1,11 @@
+{
+  "schema": "edwall.handover.catalog.v1",
+  "scope": "Pump station",
+  "asOf": "2026-12-27T12:45:30Z",
+  "sha256": "3f48d11458e37cd22c904295e44cb2e10fec3d19095046a0c9197efb3c5286c7",
+  "tags": [
+    "00007",
+    "7",
+    "M-102"
+  ]
+}
