@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from tectum.contracts.validation import SCHEMAS, validate
+from ._wire.validation import SCHEMAS, validate
 
 from .contributions import audit_contributions
 from .measures import DirectRate, audit_ratio, convert_total

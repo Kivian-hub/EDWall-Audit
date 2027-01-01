@@ -856,7 +856,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refused(404, "NOT_FOUND")
             token = self.token()
             workspace.identity(token, "author")
-            from tectum.contracts.validation import parse
+            from ._wire.validation import parse
             body = parse(self.read_upload())
             permission = workspace.author_permission(account["name"], account["salt"])
 
@@ -903,11 +903,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply({"error": str(exc)}, 403)
             else:
                 self.reply({"error": "REQUEST_FAILED"}, 500)
-        except ModuleNotFoundError as exc:
-            if exc.name == "edwall_contracts":
-                self.reply({"error": "E16_CONTRACTS_REQUIRED"}, 503)
-            else:
-                self.reply({"error": "REQUEST_FAILED"}, 500)
+        except ModuleNotFoundError:
+            self.reply({"error": "REQUEST_FAILED"}, 500)
         except (ValueError, TypeError, KeyError, RecursionError) as exc:
             message = str(exc)
             if self.path.startswith("/api/e16") and not re.fullmatch(r"E(?:04|16)_[A-Z_]+", message):

@@ -59,7 +59,7 @@ function reviewSupport() {
                "Этот номер для ваших записей. В журнале сервера его нет."];
         byId("support-location").textContent = show ? location[index] : "";
         save.disabled = !show;
-        exact = show ? ["EDWall Audit Server 0.1.0rc9", ...[note.reference, note.time, supportSteps[note.step][index],
+        exact = show ? ["EDWall Audit Server 0.1.0rc10", ...[note.reference, note.time, supportSteps[note.step][index],
             supportCauses[note.cause][index]].map((value, i) => labels[i] + " · " + value)].join("\n") : "";
         preview.textContent = exact;
     }

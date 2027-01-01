@@ -1,11 +1,11 @@
 """EW04. Rebuild immutable revisions from synthetic E11 observations."""
 import json
 
-from edwall_contracts.projection import check_projection
+from tectum.audit._wire.projection import check_projection
 import pytest
 
 from tectum.audit.projection import build_local_projection, to_contracts_payload, ProjectionError
-from tectum.contracts.validation import ContractError
+from tectum.audit._wire.validation import ContractError
 from .wire import FIXTURE, PROJECT, closure, digest, e04, raw, wire
 
 CASE = json.loads((FIXTURE / "projection.json").read_bytes())

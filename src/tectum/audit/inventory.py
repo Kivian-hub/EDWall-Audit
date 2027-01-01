@@ -5,7 +5,7 @@ from .assignments import dumps, require
 
 
 def _load(pair, project, purpose):
-    from edwall_contracts.package import inspect_package
+    from ._wire.package import inspect_package
     raw, files = pair
     packet = inspect_package(raw, files, project_id=project, purpose=purpose, training=True)
     require(packet.synthetic and not packet.partial)
@@ -53,7 +53,7 @@ def _details(packages, scope, project, pins):
 
 def issue(packages, project, scope, pins, *, identifier, revision, created):
     """Synthetic inventories only. Callers must select a single authorized scope."""
-    from edwall_contracts.package import verify_closure
+    from ._wire.package import verify_closure
     inspected, inputs, data = _details(packages, scope, project, pins)
     data["limitations"] = ["Synthetic references only", "Source bytes remain in Audit", "No acceptance receipt"]
     payload = dumps(data).encode()
@@ -69,7 +69,7 @@ def issue(packages, project, scope, pins, *, identifier, revision, created):
 
 
 def check_inventory(pair, packages, project, scope, pins, expected):
-    from edwall_contracts.package import verify_closure
+    from ._wire.package import verify_closure
     require(sha256(pair[0]).hexdigest() == expected)
     root, meta, actual = _load(pair, project, "E26")
     require(meta["scope"] == scope)

@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "edwall-audit"
-version = "0.1.0rc9"
+version = "0.1.0rc10"
 description = "Reconcile source records and review the evidence behind each engineering value."
-readme = {text = "Audit Server reconciles source tables, retains review history and exports agreed data. Install the matching Contracts dependency from an authorized source.", content-type = "text/plain"}
+readme = {text = "Audit Server reconciles source tables, retains review history and exports agreed data. Includes offline package validation.", content-type = "text/plain"}
 license = "Apache-2.0"
 requires-python = ">=3.12"
-dependencies = ["edwall-contracts==0.1.5.dev6"]
+dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest==9.1.1"]
@@ -23,3 +23,5 @@ include = ["tectum.audit*"]
 
 [tool.setuptools.package-data]
 "tectum.audit" = ["source_policy.json", "web_assets/*"]
+
+"tectum.audit._wire" = ["*.json", "dictionaries/*.json", "schemas/*.json", "schemas/logical/*.json"]

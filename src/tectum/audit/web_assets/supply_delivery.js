@@ -25,7 +25,7 @@ function procurementReview(){
         "Выберите исходную книгу и оба выгруженных архива того же проекта без перепаковки.")));
     const workbook=control(box,t("Source workbook","Исходная ведомость"),".xlsx"),
           handover=control(box,t("Handover requests","Запросы Handover"),".zip"),
-          contracts=control(box,t("Contracts delivery","Выдача Contracts"),".zip");
+          contracts=control(box,t("Hub supply delivery","Поставка из Hub"),".zip");
     box.append(regButton(t("Register supply package","Зарегистрировать поставку"),async()=>{
       for(const el of [workbook,handover,contracts])if(!el.files[0]){el.focus();return;}
       status.textContent=t("Verifying inventory…","Проверка состава…");
@@ -73,7 +73,7 @@ function procurementReview(){
     box.append(namedNode("h3",entry.project+" · "+t("Supply 02","Поставка 02")),
       namedNode("p",[r.event.actor,r.event.at,r.event.id,t("Files","Файлы"),r.count].join(" · ")));
     for(const [name,pin]of Object.entries(r.hashes)){
-      const label={workbook:"Supply.xlsx",contracts:"Contracts",handover:"Handover"}[name];
+      const label={workbook:"Supply.xlsx",contracts:"Hub",handover:"Handover"}[name];
       box.append(namedNode("p",label+" · "+pin));
     }
     for(const [account,step]of Object.entries(entry.roster||{})){

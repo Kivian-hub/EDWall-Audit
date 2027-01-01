@@ -22,8 +22,8 @@ for name, digest in manifest.items():
     assert sha((runtime / name).read_bytes()) == digest
 sys.path.insert(0, str(runtime / "src"))
 from tectum.audit.web import Workspace, LocalServer, Handler, MAX_BODY
-from edwall_contracts.inspection import SOURCE, PAYLOAD, FACT_FIELDS
-from edwall_contracts.package import inspect_package
+from tectum.audit._wire.inspection import SOURCE, PAYLOAD, FACT_FIELDS
+from tectum.audit._wire.package import inspect_package
 
 raw = (sample / "next-policy.json").read_bytes()
 policy = json.loads(raw)
@@ -246,6 +246,6 @@ for lang in ("en","ru"):
             assert row[22:25] == ["engineer",stamp,"reviewer"]
         assert [r[14] for r in records] == (["Технический паспорт","Сертификат","Реестр"] if lang=="ru" else
                                             ["Data sheet","Certificate","Register"])
-for module in ("tectum.audit.web","edwall_contracts.package","edwall_contracts.inspection","tectum.contracts.validation"):
+for module in ("tectum.audit.web","tectum.audit._wire.package","tectum.audit._wire.inspection","tectum.audit._wire.validation"):
     assert Path(sys.modules[module].__file__).is_relative_to(runtime)
 print("Both localized reading copies match the installed archive and the source.")

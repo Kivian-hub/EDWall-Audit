@@ -7,7 +7,7 @@ import json
 import pytest
 
 from tectum.audit.e31_intake import E31IntakeError, ingest_e31_conflict_review
-from tectum.contracts.validation import ContractError
+from tectum.audit._wire.validation import ContractError
 from .wire import FIXTURE, closure, digest, e04, raw, wire
 
 CASE = json.loads((FIXTURE / "power.json").read_bytes())

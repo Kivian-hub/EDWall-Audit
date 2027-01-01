@@ -5,7 +5,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from edwall_contracts.package import inspect_package, verify_closure
+from tectum.audit._wire.package import inspect_package, verify_closure
 
 BASE = Path(__file__).resolve().parents[1] / "fixtures"
 FIXTURE = BASE / "audit-v2"

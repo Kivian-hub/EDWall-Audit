@@ -1,6 +1,5 @@
-"""Audit with the independently installed edwall-contracts package."""
+"""Audit with module-local validation."""
 from base64 import b64decode, b64encode
-from importlib.metadata import version
 import io
 import json
 from pathlib import Path
@@ -10,7 +9,7 @@ import pytest
 
 from tectum.audit.e16_review import E16Register
 from tectum.audit.server import AuditServer
-from tectum.contracts.validation import ContractError
+from tectum.audit._wire.validation import ContractError
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "audit-v1" / "addressed"
 PIN = json.loads((FIXTURE / "pin.json").read_bytes())
@@ -24,7 +23,12 @@ def envelope(name):
 
 
 def test_pinned_contracts_version():
-    assert version("edwall-contracts") == "0.1.5.dev6"
+    from tectum.audit._wire import package, profiles, validation
+    from tectum.audit import __file__ as app
+    path = Path(app).resolve().parent / "_wire"
+    assert all(Path(m.__file__).resolve().parent == path for m in (package, profiles, validation))
+    assert validation.SCHEMAS["manifest"]
+    assert validation.LOGICAL["AuditProfile"]
 
 
 @pytest.mark.parametrize("scope,pin,tamper,error", [

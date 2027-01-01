@@ -34,7 +34,7 @@ class Inspected:
 
 def inspect(envelope, project, scope, training, purpose=None, *, standard_pin=None):
     # The optional exchange runtime must not become a dependency of ordinary jobs.
-    from edwall_contracts.package import inspect_package
+    from ._wire.package import inspect_package
     raw, files = decode(envelope)
     manifest = json.loads(raw)
     packet = inspect_package(raw, files, project_id=project, expected_scope=scope,
@@ -126,7 +126,7 @@ def summarize(kind, item, snapshot, *, model_fields=MODEL_ATTRIBUTES):
 
 
 def check_package(body, direction, project, scope, training, registered, target=None, *, model_fields=MODEL_ATTRIBUTES):
-    from edwall_contracts.package import verify_closure
+    from ._wire.package import verify_closure
     require(isinstance(body, dict) and body.keys() <= {"kind", "manifest", "files", "parents"})
     kind = body["kind"]
     require(kind in ROUTES[direction])
