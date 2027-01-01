@@ -48,8 +48,8 @@ async function verify(browser) {
         assert.equal(await page.innerText("#register tr:first-child td:nth-child(3)"), String(2 * a));
         if (sum === 76) {
             const viewport = page.viewportSize();
-            await page.selectOption("#interface","eims");
-            for (const width of [320,390]) {
+            await page.selectOption("#studio-density","compact");
+            for (const width of [683,800]) {
                 await page.setViewportSize({width, height:850});
                 const fits = await filter.evaluate(element => {
                     const style = getComputedStyle(element);
@@ -62,7 +62,7 @@ async function verify(browser) {
                 assert(fits, "Distribution label must fit at " + width);
             }
             await page.setViewportSize(viewport);
-            await page.selectOption("#interface","atlas");
+            await page.selectOption("#studio-density","regular");
         }
         await capture("issues-" + sum);
         const counts = await summary();

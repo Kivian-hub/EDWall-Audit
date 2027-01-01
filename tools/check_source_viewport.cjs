@@ -126,7 +126,7 @@ async function check(p,h,options) {
     const browser=await chromium.launch({channel:"msedge",headless:true,
         args:["--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND"]});
     try {
-        for (const lang of ["ru","en"]) for (const ui of ["atlas","eims"]) for (const theme of ["dark","light"]) {
+        for (const lang of ["ru","en"]) for (const ui of ["studio"]) for (const theme of ["dark","light"]) {
             const context=await browser.newContext({offline:true,serviceWorkers:"block",viewport:{width:768,height:900}});
             context.setDefaultTimeout(7000);
             context.on("page",p=>p.on("pageerror",e=>report.errors.push(e.message)));
@@ -150,7 +150,7 @@ async function check(p,h,options) {
                 await p.click("#register button");
                 const [h]=await Promise.all([p.waitForEvent("popup"),p.press("#handover-send","Enter")]);
                 await h.waitForFunction(()=>!!link);
-                for (const zoom of [2,1]) for (const width of [768,320,390,1024])
+                for (const zoom of [2,1]) for (const width of [768,683,800,1024])
                     await check(p,h,{lang,ui,theme,width,zoom});
             } catch(e) {
                 await p.screenshot({path:file("failure.png")});

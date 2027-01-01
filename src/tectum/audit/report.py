@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 from io import StringIO
 import json
+import re
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -99,11 +100,21 @@ def build_report(profile, source, right, *, scope, as_of, shares=()):
             )}}
 
 
+_CSV_PREFIX = re.compile(r"^(?:'|[\s\ufeff]*[=+@-]|[ \ufeff]*[\t\r\n])")
+
+
+def _detail_rows(report):
+    """Encode only the spreadsheet view, including literal quotes to avoid collisions."""
+    for row in report["details"]:
+        yield {name: "'" + value if isinstance(value, str) and _CSV_PREFIX.match(value) else value
+               for name, value in row.items()}
+
+
 def detail_csv(report):
     output = StringIO(newline="")
     writer = csv.DictWriter(output, FIELDS, lineterminator="\r\n")
     writer.writeheader()
-    writer.writerows(report["details"])
+    writer.writerows(_detail_rows(report))
     return output.getvalue()
 
 
@@ -111,7 +122,7 @@ def compare_detail(report, csv_text, *, sample_limit=10):
     """Count missing and additional records, including duplicate and changed paths."""
     if sample_limit < 0:
         raise ValueError("sample_limit must be non-negative")
-    expected = Counter(tuple(row.get(name, "") for name in FIELDS) for row in report["details"])
+    expected = Counter(tuple(row.get(name, "") for name in FIELDS) for row in _detail_rows(report))
     reader = csv.reader(StringIO(csv_text, newline=""), strict=True)
     actual = Counter()
     try:

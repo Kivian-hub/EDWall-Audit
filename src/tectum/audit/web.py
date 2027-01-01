@@ -20,6 +20,8 @@ import sqlite3
 from tempfile import TemporaryDirectory
 from threading import Lock, Thread
 from time import monotonic
+
+from .login_limits import LoginLimits
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import evidence_decisions, assignments, correspondence, revision_review, document_links, exchange_register, review_support
@@ -47,6 +49,7 @@ from .windows_names import is_reserved_name
 ROLES = ("author", "reviewer", "reader", "operator", "supplier") + assignments.ALL_ROLES
 COOKIE = "audit_session"
 SESSION_SECONDS = 3600
+MAX_SESSIONS = 1024
 MAX_BODY = 16 * 1024 * 1024
 ASSETS = Path(__file__).with_name("web_assets")
 
@@ -73,6 +76,7 @@ class Workspace:
         self.project, self.scope = project, scope
         self.exchange = exchange_register.ExchangeRegister(self.store, project, scope, training_e16)
         self.sessions = {}
+        self.login_limits = LoginLimits()
         self.tasks = {}
         self.lock = Lock()
         self.worker = ThreadPoolExecutor(max_workers=1)
@@ -156,14 +160,27 @@ class Workspace:
         name, password = body.get("name"), body.get("password")
         if not isinstance(name, str) or not isinstance(password, str) or len(password) > 256:
             raise Refused(401, "INVALID_LOGIN")
-        account = self.get_account(name)
-        match = verifier(password, account["salt"] if account else bytes(16))
-        if not account or not compare_digest(account["verifier"], match):
+        if len(name) > 256:
+            raise Refused(401, "INVALID_LOGIN")
+
+        def verify():
+            account = self.get_account(name)
+            match = verifier(password, account["salt"] if account else bytes(16))
+            if account and compare_digest(account["verifier"], match):
+                return account
+            return None
+
+        admitted, account = self.login_limits.check(name.strip().casefold(), verify)
+        if not admitted:
+            raise Refused(429, "LOGIN_PAUSED")
+        if not account:
             raise Refused(401, "INVALID_LOGIN")
         token = token_urlsafe(32)
         with self.lock:
             current = monotonic()
             self.sessions = {key: item for key, item in self.sessions.items() if item[2] > current}
+            while len(self.sessions) >= MAX_SESSIONS:
+                self.sessions.pop(next(iter(self.sessions)))
             self.sessions[token] = (name, account["salt"], current + SESSION_SECONDS, token_urlsafe(16),
                                     account["epoch"])
         return token
@@ -329,6 +346,32 @@ class Workspace:
         return extract_registered_original(self.sources, delivery, source_id, stored["template"])
 
 
+# Only the public categories cross the HTTP boundary. Library exceptions may
+# include file paths, field values or names from a different record.
+PUBLIC_INPUT_ERRORS = frozenset("""
+ABSENCE_MISMATCH AMBIGUOUS_FIELD AMBIGUOUS_POSITION ARTIFACT_HASH_MISMATCH ARTIFACT_NOT_FOUND
+DELIVERY_NOT_FOUND DIGEST_MISMATCH DUPLICATE_FIELD DUPLICATE_POSITION_KEY DUPLICATE_RISK
+E04_DIGEST_MISMATCH E04_INVALID_TRUST_PIN E16_EMPTY_VALUE E16_INELIGIBLE_OBSERVATION
+E16_INPUT_SCOPE_OR_COMPLETENESS E16_INVALID_ENVELOPE E16_INVALID_OBSERVATION E16_INVALID_REVIEW
+E16_NOT_PUBLISHED E16_OBJECT_CLASS_CONFLICT E16_OBSERVATION_LIMIT E16_ORIGINAL_REQUIRED
+E16_PARENT_MISMATCH E16_REQUIREMENTS_OPEN E16_REVIEW_NOT_FOUND E16_REVISION_CONFLICT EMPTY_REGISTER_KEY
+IDEMPOTENCY_CONFLICT INPUT_LIMIT INVALID_ACCOUNT INVALID_CALCULATION_OPTIONS INVALID_COMPARISON_NUMBER
+INVALID_COMPARISON_TYPE INVALID_COMPARISON_UNIT INVALID_COMPARISON_VALUE INVALID_DELIVERY
+INVALID_DOCUMENT_LINKS INVALID_DUE_DATE INVALID_FILENAME INVALID_IDEMPOTENCY_KEY INVALID_ISSUE_FIELD
+INVALID_OBSERVATIONS INVALID_PASSWORD_LENGTH INVALID_PDF_REVIEW INVALID_PNG INVALID_PROFILE_VERSION
+INVALID_REGISTER_MAPPING INVALID_RIGHT_TABLES INVALID_SEARCH_QUERY INVALID_SHEET_SELECTION
+INVALID_TEMPLATE INVALID_TEMPLATE_EXTRACT_REQUEST ISSUE_NEEDS_REVIEW ISSUE_NOT_OPEN ISSUE_SCOPE_MISMATCH
+JOB_ALREADY_FINISHED JOB_NOT_CANCELLED JOB_NOT_FOUND JOB_NOT_RUNNING JSON_OBJECT_REQUIRED MODEL_PROJECT
+ORGANIZATION_MISMATCH PROFILE_NOT_FOUND PROFILE_VERSION_CONFLICT PROJECT_MISMATCH REPORT_NOT_AVAILABLE
+REPORT_REQUIRES_CHANGES RETURN_TARGET_MISMATCH REVIEWER_MUST_DIFFER_FROM_AUTHOR
+REVIEW_REQUIRES_DECISION_AND_REASON SCOPE_MISMATCH SELECT_SHORTER_PERIOD SOURCE_MISMATCH
+STALE_DOCUMENT_LINKS STALE_ISSUE STALE_JOB STALE_JOB_REVISION STALE_PDF_REVIEW STALE_PROFILE
+STORED_INPUT_MISMATCH STREAM_MISMATCH TEMPLATE_NOT_FOUND TEMPLATE_VERSION_CONFLICT
+UNDO_CANCEL_UNSUPPORTED UNKNOWN_TEMPLATE_KIND UNSUPPORTED_STRUCTURE UNSUPPORTED_TEMPLATE_SCHEMA
+WORKER_ACTIVE WORKER_LOCK_UNAVAILABLE WORKSHEET_MISMATCH WORKSPACE_MISMATCH
+""".split())
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "EDWall-Audit"
     sys_version = ""
@@ -404,7 +447,10 @@ class Handler(BaseHTTPRequestHandler):
         lengths = self.headers.get_all("Content-Length", ["0"])
         if len(lengths) != 1 or self.headers.get("Transfer-Encoding"):
             raise Refused(400, "INVALID_BODY_SIZE")
-        size = int(lengths[0])
+        length = lengths[0]
+        if len(length) > 9 or not length.isascii() or not length.isdecimal():
+            raise Refused(400, "INVALID_BODY_SIZE")
+        size = int(length)
         if not size and optional:
             return b""
         limit = 128 * 1024 * 1024 if re.fullmatch("/api/pdf-inbox/[a-f0-9]{64}", self.path) else MAX_BODY
@@ -539,6 +585,15 @@ class Handler(BaseHTTPRequestHandler):
             inbox = getattr(workspace, "pdf_inbox", None)
             if route == "/api/pdf-inbox" and not post:
                 return self.reply(dict(enabled=False) if not inbox else dict(enabled=True, **inbox.listing()))
+            progress = re.fullmatch(r"/api/pdf-inbox/([a-f0-9]{64})/progress/([a-f0-9]{32})", route)
+            if progress and inbox and not post:
+                key, ticket = progress.groups()
+                result = inbox.reviews.status(key, account["view"], ticket)
+                if result is None:
+                    raise Refused(404, "NOT_FOUND")
+                if "error" in result:
+                    raise Refused(409 if result["error"] == "STALE_PDF_REVIEW" else 400, result["error"])
+                return self.reply(result, 202 if "ticket" in result else 200)
             part = re.fullmatch("/api/pdf-inbox/([a-f0-9]{64})(?:/(file|report|handover|links))?", route)
             if not part or inbox is None:
                 raise Refused(404,"NOT_FOUND")
@@ -549,7 +604,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send(200, value, "application/pdf", Content_Disposition="attachment")
                 return self.reply(value)
             if post and not kind:
-                return self.reply(inbox.save(ident,self.payload(),account))
+                result = inbox.save(ident, self.payload(), account,
+                                    asynchronous=self.headers.get("Prefer") == "respond-async",
+                                    authorize=lambda: workspace.identity(token, account["role"]))
+                return self.reply(result, 202 if "ticket" in result else 200)
             raise Refused(404,"NOT_FOUND")
         if route == "/api/document-links":
             return self.reply(document_links.access(workspace, account, self.payload() if post else None))
@@ -906,8 +964,10 @@ class Handler(BaseHTTPRequestHandler):
         except ModuleNotFoundError:
             self.reply({"error": "REQUEST_FAILED"}, 500)
         except (ValueError, TypeError, KeyError, RecursionError) as exc:
-            message = str(exc)
-            if self.path.startswith("/api/e16") and not re.fullmatch(r"E(?:04|16)_[A-Z_]+", message):
+            message = getattr(exc, "code", str(exc)) if isinstance(exc, ValueError) else ""
+            if not isinstance(message, str) or message not in PUBLIC_INPUT_ERRORS:
+                message = "INVALID_REQUEST"
+            if self.path.startswith("/api/e16") and not message.startswith(("E04_", "E16_")):
                 # Contract exceptions include locators and lower-level diagnostic
                 # text. The review screen only needs a stable failure category.
                 message = (getattr(exc, "code", "") if getattr(exc, "code", "") in

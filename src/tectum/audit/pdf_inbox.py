@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import document_links
 from .server import now
+from .pdf_tasks import ReviewTasks
 
 ASSETS = Path(__file__).with_name("web_assets")
 LIMIT = 128 * 1024 * 1024
@@ -115,7 +116,7 @@ PROCESS_SCRIPT = b"""
      if(!line.includes(x.line)||!line.includes(cfg.number)||!line.includes(x.date))throw Error("ADDRESS_MISMATCH");
      x.page=item.page;x.offset=item.offset;x.box=item.bounds;
      if(x.errors.length){
-       const note=[cfg.number+"@"+cfg.revision,x.line,x.recipient,x.source,x.errors.join(", "),"Standard "+x.revision].join(" / ");
+       const note=[cfg.number+"@"+cfg.revision,x.line,x.recipient,x.source,x.errors.map(code=>controlError(code,cfg.language!=="en")).join(", "),"Standard "+x.revision].join(" / ");
        report=api.review(report,0,i,{author:cfg.actor,action:"reject",suggestion:"",at:new Date().toISOString(),note});
      }
    }
@@ -189,7 +190,7 @@ def analyze(executable, pdf, rules, options, stop, *, documents=None):
     prefix = "/" + token + "/"
     complete = threading.Event()
     response = []
-    assets = ["document-register.js", "pdf-reader.js", "offline-ocr.js", "pdf-review.js"]
+    assets = ["control_terms.js", "document-register.js", "pdf-reader.js", "ocr-loader.js", "pdf-review.js"]
     page = ('<!doctype html><meta charset="utf-8"><title>Local processing</title>' +
             "".join(f'<script src="{key}"></script>' for key in [*assets, "process.js"])).encode()
     files = {"file": pdf, "rules": rules, "options": json.dumps(options).encode(), "": page, "process.js": PROCESS_SCRIPT}
@@ -211,9 +212,9 @@ def analyze(executable, pdf, rules, options, stop, *, documents=None):
 
         def do_GET(self):
             path = self.path[len(prefix):]
-            if not self.authorized() or (path not in files and path not in assets):
+            if not self.authorized() or (path not in files and path not in assets and path != "offline-ocr.js"):
                 return self.send_error(404)
-            data = (ASSETS / path).read_bytes() if path in assets else files[path]
+            data = (ASSETS / path).read_bytes() if path == "offline-ocr.js" or path in assets else files[path]
             self.send_response(200)
             self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
                              "worker-src blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
@@ -321,6 +322,7 @@ class Inbox:
         self.problem = False
         self.delivery_problem = False
         self.delivery_lock = threading.Lock()
+        self.reviews = ReviewTasks()
         self.next = None
         with self.ws.store.db(write=True) as db:
             db.execute("""CREATE TABLE IF NOT EXISTS pdf_inspection(
@@ -338,6 +340,7 @@ class Inbox:
     def close(self):
         self.stop.set()
         self.thread.join(timeout=32)
+        self.reviews.close()
 
     def deliver(self):
         """Replay undelivered approvals after an interruption without editing a prior file."""
@@ -546,11 +549,24 @@ class Inbox:
             return result
 
 
-    def save(self, key, body, account):
+    def save(self, key, body, account, *, asynchronous=False, authorize=None):
+        check(isinstance(body, dict) and type(body.get("version")) is int)
+        if asynchronous:
+            # Fail stale requests before allocating a worker or starting a browser.
+            with self.ws.store.db() as db:
+                row = db.execute("SELECT version,state FROM pdf_inspection WHERE id=?", (key,)).fetchone()
+            if not row or row[0] != body["version"] or row[1] != "working":
+                raise ValueError("STALE_PDF_REVIEW")
+            return self.reviews.start(key, account["view"], lambda: self._save(key, body, account, authorize))
+        with self.reviews.writing(key):
+            return self._save(key, body, account, authorize)
+
+    def _save(self, key, body, account, authorize):
         # Compare the server's original recognition and every recorded decision.
         # A stale browser may neither replace a review nor modify a checked issue.
         record = self.get(key,"report")
-        check(type(body.get("version")) is int and record["version"] == body["version"])
+        if record["version"] != body["version"]:
+            raise ValueError("STALE_PDF_REVIEW")
         if "predecessor" in body or "predecessor" in record:
             check(body.get("predecessor")==record.get("predecessor"))
             body={k:v for k,v in body.items() if k!="predecessor"}
@@ -619,6 +635,8 @@ class Inbox:
             # from a registry submitted in the request.
             built=analyze(self.engine,b"",b"",{"review":nxt},self.stop)
             links,clean=built["links"],built["clean"]
+        if authorize:
+            authorize()
         with self.ws.store.db(write=True) as db:
             if links:
                 active=self.prior(db,key,doc)
@@ -629,7 +647,8 @@ class Inbox:
                 modified=?,by_user=?,links=?,handover=? WHERE id=? AND version=? AND state='working'""",
                 (serialize(nxt),state,now(),account["name"],serialize(links) if links else None,
                  serialize(clean) if clean else None,key,body["version"]))
-            check(updated.rowcount==1)
+            if updated.rowcount != 1:
+                raise ValueError("STALE_PDF_REVIEW")
             if links:
                 previous={e["id"]:e for e in (json.loads(r[0]) for r in db.execute("SELECT body FROM document_link_event"))}
                 check(len(set(previous).union(e["id"] for e in links["events"]))<=150000)

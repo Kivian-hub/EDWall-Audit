@@ -12,10 +12,48 @@ import time
 
 from .assignments import ALL_ROLES, require
 from .web import Workspace
+from .local_window import window, words
+
+ROLES = (
+    ("Designer", "Проектировщик"),
+    ("Standards reviewer", "Нормоконтролёр"),
+    ("Information management specialist", "Эксперт по управлению данными"),
+    ("3D specialist", "Эксперт по 3D"),
+    ("Information manager", "Менеджер по управлению данными"),
+    ("Lead engineer", "Ведущий инженер"),
+    ("Reference data administrator", "Администратор справочников"),
+    ("Project manager", "Руководитель проекта"),
+    ("Procurement specialist", "Специалист по закупкам"),
+    ("Equipment supplier", "Поставщик оборудования"),
+    ("Design contractor", "Проектный подрядчик"),
+    ("Construction specialist", "Специалист строительства"),
+    ("Handover coordinator", "Координатор передачи"),
+    ("Customer representative", "Представитель заказчика"),
+    ("Asset owner", "Владелец активов"),
+    ("Contract manager", "Менеджер договоров"),
+    ("System administrator", "Системный администратор"),
+    ("Warehouse and logistics", "Склад и логистика"),
+    ("Construction contractor", "Подрядчик по строительно-монтажным работам"),
+    ("Construction inspector", "Строительный контроль"),
+    ("Design supervisor", "Авторский надзор"),
+    ("Commissioning lead", "Руководитель пусконаладочных работ"),
+    ("Document controller", "Специалист по документообороту"),
+    ("Technical client", "Технический заказчик"),
+)
+ROLE_CODE = {label.casefold(): role for role, pair in zip(ALL_ROLES, ROLES, strict=True) for label in pair}
+
+
+def _entry(line):
+    parts = line.split()
+    if len(parts) < 3:
+        return parts
+    name = " ".join(parts[1:-1])
+    return [parts[0], ROLE_CODE.get(name.casefold(), name), parts[-1]]
+
 
 
 def enrol(workspace, text):
-    rows = [line.split() for line in text.splitlines() if line.strip()]
+    rows = [_entry(line) for line in text.splitlines() if line.strip()]
     require(0 < len(rows) <= 300 and all(len(row) == 3 for row in rows))
     require(len({row[0] for row in rows}) == len(rows))
     for name, role, employee in rows:
@@ -52,17 +90,13 @@ class Setup(BaseHTTPRequestHandler):
     def valid(self):
         return self.path == "/" and self.headers.get_all("Host")==[self.server.host] and time.monotonic()<self.server.expires
 
-    def page(self, html):
-        raw = ("""<!doctype html><html lang="en"><meta charset="utf-8"><title>EDWall Audit</title>
-<style>body{font:17px/1.5 "Segoe UI",sans-serif;max-width:48rem;margin:4vh auto;padding:1rem}
-input,button,textarea{font:inherit;padding:.6em}textarea{width:95%}button{background:#155e55;color:white}
-th,td{padding:.5em;border-bottom:1px solid #abb3ba}td{font-family:monospace}</style><main>
-<h1>EDWall Audit · """ + self.server.project + "</h1>" + html + "</main></html>").encode()
-        self.send_response(200)
+    def page(self, html, status=200):
+        body = "<main><h1>EDWall Audit · " + self.server.project + "</h1>" + html + "</main>"
+        raw, policy = window("Audit", body, "#955900", "#fbbf24")
+        self.send_response(status)
         for key, value in [("Content-Type","text/html; charset=utf-8"),("Content-Length",str(len(raw))),
                             ("Cache-Control","no-store"),("Referrer-Policy","same-origin"),
-                            ("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; "
-                             "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")]:
+                            ("Content-Security-Policy", policy)]:
             self.send_header(key, value)
         self.end_headers()
         self.wfile.write(raw)
@@ -70,15 +104,16 @@ th,td{padding:.5em;border-bottom:1px solid #abb3ba}td{font-family:monospace}</st
     def do_GET(self):
         if not self.valid():
             return self.send_error(403)
-        self.page("""<p>Local training accounts only. R05 approves and R17 applies each assignment.</p>
-<p>Учебные профили. Назначения отдельно согласует R05 и применяет R17.</p>
-<form method="post" autocomplete="off"><label>Setup code · Код из окна установки
+        names = "".join(f"<li>{words(*pair)}</li>" for pair in ROLES)
+        self.page(f"""<p>{words("Local training profiles. The information manager approves each assignment and the system administrator applies it.", "Учебные профили. Менеджер по управлению данными согласует каждое назначение, системный администратор применяет его.")}</p>
+<form method="post" autocomplete="off"><label>{words("Setup code", "Код из окна установки")}
 <input type="password" name="code" required></label>
-<p>Use one employee ID for all functions of the same person.<br>
-Для всех функций одного сотрудника указывайте один и тот же код сотрудника.</p>
-<label>Account, role, employee ID · Учётная запись, роль и код сотрудника через пробел
+<p>{words("Enter one account per line. Use the same employee number for all duties of one person.", "Укажите каждую учётную запись с новой строки. Для всех должностей одного человека используйте один номер сотрудника.")}</p>
+<details><summary>{words("Available roles", "Доступные должности")}</summary><ul>{names}</ul></details>
+<label>{words("Account, role and employee number separated by spaces", "Учётная запись, должность и номер сотрудника через пробел")}
+<small>{words("Example", "Пример")} · {self.server.project}-Petrov {words(*ROLES[0])} 104</small>
 <textarea name="people" rows="10" required></textarea></label>
-<button>Create accounts · Создать профили</button></form>""")
+<button>{words("Create accounts","Создать профили")}</button></form>""")
 
     def do_POST(self):
         if not self.valid() or self.headers.get_all("Origin") != ["http://"+self.server.host]:
@@ -91,10 +126,11 @@ th,td{padding:.5em;border-bottom:1px solid #abb3ba}td{font-family:monospace}</st
                     and secrets.compare_digest(data["code"][0].encode(), self.server.code.encode()))
             logins = install(self.server.target, self.server.project, self.server.scope, data["people"][0])
         except (ValueError, PermissionError, FileExistsError):
-            return self.send_error(403, "Check setup code, project and roster")
+            return self.page("<p role=alert>" + words("Check the setup code, project and employee list.",
+                                                         "Проверьте код установки, проект и список сотрудников.") + "</p>", 403)
         self.server.done = True
-        self.page("""<p>Passwords are shown once. Hand each participant only their own password.
-Пароли показаны один раз. Передайте каждому только его пароль.</p><table>""" +
+        self.page("<p>" + words("Passwords are shown once. Hand each participant only their own password.",
+                                "Пароли показаны один раз. Передайте каждому только его пароль.") + "</p><table>" +
                   "".join(f"<tr><th>{a}</th><td>{p}</td></tr>" for a,p in logins.items()) + "</table>")
 
 

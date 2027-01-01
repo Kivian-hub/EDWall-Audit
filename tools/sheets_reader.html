@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-interface="atlas" data-theme="auto">
+<html lang="en" data-interface="studio" data-theme="auto">
 <head>
 <meta charset="utf-8">
 <title>EDWall · Sheets Portable</title>
@@ -7,13 +7,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <style>
 :root{--bg:#fbfbf7;--fg:#142c38;--muted:#49616b;--surface:#ffffff;--border:#88a1a8;--accent:#15535a;--accent-fg:#ffffff;--code-bg:#eef4f2}
-[data-interface="eims"]{--bg:#f4f7fb;--surface:#ffffff;--border:#a8bbd0;--accent:#2255a4;--code-bg:#eaf0f8}
 @media(prefers-color-scheme:dark){
   [data-theme="auto"]{--bg:#14232b;--fg:#e5eff0;--muted:#9cbdc2;--surface:#1a2d36;--border:#44616b;--accent:#9fd9d7;--accent-fg:#14232b;--code-bg:#102027}
-  [data-theme="auto"][data-interface="eims"]{--bg:#161b24;--fg:#e6edf7;--muted:#9eb0c7;--surface:#1e2633;--border:#415066;--accent:#8ab4f8;--accent-fg:#101926;--code-bg:#131820}
 }
 [data-theme="dark"]{--bg:#14232b;--fg:#e5eff0;--muted:#9cbdc2;--surface:#1a2d36;--border:#44616b;--accent:#9fd9d7;--accent-fg:#14232b;--code-bg:#102027}
-[data-theme="dark"][data-interface="eims"]{--bg:#161b24;--fg:#e6edf7;--muted:#9eb0c7;--surface:#1e2633;--border:#415066;--accent:#8ab4f8;--accent-fg:#101926;--code-bg:#131820}
 *{box-sizing:border-box}
 body{font-family:system-ui,sans-serif;margin:0;background:var(--bg);color:var(--fg);line-height:1.5}
 main{max-width:780px;margin:24px auto;padding:0 16px}
@@ -30,6 +27,34 @@ label input,label select{display:block;width:100%;margin-top:4px;font-weight:400
 .controls label{display:inline-flex;align-items:center;gap:4px;margin:0;font-weight:400}
 .controls label select{display:inline-block;width:auto;margin:0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--code-bg);padding:12px;border-radius:6px;border:1px solid var(--border)}
+
+header,.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
+header{justify-content:space-between}
+.controls label{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;font-weight:400;margin:0}
+select,input,button{max-width:100%;min-width:0;font:inherit}
+:root[data-theme="dark"]{color-scheme:dark}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"]{color-scheme:dark}}
+[data-interface="studio"] main{max-width:76rem}
+[data-interface="studio"] h1{font:650 clamp(1.45rem,3vw,2.1rem)/1.2 system-ui;margin:1rem 0}
+[data-interface="studio"] :is(.panel,section){background:var(--surface);border:1px solid var(--border);padding:1rem;border-radius:.75rem}
+[data-interface="studio"] #sheet-result:not(:empty){border-left:4px solid var(--accent);background:var(--code-bg);padding:.9rem;line-height:1.7;font:inherit;overflow-wrap:anywhere}
+[data-interface="studio"] #sheet-navigate{background:var(--accent);color:var(--accent-fg);border-radius:.5rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+[data-density="compact"] :is(input,button,select){min-height:1.9rem;padding-block:.18rem}
+[data-density="compact"] main :is(.panel,section){margin-block:.55rem;padding:.6rem}
+@media(min-width:60rem){
+  [data-interface="studio"] .register{display:grid;grid-template-columns:2fr 3fr;gap:1rem}
+  [data-interface="studio"] .register section{margin:.25rem 0;min-width:0}
+  [data-interface="studio"] .panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:.6rem 1.5rem;align-items:start}
+  [data-interface="studio"] .panel #sheet-result{grid-column:2;grid-row:1/4;margin:0;min-width:0}
+}
+@page{size:A4;margin:14mm}
+@media print{
+  :root,body,main,main *{color-scheme:light!important;background:white!important;color:black!important;box-shadow:none!important}
+  .controls,button,input,details,label{display:none!important}
+  main :is(.register,.panel){display:block!important}
+  #sheet-result{white-space:pre-wrap;overflow-wrap:anywhere}
+}
 </style>
 </head>
 <body>
@@ -37,17 +62,17 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--code-bg);paddin
 <header>
   <strong id="brand">EDWall · Audit</strong>
   <div class="controls">
-    <label><span id="ui-label">Interface</span>
-      <select id="interface-select"><option value="atlas">Atlas</option><option value="eims">EIMS</option></select>
-    </label>
     <label><span id="theme-label">Theme</span>
       <select id="theme-select"><option value="auto" id="opt-auto">Auto</option><option value="light" id="opt-light">Light</option><option value="dark" id="opt-dark">Dark</option></select>
+    </label>
+    <label><span id="density-label">Spacing</span>
+      <select id="reader-density"><option value="regular">Regular</option><option value="compact">Compact</option></select>
     </label>
     <button type="button" id="lang-toggle">Русский</button>
   </div>
 </header>
-<h1 id="title">Sheet navigation (Portable)</h1>
-<p class="small" id="desc">Offline navigation from the historical empty O:P sheet to the current sheet. Load a JSON file with sheets rows and links, then navigate.</p>
+<h1 id="title">Sheet navigation</h1>
+<p class="small" id="desc">Choose an Audit download or a sheets bundle.</p>
 <div class="panel">
 <label for="sheet-data"><span id="data-label">Data JSON</span>
 <input id="sheet-data" type="file" accept=".json"></label>
@@ -222,7 +247,48 @@ window.EDWallAuditSheets = (function () {
 "use strict";
 (function () {
   var state = { sheetsRows: [], links: [], cases: {}, project: "", lastResult: null, lastError: "" };
-  var ru = false;
+
+// Keep these standalone readers independent of the server and external resources.
+const readerRoot = document.documentElement;
+const readerQuery = new URLSearchParams(location.search);
+const readerKey = "edwall.audit.reader.";
+function readerPreference(name) {
+    let saved;
+    try { saved = localStorage.getItem(readerKey + name); } catch {}
+    return readerQuery.get(name) || saved;
+}
+function rememberReader(name, value) {
+    try { localStorage.setItem(readerKey + name, value); } catch {}
+}
+function bindReader(id, key, attribute) {
+    const control = document.getElementById(id);
+    const value = readerPreference(key);
+    if (Array.from(control.options).some(option => option.value === value)) control.value = value;
+    readerRoot.dataset[attribute] = control.value;
+    control.addEventListener("change", () => {
+        readerRoot.dataset[attribute] = control.value;
+        rememberReader(key, control.value);
+    });
+}
+bindReader("theme-select", "theme", "theme");
+bindReader("reader-density", "density", "density");
+function readerLabels(tr) {
+    document.getElementById("theme-label").textContent = tr("Theme", "Тема");
+    document.getElementById("opt-auto").textContent = tr("System", "Системная");
+    document.getElementById("opt-light").textContent = tr("Light", "Светлая");
+    document.getElementById("opt-dark").textContent = tr("Dark", "Тёмная");
+    document.getElementById("density-label").textContent = tr("Spacing", "Плотность");
+    const options = document.getElementById("reader-density").options;
+    options[0].text = tr("Regular", "Обычная");
+    options[1].text = tr("Compact", "Компактная");
+}
+document.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.code === "KeyK" && !event.altKey) {
+        event.preventDefault();
+        document.getElementById("sheet-row").focus();
+    }
+});
+  var ru = readerPreference("lang") === "ru";
   var resultEl = document.getElementById("sheet-result");
   var rowSel = document.getElementById("sheet-row");
   var tr = function (en, r) { return ru ? r : en; };
@@ -240,23 +306,25 @@ window.EDWallAuditSheets = (function () {
         " → " + tr("Current", "Текущий") + ": " + tr("page", "стр.") + " " + r.current.page +
         " · " + tr("revision", "ред.") + " " + r.current.revision +
         "; " + tr("moved", "смена листа") + ": " + (r.moved ? tr("yes", "да") : tr("no", "нет")) +
-        ".\n" + JSON.stringify(r, null, 2);
+        ".\n" + r.row + " · " + r.tag + " · " + r.original.document + "\n" +
+        tr("Original file", "Исходный файл") + " · " + (r.original.file || r.original.document) + " · SHA-256 " + r.original.sha256 + "\n" +
+        tr("Current file", "Текущий файл") + " · " + r.current.file + " · SHA-256 " + r.current.sha256 + "\n" +
+        tr("Source", "Источник") + " · " + r.source + " · " + tr("page", "стр.") + " " + r.sourcePage +
+        " · " + tr("revision", "ред.") + " " + r.sourceRevision + " · SHA-256 " + r.sourceSha256 + "\n" +
+        tr("The O:P cells are blank in both versions.", "В обеих версиях ячейки O:P пусты.");
       return;
     }
     var ids = Object.keys(state.cases);
     resultEl.textContent = ids.length
-      ? tr("Loaded ", "Загружено ") + (state.project || tr("data", "данные")) + ": " + ids.join(", ") +
+      ? tr("Loaded ", "Загружено ") + (state.project || tr("data", "данные")) + ": " + tr("rows", "строк") + " · " + ids.length +
         ". " + tr("Select a row and press Navigate.", "Выберите строку и нажмите «Перейти».")
       : tr("No data loaded.", "Данные не загружены.");
   }
   function applyLang() {
     document.documentElement.lang = ru ? "ru" : "en";
-    document.getElementById("ui-label").textContent = tr("Interface", "Интерфейс");
-    document.getElementById("theme-label").textContent = tr("Theme", "Тема");
-    document.getElementById("opt-auto").textContent = tr("Auto", "Система");
-    document.getElementById("opt-light").textContent = tr("Light", "Светлая");
-    document.getElementById("opt-dark").textContent = tr("Dark", "Тёмная");
-    document.getElementById("title").textContent = tr("Sheet navigation (Portable)", "Навигация по листам (Portable)");
+    readerLabels(tr);
+    document.getElementById("title").textContent = tr("Sheet navigation", "Навигация по листам");
+    document.title = "EDWall · " + document.getElementById("title").textContent;
     document.getElementById("desc").textContent = tr(
       "Choose an Audit download or a sheets bundle. Only a bundle with workbook data can verify the blank O:P cells.",
       "Выберите выгрузку Audit или комплект листов. Проверить пустые ячейки O:P можно только по данным книги."
@@ -305,7 +373,7 @@ window.EDWallAuditSheets = (function () {
   });
   document.getElementById("sheet-navigate").addEventListener("click", function () {
     var rowId = rowSel.value.trim();
-    if (!rowId || !state.cases[rowId]) {
+    if (!rowId || !Object.hasOwn(state.cases, rowId)) {
       state.lastResult = null;
       state.lastError = tr("Load data and select a row first.", "Сначала загрузите данные и выберите строку.");
       renderStatus();
@@ -319,17 +387,12 @@ window.EDWallAuditSheets = (function () {
       state.lastError = "";
     } catch (err) {
       state.lastResult = null;
-      state.lastError = err.message;
+      state.lastError = tr("Check that the sheet, revision and source match and that the O:P cells are empty.",
+          "Проверьте совпадение листа, редакции и источника. Ячейки O:P должны быть пустыми.");
     }
     renderStatus();
   });
-  document.getElementById("lang-toggle").addEventListener("click", function () { ru = !ru; applyLang(); });
-  document.getElementById("interface-select").addEventListener("change", function (e) {
-    document.documentElement.dataset.interface = e.target.value;
-  });
-  document.getElementById("theme-select").addEventListener("change", function (e) {
-    document.documentElement.dataset.theme = e.target.value;
-  });
+  document.getElementById("lang-toggle").addEventListener("click", function () { ru = !ru; rememberReader("lang", ru ? "ru" : "en"); applyLang(); });
   applyLang();
 })();
 </script>

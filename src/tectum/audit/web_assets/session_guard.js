@@ -38,6 +38,7 @@ function auditIdentity(user, role) {
     const project = /^[a-f0-9]{32}$/i.test(user.project)
         ? (ru ? "Проект " : "Project ") + user.project.slice(0, 8) : user.project;
     const scope = user.scope === "commissioning" ? (ru ? "Пусконаладка" : "Commissioning") : user.scope;
+    if (typeof employeeTitle === "function" && /^R\d{2}$/.test(role)) return [project,scope,user.name,employeeTitle(role)].join(" · ");
     const title = ru ? role : role.slice(0, 1).toUpperCase() + role.slice(1);
     return [project, scope, user.name, title].join(" · ");
 }

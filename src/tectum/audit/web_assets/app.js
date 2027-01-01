@@ -97,6 +97,7 @@ const errorDescriptions = {
         E16_INVALID_ENVELOPE: "Check the requirements and observation files.",
         E16_INVALID_REVIEW: "Check the selection and the reason for the decision.",
         ACCESS_DENIED: "You do not have permission for this action",
+        LOGIN_PAUSED: "Too many sign-in attempts. Try again in a minute.",
         INVALID_LOGIN: "Invalid account name or password",
         SIGN_IN_REQUIRED: "Sign in to continue",
         MODEL_PROJECT: "Select the same project as the 3D model. Check the project on every row.",
@@ -119,6 +120,7 @@ const errorDescriptions = {
         E16_INVALID_ENVELOPE: "Некорректная структура требований или наблюдений",
         E16_INVALID_REVIEW: "Проверьте данные согласования.",
         ACCESS_DENIED: "Недостаточно прав для этого действия",
+        LOGIN_PAUSED: "Слишком много попыток входа. Повторите через минуту.",
         INVALID_LOGIN: "Неверное имя учётной записи или пароль",
         SIGN_IN_REQUIRED: "Войдите в систему для продолжения",
         MODEL_PROJECT: "Выберите проект модели 3D. Проверьте, что во всех строках указан один и тот же проект.",
@@ -582,6 +584,7 @@ byId("search-form").onsubmit = action(async () => {
 byId("language").onchange = () => {
     const lang = byId("language").value === "ru" ? "ru" : "en";
     writePref("auditLanguage", lang);
+    updateLaunchOption("lang",lang);
     applyLanguage();
 };
 async function awaitSession() {
@@ -601,7 +604,6 @@ initExchange();
 const deepLink = new URLSearchParams(location.search);
 bindAppearance();
 const linkedLang = deepLink.get("lang");
-if (linkedLang === "en" || linkedLang === "ru") writePref("auditLanguage", linkedLang);
 const savedLang = readPref("auditLanguage");
 byId("language").value = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang

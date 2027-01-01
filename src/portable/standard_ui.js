@@ -175,8 +175,17 @@ function initializeStandardReview() {
         $("notice").textContent = t(noticeKey);
         $("notice").dataset.error = String(error);
     };
+    function closeOrigin() {
+        returnTo?.closest("tr")?.removeAttribute("data-active");
+        $("origin").hidden=true;
+        $("diff").replaceChildren();
+        $("original").replaceChildren();
+        $("location").textContent=$("comment").value=$("document").value="";
+        current=returnTo=null;
+    }
     function invalidate() {
-        report = current = null;
+        closeOrigin();
+        report = null;
         documents.refresh();
         $("origin").hidden = $("report").hidden = $("review").hidden = true;
         $("feedback").textContent = $("comment").value = $("reason").value = "";
@@ -378,24 +387,60 @@ function initializeStandardReview() {
             display("docTip");drawReport();$("summary").scrollIntoView({block:"nearest"});
         } catch(e) {display(e.message,true);}
     }
-    function openRow(item,button) {
-        current=item;returnTo=button;
-        $("proof").hidden=item.status!=="evidence";
-        $("document").value=$("doc-revision").value=$("doc-status").textContent="";
-        const source=(item.linked?related:table).rows.find(row=>row.index===item.row);
-        $("origin").hidden=false;
-        $("location").textContent=[item.source,item.sheet,item.cell,item.column||t("columnMissing"),t(item.status),item.requirement].filter(Boolean).join(" · ");
+    const studio = () => document.documentElement.dataset.interface === "studio";
+    function sourceRow(data, location) {
+        const source=data.rows.find(row=>row.index===location.row);
         $("original").replaceChildren();
         for (const [k,cell] of source.cells) {
             const dt=el("dt",k),dd=el("dd",cell.value??"—");
-            if (k===item.column) dt.className=dd.className="selected";
+            if (k===location.column) dt.className=dd.className="selected";
             $("original").append(dt,dd);
         }
-        $("comment").value="";$("origin").focus();
+    }
+    function openRow(item,button) {
+        if (!button.isConnected || byId("standard-page").hidden) return;
+        closeOrigin();
+        current=item;returnTo=button;
+        button.closest("tr").dataset.active="true";
+        $("proof").hidden=item.status!=="evidence";
+        $("doc-revision").value=$("doc-status").textContent="";
+        $("origin").hidden=false;
+        $("diff").hidden=!studio();
+        const data=item.linked?related:table;
+        const address=(file,place)=>[file.name,file.sheet,place.cell].filter(Boolean).join(" · ");
+        const original=[address(data,item),item.column||t("columnMissing"),t(item.status),item.requirement].filter(Boolean).join(" · ");
+        $("location").textContent=original;
+        sourceRow(data,item);
+        if (studio()) {
+            $("diff").append(el("strong",[item.tag,item.property,t(item.status)].join(" · ")));
+            const show=(file,place)=>{
+                const action=el("button",place.cell);
+                action.type="button";
+                action.onclick=()=>{
+                    if (current!==item || !action.isConnected) return;
+                    sourceRow(file,place);
+                    $("location").textContent=address(file,place);
+                    $("original").scrollIntoView({block:"nearest"});
+                };
+                return action;
+            };
+            const rule={label:t("rule"),value:item.expected,address:[pub.file,pub.meta.revision].join(" · ")};
+            studioPair($("diff"),[
+                {label:t("value"),value:[item.value || "—",item.unit].filter(Boolean).join(" "),
+                 address:address(data,item),action:show(data,item)},
+                item.reference ? {label:t("equipmentRef"), value:item.expected,address:address(table,item.reference),
+                    action:show(table,item.reference)} : item.linked ? {label:t("equipmentRef"),value:t(item.status),address:table.name} : rule
+            ]);
+        }
+        $("origin").focus();
     }
     function drawTable() {
         if(!report)return;
-        $("origin").hidden=true;current=null;
+        closeOrigin();
+        $("context").hidden=!studio();
+        const {project,revision,stage,source,standard}=report.record;
+        $("context").textContent=[project,source,revision,stage,"Standard "+standard,t("localOnly")].join(" · ");
+        const headings=Array.from($("rows").closest("table").querySelectorAll("th"),th=>th.textContent);
         const mode=value("filter"),needle=value("search").toLowerCase();
         const items=report.results.filter(r=>(mode==="all"||(mode==="ok")===(r.status==="ok")) &&
             [r.tag,r.property,r.classId,r.value,r.cell,t(r.status)].some(v=>v.toLowerCase().includes(needle)));
@@ -409,7 +454,9 @@ function initializeStandardReview() {
             const button=el("button",r.linked?r.source+" · "+r.cell:r.cell);
             button.type="button";button.title=[r.source,r.sheet,r.cell].filter(Boolean).join(" · ");
             button.onclick=()=>openRow(r,button);
+            row.onclick=event=>{ if (studio() && !event.target.closest("button")) openRow(r,button); };
             const td=el("td");td.append(button);row.append(td);$("rows").append(row);
+            for (const cell of row.cells) cell.dataset.label=headings[cell.cellIndex];
         }
         $("prev").disabled=!page;$("next").disabled=start+perPage>=items.length;
         $("count").textContent=items.length?(start+1)+"–"+Math.min(items.length,start+perPage)+" / "+items.length:t("emptyResult");
@@ -543,7 +590,13 @@ function initializeStandardReview() {
     $("prev").onclick=()=>{page--;drawTable();};
     $("next").onclick=()=>{page++;drawTable();};
     $("filter").onchange=$("search").oninput=()=>{page=0;drawTable();};
-    $("close").onclick=()=>{$("origin").hidden=true;returnTo?.focus();current=null;};
+    $("close").onclick=()=>{const focus=returnTo;closeOrigin();focus?.focus();};
+    $("origin").addEventListener("keydown",event=>{
+        if (event.key==="Escape" && !event.isComposing) $("close").click();
+    });
+    byId("main-content").querySelector("nav").addEventListener("click",event=>{
+        if (event.target.closest("button[id^=workspace-]") && byId("standard-page").hidden) closeOrigin();
+    });
     $("tag-documents").onclick=()=>{ if(current) documents.show(current.tag); };
     $("comment-add").onclick=()=>{
         if(!current||!value("comment"))return $("comment").focus();

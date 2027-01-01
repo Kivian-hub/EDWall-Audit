@@ -45,7 +45,7 @@ function controlQueue() {
     const approver=choose(form,tr("Release owner","Ответственный за выпуск"),people,"R05");
     const delegate=choose(form,tr("Temporary review assignment for the author","Временная функция проверки у автора"),people,"R02",true);
     const rules=field(form,tr("Standard publication (ZIP)","Выдача Standard (ZIP)"),"file");rules.accept=".zip";
-    const policy=field(form,tr("Issued ranges (E02)","Выданные диапазоны (E02)"),"file");policy.accept=".json";
+    const policy=field(form,tr("Issued number ranges","Выданные диапазоны номеров"),"file");policy.accept=".json";
     const reason=field(form,tr("Purpose and scope","Цель и границы проверки"));
     form.append(namedNode("button",tr("Approve task","Согласовать задание")));
     form.onsubmit=action(async()=>finish(call("assign",{number:number.value.trim(),revision:revision.value.trim(),
@@ -100,20 +100,6 @@ function controlQueue() {
   return queue;
 }
 
-function controlError(code) {
-  const t=wfText, meaning={
-    MASK:t("Invalid designation format","Неверный формат обозначения"),
-    RANGE:t("Outside the allocated range","Номер вне выделенного диапазона"),
-    DUPLICATE:t("Duplicate designation","Повтор обозначения"),
-    RECIPIENT:t("Number assigned to another supplier","Номер выделен другому поставщику"),
-    PBS:t("Check breakdown structure","Проверьте структуру объекта"),
-    DN:t("Invalid nominal diameter","Недопустимый номинальный диаметр"),
-    code:t("Class code mismatch","Код класса не совпадает"),
-    unit:t("Unit mismatch","Единица измерения не совпадает"),
-    revision:t("Check effective edition","Проверьте версию на дату документа")};
-  return meaning[code]?meaning[code]+" ("+code+")":code;
-}
-
 function revisionActions(ref,fields) {
   const tr=wfText, host=namedNode("section",""), out=namedNode("div",""), status=namedNode("p","");
   status.setAttribute("role","status");
@@ -134,10 +120,10 @@ function revisionActions(ref,fields) {
       lines.reduce((n,r)=>n+r.errors.length,0),tr("Rows with findings","Строк с замечаниями"),lines.filter(r=>r.errors.length).length].join(" · ")));
     for(const r of lines){
       out.append(namedNode("p",[r.line,r.tag,r.recipient,tr("Sheet","Лист")+" "+r.page,
-        "DN "+(r.dn||"—"),r.unit,"Standard "+r.revision,r.errors.map(controlError).join(", ")||tr("OK","Верно"),
-        r.new?.length?tr("New","Новые")+" "+r.new.join(", "):"",
-        r.repeated?.length?tr("Repeated","Повторные")+" "+r.repeated.join(", "):"",
-        r.resolved?.length?tr("Resolved","Снято")+" "+r.resolved.map(controlError).join(", "):""].filter(Boolean).join(" · ")));
+        "DN "+(r.dn||"—"),r.unit,"Standard "+r.revision,r.errors.map(code=>controlError(code)).join(", ")||tr("OK","Верно"),
+        r.new?.length?tr("New","Новые")+" "+r.new.map(code=>controlError(code)).join(", "):"",
+        r.repeated?.length?tr("Repeated","Повторные")+" "+r.repeated.map(code=>controlError(code)).join(", "):"",
+        r.resolved?.length?tr("Resolved","Снято")+" "+r.resolved.map(code=>controlError(code)).join(", "):""].filter(Boolean).join(" · ")));
     }
   }
   let proof=null;

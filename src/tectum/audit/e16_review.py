@@ -229,7 +229,7 @@ class E16Register:
         intent = {"reviewer": reviewer, "approved": sorted(approved), "reason": reason.strip(), "outcome": outcome}
         with self.store.db(write=True) as db:
             author, raw, saved, _ = self._read(db, key)
-            if author == reviewer:
+            if author.strip().casefold() == reviewer.strip().casefold():
                 raise PermissionError("E16_SELF_REVIEW")
             if saved:
                 previous = json.loads(saved)
@@ -253,7 +253,8 @@ class E16Register:
                             or report["selected"] != sorted(approved)):
                         raise ValueError("E16_REQUIREMENTS_OPEN")
                     if (not permitted("reviewer", "confirm", reviewer, author)
-                            or any(r.get("author") == reviewer for r in report["checks"])):
+                            or any(str(r.get("author", "")).strip().casefold() == reviewer.strip().casefold()
+                                   for r in report["checks"])):
                         raise PermissionError("E16_SELF_REVIEW")
                     decision.update(author=author, policySha256=report["policySha256"])
                 archive, release = (export_package(record, decision, self.importer())

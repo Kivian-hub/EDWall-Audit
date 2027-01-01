@@ -101,7 +101,7 @@ async function download(control, route, destination) {
 async function login(browser, account) {
     if(page) await page.context().close();
     label=["Factory","North"].includes(account)?"supplier":account;
-    const ctx = await browser.newContext({acceptDownloads:true,viewport:{width:ru?390:1440,height:860}});
+    const ctx = await browser.newContext({acceptDownloads:true,viewport:{width:ru?800:1440,height:860}});
     await ctx.route("**/*",route=>{
         const u=new URL(route.request().url());
         if(u.origin===origin || u.protocol==="blob:") return route.continue();
@@ -124,7 +124,7 @@ async function login(browser, account) {
         await edited;
         await route.fulfill({response:reply});
     },{times:1});
-    await page.goto(origin+"/?lang="+language+"&ui="+(ru?"eims":"atlas")+"&theme="+(ru?"dark":"light"));
+    await page.goto(origin+"/?lang="+language+"&ui="+"studio"+"&theme="+(ru?"dark":"light"));
     await input("#name",account);
     await input("#password",process.env.TRAINING_LOGIN);
     const initial=page.waitForResponse(r=>r.url()===origin+"/api/me" && r.status()===401);

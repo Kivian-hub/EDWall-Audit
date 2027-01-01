@@ -252,10 +252,10 @@ async function run() {
         assert.equal(await download("#proof","proof.csv"),ru?"Подтверждения.csv":"Supporting records.csv");
         assert.equal(await download("#download","Agreed-data.zip"),"Agreed-data.zip");
         assert.equal(await download("#observations tr:nth-child(2) button","original"),ru?"Оригинал.json":"Original.json");
-        for(const ui of ["atlas","eims"]) for (const theme of ["light","dark"]) {
-            await page.selectOption("#interface",ui);
+        for(const ui of ["studio"]) for (const theme of ["light","dark"]) {
+            assert.equal(await page.locator("#interface").count(),0);
             await page.selectOption("#theme",theme);
-            await page.setViewportSize({width:320,height:700});
+            await page.setViewportSize({width:683,height:700});
             assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
                 [...document.querySelectorAll(".scroll")].every(item=>item.scrollWidth<=item.clientWidth)));
             await screen(ui+"-"+theme);

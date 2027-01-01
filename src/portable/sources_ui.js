@@ -145,6 +145,10 @@ function initializePortableSources() {
     });
     for (const page of ["standard", "sources", "reconciliation", "preview"]) {
         byId("workspace-" + page).onclick = () => {
+            if (page !== "reconciliation" && selected != null) {
+                selected = null;
+                draw();
+            }
             for (const item of ["standard", "sources", "reconciliation", "preview"]) {
                 byId(item + "-page").hidden = page !== item;
                 byId("workspace-" + item).setAttribute("aria-pressed", String(page === item));

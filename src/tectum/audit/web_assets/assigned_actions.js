@@ -73,7 +73,7 @@ function buildAccessPanel(onRefresh) {
       const area=obj?JSON.parse(obj.area):{};
       const label={pending:wfText("Pending","Ожидает"),active:wfText("Active","Действует"),revoked:wfText("Revoked","Отозвано")};
       row.append(namedNode("span", [g.subject,area.object_id,area.revision,label[g.state]||g.state,
-        g.id.slice(0,8),JSON.parse(g.actions).join(", ")].filter(Boolean).join(" · ")));
+        g.id.slice(0,8),JSON.parse(g.actions).map(assignmentTerms.operation).join(", ")].filter(Boolean).join(" · ")));
       if(g.instruction){
         const x=g.instruction;
         row.append(namedNode("p",[wfText("Instruction","Поручение"),x.owner,x.reason,x.at].join(" · ")));
@@ -159,38 +159,71 @@ function buildApproveForm(data, refreshGrants, out) {
   const form = document.createElement("form");
   form.className = "fields";
   form.dataset.wf = "approve-grant";
-  const subj = wfSelect((data.accounts || []).map((a) => [a.name, a.name + " (" + a.role + ")"]),
+  const subj = wfSelect((data.accounts || []).map((a) => [a.name, a.name + " (" + employeeTitle(a.role) + ")"]),
     wfText("Subject", "Участник"));
   const objs = (data.objects || []).map((o) => {
     let label = o.ref.slice(0, 8) + " · " + o.source;
     try {
       const ar = JSON.parse(o.area);
-      label = [ar.object_type, ar.object_id, ar.revision, o.ref.slice(0, 8)].filter(Boolean).join(" · ");
+      label = [assignmentTerms.value("object_type",ar.object_type), ar.object_id, ar.revision, o.ref.slice(0, 8)].filter(Boolean).join(" · ");
     } catch {}
     return [o.ref, label];
   });
   const refSel = wfSelect(objs, wfText("Object", "Объект"));
-  const fieldsIn = wfInput("", "id,status,revision,object_type", "text",
-    "id,status,revision,object_type,document,name,package,module,discipline,source");
-  const actionsIn = wfInput("", "card,history,submit", "text", "card,history");
+  const fieldsIn = document.createElement("fieldset"), actionsIn = document.createElement("fieldset");
+  function choices(host, title, items, selected, label) {
+    host.className="grant-options";
+    host.replaceChildren(namedNode("legend",title));
+    for (const value of items) {
+      const input=document.createElement("input");
+      input.type="checkbox";
+      input.value=value;
+      input.checked=selected.includes(value);
+      input.disabled=host===fieldsIn && value==="id";
+      host.append(wfField(label(value),input));
+    }
+  }
+  function refreshOptions() {
+    const profile=data.accounts.find(a=>a.name===subj.value);
+    const obj=data.objects.find(o=>o.ref===refSel.value);
+    const kind=obj && JSON.parse(obj.area).object_type;
+    const options=data.options;
+    const analytic=["analysis","service","obligation"].includes(kind);
+    const sheet=["sheet_register","sheet_row"].includes(kind);
+    const role=profile?.role;
+    const fields=analytic?["id","dataset"]:kind==="epc"?options.epcFields:
+        options.fields.filter(x=>(x!=="attachment"||!sheet) &&
+          (x!=="position"||kind==="submission"&&["R03","R05"].includes(role)));
+    const rights=analytic?["analyze","export","receive",...(role==="R05"?["publish"]:[])]:
+        kind==="epc"?options.epcRead:[
+          ...options.read.filter(x=>x!=="attachment"||!sheet),
+          ...(options.decisions[role]||[]),
+          ...(kind==="findings"?options.findings[role]||[]:[]),
+          ...(kind==="control_sheet"&&["R01","R02","R05"].includes(role)?["analyze"]:[])
+        ];
+    choices(fieldsIn,wfText("Fields","Поля"),fields,analytic?fields:["id","status","revision","object_type","document","name","package","module","discipline","source"],assignmentTerms.field);
+    choices(actionsIn,wfText("Actions","Действия"),new Set(rights),analytic?["analyze"]:["card","history"],assignmentTerms.operation);
+  }
+  subj.onchange=refSel.onchange=refreshOptions;
+  refreshOptions();
+  const selected=box=>Array.from(box.querySelectorAll("input:checked"),input=>input.value);
   const submit = namedNode("button", wfText("Approve assignment", "Одобрить назначение"));
   submit.type = "submit";
   submit.className = "primary";
   form.onsubmit = action(async () => {
-    const fields = fieldsIn.value.split(",").map((s) => s.trim()).filter(Boolean);
-    const actions = actionsIn.value.split(",").map((s) => s.trim()).filter(Boolean);
+    const fields = selected(fieldsIn);
+    const actions = selected(actionsIn);
     const res = await api("assignments", {
       action: "approve", subject: subj.value, ref: refSel.value, fields, actions,
     });
     out.dataset.json = JSON.stringify(res);
-    out.textContent = wfText("Approved (pending)", "Одобрено (ожидает R17)") + " · " + res.id;
+    out.textContent = wfText("Approved (pending)", "Одобрено, ожидает применения администратором") + " · " + res.id;
     await refreshGrants();
   });
   form.append(
     wfField(wfText("Subject", "Участник"), subj),
     wfField(wfText("Object", "Объект"), refSel),
-    wfField(wfText("Fields", "Поля"), fieldsIn),
-    wfField(wfText("Actions", "Действия"), actionsIn),
+    fieldsIn, actionsIn,
     submit,
   );
   return form;
@@ -402,10 +435,10 @@ function buildWorkflowActions(ref, fields, onRefresh) {
   const spec = maps[kind];
   if (!spec) return [];
   const [endpoint, items] = spec;
-  const actSel = wfSelect(items, wfText("Action", "Действие"));
-  const parentIn = wfInput("", wfText("Parent / Previous ref or event ID", "Предыдущий ref / ID события"));
-  const extraIn = wfInput("", wfText("Extra (previous / target / registry / submission)", "Дополнительно (previous / target / registry)"));
-  const reasonIn = wfInput("", wfText("Reason / JSON payload", "Основание / JSON-данные"));
+  const actSel = wfSelect(items.map(([key,title]) => [key, title === key ? assignmentTerms.operation(key,kind) : title]), wfText("Action", "Действие"));
+  const parentIn = wfInput("", wfText("Previous event number or reference", "Номер или ссылка на предыдущее событие"));
+  const extraIn = wfInput("", wfText("Reference to a related record", "Ссылка на связанную запись"));
+  const reasonIn = wfInput("", wfText("Reason or supporting data", "Основание или подтверждающие данные"));
   const syncBtn = namedNode("button", wfText("Fill latest event", "Подставить последнее событие"));
   syncBtn.type = "button";
   syncBtn.onclick = action(async () => {
@@ -441,7 +474,7 @@ function buildWorkflowActions(ref, fields, onRefresh) {
     } else {
       const ev = res.event || res;
       out.dataset.json = JSON.stringify(res.rows ? res : ev);
-      out.textContent = [wfText("Recorded", "Сохранено"), ev.action || actSel.value, ev.status || "", ev.id || ""].filter(Boolean).join(" · ");
+      out.textContent = [wfText("Recorded", "Сохранено"), assignmentTerms.operation(ev.action || actSel.value, kind), assignmentTerms.value("status",ev.status) || "", ev.id || ""].filter(Boolean).join(" · ");
     }
   });
   form.append(

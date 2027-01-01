@@ -73,9 +73,11 @@ def login(web, name):
     return web["workspace"].login({"name": name, "password": PASSWORD})
 
 
-def call(web, method, path, token=None, body=None):
+def call(web, method, path, token=None, body=None, *, background=False):
     connection = http.client.HTTPConnection("127.0.0.1", web["server"].server_port, timeout=10)
     headers = {}
+    if background:
+        headers["Prefer"] = "respond-async"
     if token:
         headers["Cookie"] = "audit_session=" + token
     data = None
@@ -266,7 +268,7 @@ def test_preview_ui_assets_are_routed_and_api_still_requires_auth(web):
     assert ".preview-summary" in style
     for route in ("/", "/preview", "/preview.html", "/e16"):
         status, content_type, html = raw_get(route + "?lang=ru&theme=dark&ui=eims")
-        assert 'id="interface"' in html and 'id="theme"' in html
+        assert 'id="interface"' not in html and 'data-interface="studio"' in html and 'id="theme"' in html
         assert '/appearance.css' in html and '/appearance.js' in html
         assert status == 200 and content_type.startswith("text/html")
     assert raw_get("/api/me?lang=ru&theme=dark")[0] == 401
@@ -428,7 +430,7 @@ def test_pdf_inbox_keeps_revisions_and_rejects_changed_machine_results(web, monk
     meta = record["report"]["documents"][0]["inspection"]
     meta["comment"] = "Blank page"
     assert call(web, "POST", path, engineer, record)[0] == 200
-    assert call(web, "POST", path, engineer, record)[0] == 400
+    assert call(web, "POST", path, engineer, record)[0] == 409
     record["version"] = 2
     meta["rules"] = ["unapproved"]
     assert call(web, "POST", path, engineer, record)[0] == 400
@@ -438,4 +440,32 @@ def test_pdf_inbox_keeps_revisions_and_rejects_changed_machine_results(web, monk
     queue.scan()
     assert queue.get(key,"file") == b"First"
     assert len(queue.listing()["items"]) == 2
+    assert not list(queue.outbox.iterdir())
+
+    started, release = threading.Event(), threading.Event()
+
+    def final_review(*args):
+        started.set()
+        assert release.wait(5)
+        return {"links": {}, "clean": {}}
+
+    monkeypatch.setattr(pdf_inbox, "analyze", final_review)
+    meta.update(seen=[1])
+    other = login(web, "author")
+    try:
+        status, receipt = call(web, "POST", path, engineer, record, background=True)
+        assert status == 202 and started.wait(2)
+        progress = path + "/progress/" + receipt["ticket"]
+        assert call(web, "GET", progress, engineer) == (202, receipt)
+        assert call(web, "GET", progress, other)[0] == 404
+        assert call(web, "POST", path, engineer, record, background=True)[0] == 409
+        assert call(web, "POST", path, engineer, record)[0] == 409
+        assert call(web, "POST", "/api/logout", engineer, {})[0] == 200
+    finally:
+        release.set()
+        queue.reviews.close()
+    # A sign-out while checking a PDF invalidates the pending write and receipt.
+    assert call(web, "GET", progress, engineer)[0] == 401
+    assert call(web, "GET", progress, login(web, "engineer"))[0] == 404
+    assert call(web, "GET", path + "/report", other)[1]["version"] == 2
     assert not list(queue.outbox.iterdir())

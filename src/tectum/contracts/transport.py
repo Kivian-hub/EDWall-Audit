@@ -1,4 +1,5 @@
 """Local directory transport. No path from a manifest is opened before validation."""
+import errno
 import os
 import re
 import stat
@@ -133,4 +134,12 @@ def write_directory(root, raw, files, project, training):
         (stage / "manifest.json").write_bytes(raw)
         require(read_directory(stage, project, training) == (raw, files), "stage", "identical bytes",
                 "DIGEST_MISMATCH")
-        stage.rename(root)
+        try:
+            stage.rename(root)
+        except OSError as exc:
+            # A concurrent publication reports EEXIST on Windows and can
+            # report ENOTEMPTY on Linux. Revalidate the winner in both cases.
+            if exc.errno not in {errno.EEXIST, errno.ENOTEMPTY}:
+                raise ContractError(locator="directory", expected="writable package target") from exc
+            existing = read_directory(root, project, training)
+            require(existing == (raw, files), "target", "identical retry", "IDEMPOTENCY_CONFLICT")
