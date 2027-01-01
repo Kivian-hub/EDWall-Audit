@@ -2,11 +2,11 @@
 from copy import deepcopy
 import json
 
-from edwall_contracts.standard import inspect_standard
+from tectum.audit._wire.standard import inspect_standard
 import pytest
 
 from tectum.audit.e02_intake import ingest_e02_standard
-from tectum.contracts.validation import ContractError
+from tectum.audit._wire.validation import ContractError
 from .wire import ADDRESS, FIXTURE, PROJECT, Wire, closure, digest, raw, wire
 
 CASE = json.loads((FIXTURE / "passport.json").read_bytes())

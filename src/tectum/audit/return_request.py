@@ -74,7 +74,7 @@ def lookup(db, pin):
 
 
 def review_request(item, resolve):
-    from tectum.contracts.validation import parse
+    from ._wire.validation import parse
     _, files = decode(item.envelope)
     require(set(files) == {PAYLOAD, "data/detail.json"} and len(item.manifest["inputs"]) == 1)
     parent = item.manifest["inputs"][0]

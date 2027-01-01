@@ -127,7 +127,7 @@ class E16Register:
         self.expected_manifest_sha256 = expected_manifest_sha256
         self.inspection_policy = inspection_policy
         if inspection_policy is not None:
-            from edwall_contracts.inspection import read_policy
+            from ._wire.inspection import read_policy
             policy = read_policy(inspection_policy)
             if not training or (project, scope, expected_manifest_sha256) != (
                     policy["projectId"], policy["scope"], policy["manifestSha256"]):
@@ -141,8 +141,8 @@ class E16Register:
             )""")
 
     def importer(self):
-        # Contracts is a separately pinned deployment component.
-        from edwall_contracts.package import inspect_package
+        # Validate with the same in-package rules used during intake.
+        from ._wire.package import inspect_package
         return inspect_package
 
     def _inspect(self, body):
@@ -175,7 +175,7 @@ class E16Register:
         record = {"standardPin": reference(standard), "observationsPin": reference(observations),
                   "scope": self.scope, "synthetic": observations.synthetic, "observations": entries}
         if self.inspection_policy is not None:
-            from edwall_contracts.inspection import inspect_facts
+            from ._wire.inspection import inspect_facts
             report = inspect_facts(self.inspection_policy, standard, standard_files, observations,
                                    members, scope=self.scope)
             record["inspection"] = report
@@ -245,7 +245,7 @@ class E16Register:
                     raise ValueError("E16_INELIGIBLE_OBSERVATION")
                 decision = intent | {"id": "DEC-" + key[:24], "at": now(), "observationsPin": record["observationsPin"]}
                 if outcome == "publish" and ("inspection" in record or self.inspection_policy is not None):
-                    from edwall_contracts.assurance import permitted
+                    from ._wire.assurance import permitted
                     inputs, = self._read(db, key, "inputs")
                     _, replay = self._inspect(json.loads(inputs))
                     report = replay.get("inspection")

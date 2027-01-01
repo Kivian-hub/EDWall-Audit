@@ -41,7 +41,6 @@ const ru = {
     "Keep editing": "Продолжить редактирование",
     "Issue the selected observations as a fixed revision?": "Выпустить выбранные наблюдения в неизменяемой редакции?",
     "Send the submitted data back for correction?": "Зафиксировать запрос исправлений для этого пакета?",
-    E16_CONTRACTS_REQUIRED: "Компонент обмена недоступен. Обратитесь к администратору.",
     E16_INVALID_OBSERVATION: "Неверный формат исходного наблюдения",
     E16_OBJECT_CLASS_CONFLICT: "Для одного объекта указаны разные классы. Исправьте исходные данные.",
     E16_EMPTY_VALUE: "Для проверенного атрибута не указано значение.",
@@ -99,7 +98,6 @@ const enErrorNotes = {
     E16_ORIGINAL_REQUIRED: "The original file or its source locator is missing or invalid.",
     E16_INVALID_ENVELOPE: "Check the requirements and observation files.",
     E16_INVALID_REVIEW: "Check the selection and the reason for the decision.",
-    E16_CONTRACTS_REQUIRED: "The exchange component is missing. Contact the administrator.",
     ACCESS_DENIED: "You do not have permission for this action",
     REQUEST_FAILED: "Server request failed",
 };

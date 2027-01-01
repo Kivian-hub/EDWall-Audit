@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>EDWall · Register check</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142c38;background:#fbfbf7;font:1.02rem/1.6 system-ui,sans-serif}
+main{max-width:49rem;margin:auto;padding:1rem clamp(1rem,4vw,2rem) 4rem}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #154e57;padding:.6rem 0}
+header b{letter-spacing:.04em}h1{font:600 clamp(2rem,6vw,3rem)/1.13 Georgia,serif;letter-spacing:-.02em;margin:1.8rem 0 .8rem}
+button,input{font:inherit;max-width:100%;min-height:44px}button,::file-selector-button{font:inherit;padding:.45rem .8rem;border:1px solid #15535a;background:#15535a;color:#fff;cursor:pointer;border-radius:4px}
+header button{background:inherit;color:inherit}input{display:block;width:100%;margin:.45rem 0 0}
+section{padding:1.1rem 0;margin:1.35rem 0;border-block:1px solid #88a1a8}
+:focus-visible{outline:3px solid #b65821;outline-offset:4px}summary,label{font-weight:bold}
+summary{cursor:pointer;padding:.7rem 0}details{border-bottom:1px solid #acbabe}
+p,li{overflow-wrap:anywhere}li{margin-bottom:.65rem}ul{padding-left:1.4rem}
+#result{border-left:.25rem solid #15535a;padding:.5rem .9rem;background:#e5f1ec}
+#result.bad{border-color:#9c3a16;background:#fff0dd}
+@media(prefers-color-scheme:dark){body{background:#14232b;color:#e5eff0}header,header button{border-color:#9cbdc2}
+button,::file-selector-button{background:#9fd9d7;color:#14232b}#result{background:#173837;border-color:#9fd9d7}
+#result.bad{background:#482b22;border-color:#e6ac7e}}
+</style>
+<main>
+<header><b>EDWall · Handover → Hub</b><button id="language" type="button">Русский</button></header>
+<h1 id="title">Check a register</h1>
+<p id="intro"></p>
+<section>
+<label id="caption" for="file"></label><input id="file" type="file" accept=".json">
+<p id="result" role="status"></p>
+<button id="save" type="button" disabled></button>
+</section>
+<section aria-labelledby="sheet-title">
+<h2 id="sheet-title"></h2>
+<p id="sheet-intro"></p>
+<label id="sheet-file-label" for="sheet-file"></label><input id="sheet-file" type="file" accept=".json">
+<label id="sheet-row-label" for="sheet-row"></label><input id="sheet-row" type="text" list="sheet-rows"><datalist id="sheet-rows"></datalist>
+<button id="sheet-navigate" type="button"></button>
+<p id="sheet-result" style="white-space:pre-line;overflow-wrap:anywhere" role="status"></p>
+</section>
+<details open><summary id="start"></summary><p id="task"></p><p id="boundary"></p></details>
+<details><summary id="fields"></summary><ul id="rules"></ul></details>
+<details><summary id="guide"></summary><ul id="messages"></ul></details>
+</main>
+<script id="sheet-audit">
+// Offline adapter for the complete Audit sheet issue. Never infer worksheet cells from a link.
+"use strict";
+window.EDWallAuditSheets = (function () {
+  const fail = ok => { if (!ok) throw Error("Invalid Audit download"); };
+  const digest = s => typeof s === "string" && /^[a-f0-9]{64}$/.test(s);
+  const text = s => typeof s === "string" && s.length > 0;
+  const stable = v => Array.isArray(v) ? "["+v.map(stable).join(",")+"]" :
+    v && typeof v==="object" ? "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join(",")+"}" :
+    JSON.stringify(v);
+  async function sha(raw) {
+    return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",raw)),
+      value=>value.toString(16).padStart(2,"0")).join("");
+  }
+  const fingerprint = v => sha(new TextEncoder().encode(stable(v)));
+  function quote(v) {
+    fail(typeof v==="string" || Number.isSafeInteger(v));
+    const s=String(v);
+    return /[;"\r\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s;
+  }
+  // Compare every byte with the writer's UTF-8 BOM, field order, quoting and CRLF convention.
+  async function verifyTable(encoded, pin, header, rows) {
+    fail(text(encoded) && digest(pin) && rows.length);
+    const raw=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+    fail(await sha(raw)===pin);
+    const csv=header+"\r\n"+rows.map(r=>r.map(quote).join(";")+"\r\n").join("");
+    fail(await sha(new TextEncoder().encode("\ufeff"+csv))===pin);
+  }
+  async function open(data) {
+    fail(data && typeof data === "object" && !Array.isArray(data));
+    if (!["report.json","events.json","sheets.csv","contractor.csv"].some(key=>Object.hasOwn(data,key))) {
+      fail(Array.isArray(data.cases) && data.cases.length && Array.isArray(data.links) && Array.isArray(data.sheetsRows));
+      const keys=new Set(data.cases.map(c=>c.rowId));
+      fail(keys.size===data.cases.length && [...keys].every(text));
+      return {cases:data.cases,links:data.links,sheetsRows:data.sheetsRows,project:data.project};
+    }
+    fail(Object.keys(data).length===4);
+    const report=data["report.json"], events=data["events.json"];
+    const {schema,amendmentRevision,customerDecision,count,changed,decisions,sheetSha256,release,receipt,
+      eventsSha256,contractorSha256,contractorChanged,...basis}=report;
+    const {project,links,dependencies}=basis;
+    fail(schema==="edwall.audit.sheet-links/1" && amendmentRevision==="01" && customerDecision===null &&
+         basis.training===true && text(project) && Array.isArray(links) && links.length===count && count>0 &&
+         Array.isArray(dependencies) && Array.isArray(events) && events.length>=4 && digest(eventsSha256));
+    fail(await fingerprint(events)===eventsSha256 && await fingerprint(basis)===release.evidence);
+    const eventMap=new Map(events.map(e=>[e.id,e]));
+    fail(eventMap.size===events.length && events.every(e=>e.project===project && text(e.id)));
+    const chain=events.slice(-4);
+    for(const [n,action,role,status] of [[0,"review","R02","verified"],[1,"approve","R05","approved"],
+                                        [2,"release","R05","issued"],[3,"receive","R13","received"]]) {
+      const e=chain[n];
+      fail(e.action===action && e.role===role && e.actor===project+"-"+role && e.status===status &&
+           e.target==="sheets" && e.ref===release.ref && e.evidence===release.evidence &&
+           (!n || e.parent===chain[n-1].id));
+    }
+    fail(stable(chain[2])===stable(release) && stable(chain[3])===stable(receipt));
+    const grouped=new Map(), ids=new Set(), audit=new Map();
+    for(const v of links) {
+      fail(text(v.id) && !ids.has(v.id) && text(v.row) && v.row.startsWith(project+"-") &&
+           text(v.tag) && v.objectId.startsWith(project+"-") && ["passport","asBuilt"].includes(v.kind));
+      ids.add(v.id);
+      const old=v.original, current=v.current;
+      fail(text(old.document) && old.document===current.document && text(current.file) && text(v.source) &&
+           text(old.revision) && text(current.revision) && text(v.sourceRevision) &&
+           [old.page,current.page,v.sourcePage].every(n=>Number.isSafeInteger(n) && n>=1) &&
+           [v.sourceSha256,old.sha256,current.sha256].every(digest) && v.moved===(old.page!==current.page));
+      if(!grouped.has(v.row))grouped.set(v.row,[]);
+      grouped.get(v.row).push(v);
+    }
+    fail(grouped.size===Object.keys(decisions).length && links.filter(v=>v.moved).length===changed);
+    for(const [key,items] of grouped) {
+      const matches=items.filter(v=>v.kind==="asBuilt"), decision=eventMap.get(decisions[key]);
+      fail(matches.length===1 && items.every(t=>t.tag===matches[0].tag && t.objectId===matches[0].objectId));
+      fail(decision && decision.target===key && decision.role==="R02" && decision.actor===project+"-R02" &&
+        decision.register===release.ref && decision.status==="verified" && ["confirm","recheck"].includes(decision.action) &&
+        decision.evidence===await fingerprint(items));
+      audit.set(key,{...matches[0],decision:decision.id,release:release.id,project,issue:basis.revision});
+    }
+    await verifyTable(data["sheets.csv"],sheetSha256,
+      "Строка;Тег;Источник;Редакция поставки;Лист источника;SHA256 источника;Документ;Исходная редакция;Исходный лист;Исходный SHA256;Текущая редакция;Текущий лист;Текущий файл;Текущий SHA256;Смена листа;Событие проверки",
+      links.map(l=>[l.row,l.tag,l.source,l.sourceRevision,l.sourcePage,l.sourceSha256,l.current.document,
+        l.original.revision,l.original.page,l.original.sha256,l.current.revision,l.current.page,l.current.file,
+        l.current.sha256,l.moved?"Да":"Нет",decisions[l.row]]));
+    fail(dependencies.filter(d=>d.moved).length===contractorChanged && dependencies.every(d=>audit.get(d.row)?.tag===d.tag));
+    await verifyTable(data["contractor.csv"],contractorSha256,
+      "Строка;Тег;Файл;Строка файла;SHA256 строки;Документ;Было;Редакция РД;Текущий лист;SHA256 РД;Событие проверки",
+      dependencies.map(d=>[d.row,d.tag,d.source,d.sourceLine,d.rowSha256,d.current.file,d.original.page,
+        d.current.revision,d.current.page,d.current.sha256,decisions[d.row]]));
+    return {project,audit,cases:[...audit.keys()].map(rowId=>({rowId}))};
+  }
+  async function read(file) {
+    fail(file && file.size>0 && file.size<=16*1024*1024);
+    return open(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer())));
+  }
+  function describe(r,tr) {
+    const sheet=s=>tr("page","стр.")+" "+s.page+" · "+tr("revision","ред.")+" "+s.revision;
+    return [r.row+" · "+r.tag+" · "+r.objectId,
+      tr("Original","Исходный")+" · "+sheet(r.original)+" → "+tr("Current","Текущий")+" · "+sheet(r.current),
+      tr("Current file","Текущий файл")+" · "+r.current.file+" · SHA-256 "+r.current.sha256,
+      tr("Original file","Исходный файл")+" · "+r.original.file+" · SHA-256 "+r.original.sha256,
+      tr("Source","Источник")+" · "+r.source+" · "+tr("page","стр.")+" "+r.sourcePage+" · SHA-256 "+r.sourceSha256,
+      tr("Decision","Решение")+" · "+r.decision+" · "+tr("Issue","Выдача")+" "+r.issue+" · "+r.release,
+      tr("Audit export does not include O:P. Those cells were not checked.",
+         "Выгрузка Audit не содержит ячеек O:P. Они не проверялись.")].join("\n");
+  }
+  return {read,open,describe};
+})();
+</script>
+<script>
+"use strict";
+const byId = key => document.getElementById(key);
+const pair = (en,ru) => russian ? ru : en;
+let russian = false;
+let report, request = 0;
+const messages = {
+    success:["The register structure is valid.","Структура реестра верна."],
+    bytes:["Choose a nonempty file up to 32 MiB.","Выберите непустой файл размером до 32 МиБ."],
+    format:["Cannot read the file. Check the JSON syntax and UTF-8 encoding.","Не удалось прочитать файл. Проверьте синтаксис JSON и кодировку UTF-8."],
+    fields:["Use each required field once. Remove any extra fields.","Укажите каждое обязательное поле один раз. Удалите лишние поля."],
+    alignment:["Provide one source reference or an empty slot for each row, in order.","Для каждой строки по порядку укажите ссылку на источник или оставьте её пустой."],
+    source:["Check the equipment details, document revision, location and checksum.","Проверьте сведения об оборудовании, редакцию документа, ячейку и контрольную сумму."],
+    publication:["Check the published requirement and its revision.","Проверьте опубликованное требование и его редакцию."],
+    version:["This format version is unsupported. Check Format.json.","Версия формата не поддерживается. Сверьтесь с Format.json."],
+    scope:["Specify the scope in 1 to 512 characters.","Укажите область проверки длиной от 1 до 512 символов."],
+    time:["Use a real UTC date and time, with seconds or three digits for milliseconds.","Укажите существующую дату и время по UTC с секундами или тремя цифрами миллисекунд."],
+    checksum:["Use the checksum of the original Audit file, 64 lowercase hexadecimal digits.","Укажите контрольную сумму исходного файла Audit из 64 шестнадцатеричных цифр в нижнем регистре."],
+    count:["Include 1 to 100,000 tags.","Добавьте от 1 до 100 000 обозначений."],
+    tag:["Use nonempty text up to 240 characters for each tag.","Укажите непустое текстовое обозначение длиной до 240 символов."],
+    duplicate:["This tag appears twice. Resolve the duplicate in the source register.","Обозначение повторяется. Устраните дубликат в исходном реестре."]
+};
+function inspect(bytes) {
+    const issue = (reason,field,row,first) => ({reason,field,row,first});
+    if (!bytes?.byteLength || bytes.byteLength>33554432) return issue("bytes");
+    let body;
+    try {
+        const raw = new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+        let quoted=false, depth=0, members=0, separators=0, nestedFields=0;
+        for(let i=0; i<raw.length; ++i) {
+            const c=raw[i];
+            if(quoted && c==="\\") ++i;
+            else if(c==='"') quoted=!quoted;
+            else if(!quoted) {
+                if(c==="{" || c==="[") { if(++depth>4) return issue("format"); }
+                else if(c==="]" || c==="}") --depth;
+                else if(c===":" && depth===1) ++members;
+                else if(c===":") ++nestedFields;
+                else if(c==="," && ++separators>1500000) return issue("count","tags");
+            }
+        }
+        body = JSON.parse(raw);
+        const keys=["schema","scope","asOf","sha256","tags"];
+        if(body?.schema==="edwall.handover.catalog.v2") keys.push("anchors");
+        if(!body || members!==keys.length || Object.keys(body).length!==members ||
+            !keys.every(k=>Object.hasOwn(body,k))) return issue("fields");
+        if(Array.isArray(body.anchors)){
+            const entries=body.anchors.reduce((sum,a)=>sum+(a ? Object.keys(a).length+
+                (a.standard ? Object.keys(a.standard).length:0) : 0),0);
+            if(entries!==nestedFields) return issue("fields");
+        }
+    } catch { return issue("format"); }
+    const linked=body.schema==="edwall.handover.catalog.v2";
+    if(!linked && body.schema!=="edwall.handover.catalog.v1") return issue("version","schema");
+    if(typeof body.scope!=="string" || !body.scope.trim() || body.scope.length>512) return issue("scope","scope");
+    const at=body.asOf;
+    if(typeof at!=="string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(at) ||
+        !Number.isFinite(Date.parse(at)) || new Date(at).toISOString()!==(at.length===20?at.slice(0,-1)+".000Z":at))
+        return issue("time","asOf");
+    if(typeof body.sha256!=="string" || !/^[0-9a-f]{64}$/.test(body.sha256)) return issue("checksum","sha256");
+    if(!Array.isArray(body.tags) || !body.tags.length || body.tags.length>100000) return issue("count","tags");
+    const index=new Map();
+    for(const [i,text] of body.tags.entries()) {
+        if(typeof text!=="string" || !text.trim() || text.length>240) return issue("tag","tags",i+1);
+        if(index.has(text)) return issue("duplicate","tags",i+1,index.get(text));
+        index.set(text,i+1);
+    }
+    if(linked){
+        if(!Array.isArray(body.anchors)||body.anchors.length!==index.size) return issue("alignment","anchors");
+        const valid=(record,required)=>record && typeof record==="object" && !Array.isArray(record) &&
+            Object.keys(record).length===required.length && required.every(key=>Object.hasOwn(record,key) &&
+              (key==="standard" || (typeof record[key]==="string" && record[key].trim() &&
+               record[key].length<=240 && !/[\x00-\x1f\x7f-\x9f]/.test(record[key]))));
+        const digest=value=>/^[0-9a-f]{64}$/.test(value);
+        for(const [i,record] of body.anchors.entries()){
+            if(record===null) continue;
+            if(!valid(record,["project","site","position","instance","revision","document","tag","cell","source","standard"]) ||
+                !digest(record.source)) return issue("source","anchors",i+1);
+            const link=record.standard;
+            if(link!==null && (!valid(link,["revision","publicationSha256","stageId","classId","propertyId","requirementId"]) ||
+                !digest(link.publicationSha256))) return issue("publication","anchors",i+1);
+        }
+    }
+    return {reason:"success",count:index.size};
+}
+function status() {
+    const node=byId("result");
+    byId("save").disabled=!report;
+    node.className=report && report.reason!=="success"?"bad":"";
+    if(!report) { node.textContent=pair("Choose a register to begin.","Выберите реестр для проверки."); return; }
+    const parts=[pair(...messages[report.reason])];
+    if(report.count) parts.push(pair("Tags","Обозначений")+" · "+report.count);
+    if(report.row) parts.push(pair("Row","Строка")+" "+report.row);
+    if(report.first) parts.push(pair("First occurrence","Первое вхождение")+" · "+report.first);
+    node.textContent=parts.join(" ");
+}
+function list(id, pairs) {
+    byId(id).replaceChildren(...pairs.map(labels=>{
+        const li=document.createElement("li");
+        li.textContent=pair(...labels);
+        return li;
+    }));
+}
+function draw() {
+    document.documentElement.lang=russian?"ru":"en";
+    byId("language").textContent=pair("Русский","English");
+    const labels={
+        title:["Check a register","Проверка реестра"],
+        intro:["Check the list of tags sent from Handover to Hub. Files stay on this device.","Проверьте список обозначений для передачи из Handover в Hub. Файлы остаются на этом устройстве."],
+        caption:["Register file (JSON)","Файл реестра (JSON)"],
+        save:["Download report","Скачать отчёт"], start:["Try the examples","Проверка на примерах"],
+        task:["Check Example.json and find the duplicate in Duplicate.json. Compare Equipment.json with Missing revision.json. Download the reports.",
+              "Проверьте Example.json и найдите повтор в Duplicate.json. Сравните Equipment.json и Missing revision.json. Скачайте отчёты."],
+        boundary:["This checks file structure and tags only. It does not establish who sent a file, verify the original packet, or confirm acceptance.",
+                  "Проверяются структура файла и обозначения. Отправитель, подлинность исходного пакета и решение о приёмке требуют отдельной проверки."],
+        fields:["How to read the file","Как прочитать файл"], guide:["Messages and corrections","Сообщения и исправления"],
+        sheetTitle:["Sheet navigation","Навигация по листам"],
+        sheetIntro:["Choose an Audit download or a sheets bundle. Only a bundle with workbook data can verify the blank O:P cells.",
+                    "Выберите выгрузку Audit или комплект листов. Проверить пустые ячейки O:P можно только по данным книги."],
+        sheetFileLabel:["Sheets bundle (JSON)","Пакет листов (JSON)"],
+        sheetRowLabel:["Row ID","Идентификатор строки"],
+        sheetNavigate:["Navigate","Перейти"]
+    };
+    for(const [id,text] of Object.entries(labels)) if(!id.startsWith("sheet")) byId(id).textContent=pair(...text);
+    byId("sheet-title").textContent=pair(...labels.sheetTitle);
+    byId("sheet-intro").textContent=pair(...labels.sheetIntro);
+    byId("sheet-file-label").textContent=pair(...labels.sheetFileLabel);
+    byId("sheet-row-label").textContent=pair(...labels.sheetRowLabel);
+    byId("sheet-navigate").textContent=pair(...labels.sheetNavigate);
+    document.title="EDWall · "+byId("title").textContent;
+    list("rules",[
+        ["For an equipment register, match each source to its row by position. Several instances may share a tag. Leave the reference empty if its revision is unknown.",
+         "В реестре оборудования ссылка соответствует строке по порядку. У нескольких экземпляров может быть один тег. Если редакция неизвестна, оставьте ссылку пустой."],
+        ["Read a single UTF-8 JSON object up to 32 MiB. Format.json lists the exact names and version. Use each field once.",
+         "Прочитайте один объект JSON в кодировке UTF-8 объёмом до 32 МиБ. Точные имена и версия указаны в Format.json. Каждое поле укажите один раз."],
+        ["Scope and tags are text. Count UTF-16 units. Preserve case, leading zeros, spaces and punctuation. Do not convert tags to numbers.",
+         "Область проверки и обозначения задаются текстом. Длину считайте в единицах UTF-16. Сохраняйте регистр, начальные нули, пробелы и знаки. Не преобразуйте обозначения в числа."],
+        ["Read the UTC time as in Example.json. The SHA-256 value refers to the original Audit file. The report also includes the checksum of the file you selected.",
+         "Записывайте время по UTC как в Example.json. Значение SHA-256 относится к исходному файлу Audit. В отчёте отдельно указана контрольная сумма выбранного файла."],
+        ["Rows start at 1. The report identifies the first error and, for a duplicate, both rows. A structural check can run without the original Audit file.",
+         "Нумерация начинается с 1. Отчёт указывает первую ошибку, при повторе — обе строки. Для проверки структуры исходный файл Audit не требуется."]
+    ]);
+    list("messages",Object.values(messages));
+    status();
+    if (sheetData?.audit && selectedSheet) byId("sheet-result").textContent=EDWallAuditSheets.describe(selectedSheet,pair);
+}
+byId("language").onclick=()=>{russian=!russian;draw();};
+let sheetData = null, selectedSheet=null, sheetRequest=0;
+function resolveSheetRow(rowId, data) {
+    const req = (ok, msg) => { if (!ok) throw new Error(msg); };
+    const c = (data.cases || []).find(x => x.rowId === rowId);
+    req(Boolean(c), "Row not found.");
+    for (const pairOp of [c.historyOp, c.editionOp]) {
+        req(Array.isArray(pairOp) && pairOp.length === 2 && pairOp[0] === "" && pairOp[1] === "", "O:P cells must be empty.");
+    }
+    const links = (data.links || []).filter(l => l.kind === "asBuilt" && l.row === rowId);
+    req(links.length === 1, "Expected one asBuilt link.");
+    const link = links[0];
+    const rows = (data.sheetsRows || []).filter(r => r["Строка"] === rowId && r["Источник"] === link.source);
+    req(rows.length === 1, "Expected one matching sheets row.");
+    const row = rows[0];
+    const o = link.original || {}, cur = link.current || {};
+    req(row["Тег"] === link.tag && o.document === row["Документ"] && cur.document === row["Документ"]
+        && o.page === Number(row["Исходный лист"]) && cur.page === Number(row["Текущий лист"])
+        && o.revision === row["Исходная редакция"] && cur.revision === row["Текущая редакция"]
+        && o.sha256 === row["Исходный SHA256"] && cur.sha256 === row["Текущий SHA256"]
+        && Boolean(link.moved) === (o.page !== cur.page) && Boolean(link.moved) === (row["Смена листа"] === "Да"),
+        "Sheet metadata mismatch.");
+    return { source: link.source, origPage: o.page, origRev: o.revision, currPage: cur.page, currRev: cur.revision, moved: Boolean(link.moved) };
+}
+byId("sheet-file").onchange = async event => {
+    const current=++sheetRequest;
+    sheetData=selectedSheet=null;
+    byId("sheet-row").value="";
+    byId("sheet-rows").replaceChildren();
+    byId("sheet-result").textContent="";
+    const file = event.target.files[0];
+    if (!file) return;
+    byId("sheet-result").textContent=pair("Checking…","Идёт проверка…");
+    try {
+        const data = await EDWallAuditSheets.read(file);
+        if (current!==sheetRequest) return;
+        sheetData=data;
+        const dl = byId("sheet-rows"); dl.replaceChildren();
+        for (const c of (sheetData.cases || [])) {
+            const opt = document.createElement("option"); opt.value = c.rowId || ""; dl.appendChild(opt);
+        }
+        byId("sheet-result").textContent = (data.project||"")+" · "+data.cases.length+" · "+
+            pair("Select a row and press Navigate.", "Выберите строку и нажмите «Перейти».");
+    } catch {
+        if (current!==sheetRequest) return;
+        sheetData = null;
+        byId("sheet-result").textContent = pair("Could not verify the sheets file. Check the original Audit download or bundle.",
+            "Не удалось проверить файл. Проверьте исходную выгрузку Audit или комплект листов.");
+    }
+};
+byId("sheet-row").oninput = () => { selectedSheet=null; byId("sheet-result").textContent=""; };
+byId("sheet-navigate").onclick = () => {
+    const node = byId("sheet-result");
+    const rowId = byId("sheet-row").value.trim();
+    if (!sheetData || !rowId) { node.textContent = pair("Load a sheets JSON bundle and enter a row ID.", "Загрузите JSON пакета листов и укажите строку."); return; }
+    try {
+        if (sheetData.audit) {
+            selectedSheet=sheetData.audit.get(rowId);
+            node.textContent=selectedSheet?EDWallAuditSheets.describe(selectedSheet,pair):
+                pair("Row not found in this release.","В этой выдаче нет такой строки.");
+            return;
+        }
+        const r = resolveSheetRow(rowId, sheetData);
+        node.textContent = pair("Original","Исходно")+": "+r.source+" · "+pair("page","стр.")+" "+r.origPage+" · "+pair("revision","ред.")+" "+r.origRev+
+            " → "+pair("Current","Текущий")+": "+pair("page","стр.")+" "+r.currPage+" · "+pair("revision","ред.")+" "+r.currRev+
+            "; "+pair("moved","смена листа")+": "+(r.moved?pair("yes","да"):pair("no","нет"))+".";
+    } catch (err) { node.textContent = pair("Navigation rejected: ","Переход отклонён: ") + err.message; }
+};
+byId("file").onchange=async event=>{
+    const current=++request;
+    report=null;
+    status();
+    const file=event.target.files[0];
+    if(!file) return;
+    let result;
+    try {
+        if(!file.size || file.size>33554432) result={reason:"bytes"};
+        else {
+            const bytes=await file.arrayBuffer();
+            result=inspect(bytes);
+            result.fileSha256=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),
+                b=>b.toString(16).padStart(2,"0")).join("");
+        }
+    } catch {result={reason:"format"};}
+    if(current===request) {report=result;status();}
+};
+byId("save").onclick=()=>{
+    if(!report) return;
+    const data={valid:report.reason==="success",...report,language:document.documentElement.lang,message:byId("result").textContent};
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+    link.download=pair("Register check.json","Проверка реестра.json");
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
+draw();
+</script>
+</html>
