@@ -96,6 +96,34 @@ def cell_address(file_name: str, column_index: int, row_number: int) -> str:
     return f"{file_name}#{column_letter(column_index)}{row_number}"
 
 
+def csv_delimiter(text: str) -> str:
+    quoted = False
+    counts = {c: 0 for c in ",;\t"}
+    header = None
+    rows = 0
+    for char in text:
+        if char == '"':
+            quoted = not quoted
+        elif not quoted and char in "\n\r":
+            if not any(counts.values()):
+                continue
+            if header is None:
+                header = {c: n for c, n in counts.items() if n}
+            else:
+                header = {c: n for c, n in header.items() if counts[c] == n}
+            if len(header) <= 1 or rows >= 15:
+                break
+            rows += 1
+            counts = dict.fromkeys(counts, 0)
+        elif not quoted and char in counts:
+            counts[char] += 1
+    if header is None:
+        header = {c: n for c, n in counts.items() if n}
+    elif len(header) > 1 and any(counts.values()):
+        header = {c: n for c, n in header.items() if counts[c] == n}
+    return next(iter(header)) if len(header) == 1 else ","
+
+
 def load_csv(path: str | Path, *, version: str | None = None, name: str | None = None) -> Table:
     """Read a UTF-8 CSV table preserving raw text and 1-based cell addresses."""
     p = Path(path)
@@ -103,16 +131,7 @@ def load_csv(path: str | Path, *, version: str | None = None, name: str | None =
     text = raw_bytes.decode("utf-8-sig")
     # Feed the CSV parser a text stream directly so a quoted field keeps its
     # embedded LF/CR characters and logical record numbers match spreadsheet rows.
-    quoted = False
-    separators = set()
-    for char in text:
-        if char == '"':
-            quoted = not quoted
-        elif not quoted and char in "\n\r":
-            break
-        elif not quoted and char in ",;\t":
-            separators.add(char)
-    delimiter = next(iter(separators)) if len(separators) == 1 else ","
+    delimiter = csv_delimiter(text)
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
     try:
         header = next(reader)

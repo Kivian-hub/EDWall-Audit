@@ -191,6 +191,7 @@ function confirmAction(message) {
 }
 
 function reset() {
+    clearAssigned();
     generation++;
     session = selected = activeJob = activeReport = null;
     jobs = [];
@@ -305,6 +306,7 @@ function drawSearch() {
 }
 
 function draw() {
+    if (drawAssigned()) return;
     const supplier = session?.role === "supplier";
     document.getElementById("agreed-link").hidden = supplier || session?.role === "operator";
     byId("preview-link").hidden = supplier;
@@ -410,6 +412,7 @@ function draw() {
 }
 
 async function refresh() {
+    if (isAssigned()) return refreshAssigned();
     if (session?.role === "supplier") {
         draw();
         byId("issue-panel").open = true;

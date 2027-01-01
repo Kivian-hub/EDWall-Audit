@@ -1,0 +1,89 @@
+"""Only generated unit fixtures, never the interactive workflow database."""
+
+from secrets import token_urlsafe
+import pytest
+from tectum.audit import epc_dispatch as mail
+from tectum.audit.web import Workspace
+
+
+@pytest.fixture
+def work(tmp_path, monkeypatch):
+    ws = Workspace(tmp_path / "unit.db", "N", "DS")
+    ws.epc_manifest = "a" * 64
+    ws.epc_mail = True
+    for account in mail.PARTIES | {"R05", "R17", "R03", "R03-Intake"}:
+        ws.account("N-" + account, account[:3], "DS", token_urlsafe(20))
+    notes = {
+        code: dict(
+            id="N-" + code,
+            code=code,
+            fields=["controlled"],
+            sender=sender,
+            recipient=peer,
+            references=[],
+        )
+        for code, (sender, peer) in mail.ROUTES.items()
+    }
+    monkeypatch.setattr(mail, "checked_files", lambda *_: None)
+    monkeypatch.setattr(mail, "read_notes", lambda *_: notes)
+
+    def run(account, action, **kwargs):
+        return mail.dispatch(
+            ws, ws.get_account("N-" + account), dict(action=action, **kwargs)
+        )
+
+    registered = run("R03-Intake", "register", files={})
+    approved = run("R05", "approve", parent=registered["id"])
+    with pytest.raises(PermissionError):
+        run("R21", "list")
+    applied = run("R17", "apply", parent=approved["id"])
+    return ws, run, applied
+
+
+def test_continuity_and_revoke(work):
+    ws, run, applied = work
+    with pytest.raises(PermissionError):
+        run("R03", "list")
+    assert not run("R17", "list")["items"]
+    assert run("R21", "list")["rows"]
+    old = ws.get_account("N-R21")
+    assert not mail.enabled(ws, dict(old, name="Other-R21"))
+    assert not mail.enabled(ws, dict(old, scope="OTHER"))
+    with pytest.raises(PermissionError):
+        run("R05", "revoke", parent=applied["id"])
+    request = run("R05", "withdraw", parent=applied["id"])
+    assert run("R21", "list")["rows"]
+    run("R17", "revoke", parent=request["id"])
+    with pytest.raises(PermissionError):
+        run("R21", "list")
+    with pytest.raises(PermissionError):
+        mail.dispatch(ws, old, dict(action="list"))
+
+
+def test_failed_test_fields_and_prior_receipts(work):
+    ws, run, _ = work
+
+    def send(code):
+        note = next(
+            row for row in run("R22", "list")["rows"] if row["record"]["code"] == code
+        )
+        return run("R22", "issue", code=code, sha256=note["sha256"], parent=None)
+
+    assert send("10.09") == dict(waiting=True)
+    assert not run("R15", "list")["rows"]
+    sent = send("10.06")
+    assert run("R15", "list")["rows"][0]["record"]["fields"] == []
+    with pytest.raises(PermissionError):
+        run("R15", "receive", code="10.06", sha256=sent["sha256"], parent=None)
+    assert (
+        run("R15", "receive", code="10.06", sha256=sent["sha256"], parent=sent["id"])[
+            "parent"
+        ]
+        == sent["id"]
+    )
+    ws.account("N-R22", "R22", "DS", token_urlsafe(20))
+    with pytest.raises(PermissionError):
+        run("R15", "list")
+    ws.epc_mail = False
+    with pytest.raises(PermissionError):
+        run("R05", "list")

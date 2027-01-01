@@ -223,7 +223,7 @@ function initializeStandardReview() {
                 }
             }
             const data=await readInput(file,$("other-sheet").value||null);
-            requireThat(data.rows.length && data.rows.length<=2000 && data.columns.length<=250,"tooLarge");
+            requireThat(data.rows.length && data.rows.length<=12000 && data.columns.length<=250,"tooLarge");
             requireThat(matchesModelProject(data,value("project")),"modelProject");
             if(changes.get("other")===ticket)related=data;
         } catch(e){error=e.message;}
@@ -281,7 +281,7 @@ function initializeStandardReview() {
                     $("sheets").hidden = false;
                 }
                 const parsed = await readInput(file, $("sheet").value || null);
-                requireThat(parsed.rows.length && parsed.rows.length <= 2000 && parsed.columns.length <= 250,"tooLarge");
+                requireThat(parsed.rows.length && parsed.rows.length <= 12000 && parsed.columns.length <= 250,"tooLarge");
                 requireThat(matchesModelProject(parsed,value("project")),"modelProject");
                 if (changes.get(type) === ticket) table = parsed;
             }
@@ -359,7 +359,7 @@ function initializeStandardReview() {
             if (related) {
                 link={property:value("link-property"),equipmentClass:value("link-class"),
                     tag:$("link-tag").value,field:$("link-field").value,unit:$("link-unit").value};
-                const comparisons=checkLinkedRegister(table,map,related,link,pub.classes,50000-results.length);
+                const comparisons=checkLinkedRegister(table,map,related,link,pub.classes,150000-results.length);
                 results.push(...comparisons);
             }
             const stage=$("stage").selectedOptions[0].textContent;

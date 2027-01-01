@@ -153,7 +153,7 @@ const StandardCheck = (() => {
     }
     function evaluate(pub, table, stage, mapping) {
         const rows = table.rows;
-        requireThat(rows.length > 0 && rows.length <= 2000 && table.columns.length <= 250, "tooLarge");
+        requireThat(rows.length > 0 && rows.length <= 12000 && table.columns.length <= 250, "tooLarge");
         const rules = new Map(), classes = new Map();
         for (const c of pub.classes.values()) {
             for (const key of new Set([c.id, c.code, c.name])) {
@@ -182,7 +182,7 @@ const StandardCheck = (() => {
             const tag = cell(row,mapping.tag), code = cell(row,mapping.cls), cls = classes.get(code);
             function add(property, column, status, expected = "", unit = "", requirement = "") {
                 const pos = table.columns.indexOf(column);
-                requireThat(result.length < 50000, "tooLarge");
+                requireThat(result.length < 150000, "tooLarge");
                 result.push({row:row.index,tag,classId:cls?.code || code,property,value:cell(row,column),unit,
                     source:table.name,sheet:table.sheet || "",cell:pos === -1 ? String(row.index) : columnLabel(pos)+row.index,
                     column, status,expected,requirement});

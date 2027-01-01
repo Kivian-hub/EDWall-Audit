@@ -29,7 +29,8 @@ function modelRowProject(columns, value, project, csv) {
         sameModelProject(source,project) : source===project && !modelCode(source);
 }
 function modelProjectColumns(columns) {
-    if (!columns?.includes("GlobalId") || !columns.includes("3D")) return [];
+    if (!columns?.includes("GlobalId") || (!columns.includes("3D") &&
+        !(["Tag", "Тег"].includes(columns[0]) && columns[1] === "GlobalId"))) return [];
     return columns.filter(key => key === "Model project" || key === "Проект модели");
 }
 

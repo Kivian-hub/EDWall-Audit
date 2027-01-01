@@ -5,6 +5,7 @@ from io import StringIO
 import json
 from pathlib import PurePosixPath
 from .profile import column_letter
+from .profile_tables import csv_delimiter
 from .tabular import model_project_columns, matches_model_project
 
 
@@ -24,7 +25,8 @@ def project_rows(data, before, lookup, require):
             require(previous["keys"] == keys, "ROW_KEY_CONFLICT", source_id)
         source, raw = lookup(source_id)
         try:
-            reader = csv.reader(StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+            text = raw.decode("utf-8-sig")
+            reader = csv.reader(StringIO(text, newline=""), delimiter=csv_delimiter(text), strict=True)
             columns = next(reader, [])
             require(bool(columns) and len(columns) == len(set(columns)) and all(name.strip() for name in columns)
                     and all(key in columns for key in keys), "ROW_HEADER_INVALID", source_id)

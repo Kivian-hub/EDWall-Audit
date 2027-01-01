@@ -61,6 +61,18 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def launch_args(executable, profile, origin, prefix):
+    """Command line for the isolated PDF worker. Edge relaunches itself unless the compat-layer relaunch is skipped."""
+    args = [executable, "--headless=new", "--disable-background-networking",
+            "--disable-sync", "--no-first-run", "--disable-extensions", "--disable-gpu",
+            "--no-default-browser-check", "--user-data-dir=" + profile,
+            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"]
+    if Path(executable).name.lower().startswith("msedge"):
+        args.append("--edge-skip-compat-layer-relaunch")
+    args.append(origin + prefix)
+    return args
+
+
 def browser():
     for name in ("msedge", "chromium", "chromium-browser", "google-chrome"):
         path = shutil.which(name)
@@ -74,16 +86,87 @@ def browser():
     raise ValueError("Install Edge or Chromium for scheduled PDF review")
 
 
-def analyze(executable, pdf, rules, options, stop):
-    """Run the packaged PDF.js, OCR and Standard evaluator with no interactive tab."""
-    token = secrets.token_urlsafe(32)
-    prefix = "/" + token + "/"
-    complete = threading.Event()
-    response = []
-    script = b"""
+PROCESS_SCRIPT = b"""
 (async()=>{
  const ask=async path=>{const res=await fetch(path);if(!res.ok)throw Error();return res};
  const data=await (await ask("options")).json();
+ if(data.control){
+   const api=EDWallPDF, cfg=data.control;
+   const raw=new Uint8Array(await (await ask("file")).arrayBuffer());
+   const standard=await api.publication(new File([await (await ask("rules")).blob()],cfg.publication));
+   const pageData=await EDWallReadPDF(raw);
+   for(const loc of pageData){
+     const {image,marks}=await EDWallReadPDF(raw,loc.page);
+     Object.assign(loc,{marks,width:image.width,height:image.height});image.close();
+   }
+   const check=api.rangeReview(cfg.policy,cfg.rows,cfg.project);
+   const records=check.results.filter(x=>x.documentRevision===cfg.revision);
+   let report=api.scan({name:cfg.name,sha256:cfg.sha256,revision:cfg.revision,locations:pageData,standard,project:cfg.project});
+   report=api.update(report,0,{number:cfg.number,issue:cfg.revision,reviewer:cfg.actor});
+   report=api.accept(report,0,cfg.actor,cfg.reason,check);
+   const used=new Set();
+   for(const x of records){
+     const doc=report.documents[0];
+     const i=doc.items.findIndex((r,j)=>r.tag===x.tag&&!used.has(j));
+     if(i<0)throw Error("SOURCE_MISMATCH");
+     used.add(i);
+     const item=doc.items[i];
+     const line=pageData[item.page-1].text;
+     if(!line.includes(x.line)||!line.includes(cfg.number)||!line.includes(x.date))throw Error("ADDRESS_MISMATCH");
+     x.page=item.page;x.offset=item.offset;x.box=item.bounds;
+     if(x.errors.length){
+       const note=[cfg.number+"@"+cfg.revision,x.line,x.recipient,x.source,x.errors.join(", "),"Standard "+x.revision].join(" / ");
+       report=api.review(report,0,i,{author:cfg.actor,action:"reject",suggestion:"",at:new Date().toISOString(),note});
+     }
+   }
+   const base64=async blob=>{let s="";const b=new Uint8Array(await blob.arrayBuffer());for(let i=0;i<b.length;i+=4096)s+=String.fromCharCode(...b.subarray(i,i+4096));return btoa(s)};
+   const ru=cfg.language!=="en";
+   if(cfg.inspected){
+     if(cfg.inspected.sha256!==cfg.sha256||cfg.inspected.pages.length!==pageData.length||
+        !pageData.every((page,i)=>cfg.inspected.pages[i]===page.page))throw Error("INSPECTION_MISMATCH");
+     report=api.update(report,0,{seen:cfg.inspected.pages,at:new Date().toISOString(),comment:cfg.reason});
+   }
+   const doc=report.documents[0];
+   return {records,collisions:check.collisions,report:await api.pack(report),raw:pageData.map(x=>x.text),
+       pdf:await base64(await api.attachment(doc,cfg.project,ru,records)),xlsx:await base64(api.workbook(doc,cfg.project,ru)),csv:api.csv(report,ru)};
+ }
+ if (data.evidenceCount) {
+   const pages=[];
+   async function identifiers(image,words){
+     for(const word of words){
+       if(!/^[0-9]{2}-[0-9]{2}-.+-.+-[0-9]+[A-Za-z]?$/.test(word.text)||
+          /^[A-Z0-9-]+$/.test(word.text))continue;
+       const reads=[];
+       for(const margin of [4,12]){
+         const x=Math.max(0,Math.floor(word.x)-margin),y=Math.max(0,Math.floor(word.y)-margin);
+         const right=Math.min(image.width,Math.ceil(word.x+word.width)+margin);
+         const bottom=Math.min(image.height,Math.ceil(word.y+word.height)+margin);
+         const part=await createImageBitmap(image,x,y,right-x,bottom-y);
+         try{
+           const read=await EDWallOCR(part,{single:true,language:"eng"});
+           reads.push(read.map(w=>w.text).join("").trim());
+         }finally{part.close();}
+       }
+       word.readings=reads;
+     }
+   }
+   for (let index=0;index<data.evidenceCount;index++) {
+     const raw=new Uint8Array(await (await ask("pdf-"+index)).arrayBuffer());
+     const sha=await crypto.subtle.digest("SHA-256",raw);
+     const hash=Array.from(new Uint8Array(sha),b=>b.toString(16).padStart(2,"0")).join("");
+     const text=(await EDWallReadPDF(raw)).map(page=>page.text);
+     for(let i=0;i<text.length;i++)if(!text[i].trim()){
+       const {image}=await EDWallReadPDF(raw,i+1);
+       try{
+         const words=await EDWallOCR(image,{language:"eng+rus"});
+         await identifiers(image,words);
+         text[i]={method:"ocr",width:image.width,height:image.height,words};
+       }finally{image.close();}
+     }
+     pages.push({hash,text});
+   }
+   return pages;
+ }
  if(data.review){
    const review=EDWallPDF.validate(data.review);
    for(const d of review.documents)for(const item of d.items){
@@ -98,10 +181,22 @@ def analyze(executable, pdf, rules, options, stop):
  return result;
 })().catch(()=>null).then(result=>fetch("result",{method:"POST",body:JSON.stringify(result)}));
 """
+
+
+def analyze(executable, pdf, rules, options, stop, *, documents=None):
+    """Run the packaged PDF.js, OCR and Standard evaluator with no interactive tab."""
+    token = secrets.token_urlsafe(32)
+    prefix = "/" + token + "/"
+    complete = threading.Event()
+    response = []
     assets = ["document-register.js", "pdf-reader.js", "offline-ocr.js", "pdf-review.js"]
     page = ('<!doctype html><meta charset="utf-8"><title>Local processing</title>' +
             "".join(f'<script src="{key}"></script>' for key in [*assets, "process.js"])).encode()
-    files = {"file": pdf, "rules": rules, "options": json.dumps(options).encode(), "": page, "process.js": script}
+    files = {"file": pdf, "rules": rules, "options": json.dumps(options).encode(), "": page, "process.js": PROCESS_SCRIPT}
+    if documents is not None:
+        check(0 < len(documents) <= 128 and sum(map(len, documents)) <= LIMIT)
+        files.update({f"pdf-{i}": data for i, data in enumerate(documents)})
+        files["options"] = json.dumps({"evidenceCount": len(documents)}).encode()
 
     class Worker(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -148,15 +243,23 @@ def analyze(executable, pdf, rules, options, stop):
         thread.start()
         proc = None
         try:
-            proc = subprocess.Popen([executable, "--headless=new", "--disable-background-networking",
-                                     "--disable-sync", "--no-first-run", "--disable-extensions", "--disable-gpu",
-                                     "--no-default-browser-check", "--user-data-dir=" + profile,
-                                     "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-                                     origin + prefix], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            cmd = launch_args(executable, profile, origin, prefix)
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
             for _ in range(3600):
                 if complete.wait(0.5):
                     result = json.loads(response[0])
+                    if "control" in options:
+                        check(result and result["report"]["report"]["documents"][0]["sha256"] == digest(pdf))
+                        return result
+                    if documents is not None:
+                        check(isinstance(result, list) and len(result) == len(documents))
+                        check(all(item["hash"] == digest(raw) and isinstance(item["text"], list)
+                                  for item, raw in zip(result, documents)))
+                        return [item["text"] for item in result]
                     if "review" in options:
                         check(result and result["links"] and result["clean"])
                         return result
@@ -180,6 +283,20 @@ def analyze(executable, pdf, rules, options, stop):
 
 def serialize(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
+
+def _needs_original(item):
+    """Mirror the browser gate for newly submitted decisions on immutable findings."""
+    token = item.get("literal") or item["tag"]
+    rect = item.get("box") or item.get("bounds")
+    rec = item.get("recognition")
+    return bool(item.get("rescan") or item.get("literal") or item.get("alternative")
+                or (item.get("method") == "ocr" and item.get("kind") == "near")
+                or (re.search("[A-Za-z]", token) and re.search("[\u0400-\u052f]", token))
+                or re.search(r"-[ \t]+\d", token)
+                or (rec and (rec["joined"] or rec["score"] is None or rec["score"] < 70))
+                or (rect and (rect[0] < .001 or rect[1] < .001 or
+                              rect[0] + rect[2] > .999 or rect[1] + rect[3] > .999)))
 
 
 class Inbox:
@@ -458,6 +575,8 @@ class Inbox:
               meta.get("extraction")==prev.get("extraction") and meta["rules"]==prev["rules"] and
               meta["reviewer"] in ("",account["name"],prev["reviewer"]) and
               type(meta["comment"]) is str and len(meta["comment"])<=4096)
+        if any(item["reviews"] for item in old["items"]):
+            check(all(not prev.get(k) or meta.get(k) == prev[k] for k in ("number", "issue")))
         check(isinstance(meta["masks"],list) and meta["masks"][:len(prev["masks"])]==prev["masks"]
               and len(meta["masks"])-len(prev["masks"])<=len(doc["items"])-len(old["items"]))
         check(len(doc["items"])>=len(old["items"]) and len(doc["items"])<=150000 and
@@ -486,6 +605,8 @@ class Inbox:
                       and isinstance(decision["suggestion"],str) and len(decision["suggestion"])<=128
                       and isinstance(decision["at"],str) and len(decision["at"])<=64)
                 datetime.fromisoformat(decision["at"])
+                if decision.get("action") in ("correct", "confirm") and _needs_original(item):
+                    check(item["page"] in meta["seen"])
                 check(decision["author"]==account["name"] and decision["note"].strip() and
                       decision["action"] in ("reject","confirm","correct","comment"))
         state="checked" if meta["at"] else "working"

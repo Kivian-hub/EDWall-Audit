@@ -16,6 +16,19 @@
 <script src="/issues.js" defer></script>
 <script src="/exchange.js" defer></script>
 <script src="/review_export.js" defer></script>
+<script src="/intake_choices.js" defer></script>
+<script src="/assigned_actions.js" defer></script>
+<script src="/control_delivery.js" defer></script>
+<script src="/epc_dispatch.js" defer></script>
+<script src="/epc_intake.js" defer></script>
+<script src="/register_review.js" defer></script>
+<script src="/inspection_sources.js" defer></script>
+<script src="/corrections.js" defer></script>
+<script src="/supply-delivery.js" defer></script>
+<script src="/release-queue.js" defer></script>
+<script src="/model-link.js" defer></script>
+<script src="/reference-desk.js" defer></script>
+<script src="/assigned.js" defer></script>
 <script src="/app.js" defer></script>
 <a class="skip-link" href="#main-content" data-i="Skip to main content">Skip to main content</a>
 <header>
@@ -46,6 +59,17 @@
     <label><span data-i="Password">Password</span><input id="password" type="password" autocomplete="current-password" required></label>
     <button type="submit" class="primary" data-i="Sign in">Sign in</button>
   </form>
+  <section class="panel" id="assigned" hidden>
+    <p id="assigned-context"></p>
+    <form class="actions" id="assigned-find">
+      <label><span id="assigned-label">Search</span><input type="search" id="assigned-query" maxlength="200"></label>
+      <button id="assigned-go" type="submit">Search</button>
+      <button id="assigned-pin" type="button">Save filter</button>
+      <span role="status" id="assigned-pin-status"></span>
+      <button id="assigned-export" type="button">Export</button>
+    </form>
+    <div id="assigned-list"></div>
+  </section>
   <div id="workspace" hidden>
     <p id="identity" class="context"></p>
     <details id="exchange" class="panel" hidden>

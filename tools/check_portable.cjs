@@ -169,6 +169,82 @@ async function documentChecks() {
     assert.equal(bilingual.items[1].offset,6);
     assert.equal(bilingual.items[1].box[0],0.5);
     assert.equal(readScan([{page:1,text:"Р-101"}]).items[0].tag,"Р-101");
+    const mixedStandard = {...standard,ClassRules:[{...standard.ClassRules[0],expression:"^PC-[0-9]{3}$"}]};
+    const flagged = pdf.scan({name:"supplier.pdf",project:"North",sha256:"b".repeat(64),
+        standard:mixedStandard,locations:[{page:1,text:"PС-101 PС-101",native:6,width:800,height:600,
+            marks:[{at:0,length:6,x:120,y:80,width:80,height:16,ascent:.8,angle:0}],
+            boxes:[{at:7,length:6,box:[.25,.5,.11,.05],turn:0,joined:false,score:94}]}]});
+    const [layer,image] = flagged.documents[0].items;
+    assert.equal(layer.tag,"PС-101");
+    assert.equal(layer.bounds[0],.15);
+    assert.equal(image.tag,"PC-101");
+    assert.equal(image.literal,layer.tag);
+    assert.match(pdf.csv(flagged,false),/Mixed Cyrillic and Latin/);
+    assert.match(pdf.csv(flagged,true),/X 25\.00%/);
+    assert.equal(pdf.accept(flagged,0,"Inspector","Batch").documents[0].items[1].reviews.length,0);
+    const approved = {...correction,action:"confirm",suggestion:""};
+    assert.throws(()=>pdf.review(flagged,0,1,approved),/pagesLeft/);
+    const inspected = pdf.update(flagged,0,{seen:[1]});
+    assert.equal(pdf.review(inspected,0,1,approved).documents[0].items[1].reviews.length,1);
+    // OCR agreement is separate from an engineering decision. The fixture
+    // injects readings at the raster boundary, without using a project mask.
+    const lineRules = {...standard,ClassRules:[{...standard.ClassRules[0],expression:"^QZ-[0-9]{3}-[A-Z]{2}-[0-9]{2}$"}]};
+    const first = "@3~W7-81~QY", proposed = "QZ-719-UV-33", other = "QZ-748-KB-66";
+    const context = {fillRect(){},drawImage(){},translate(){},rotate(){}};
+    sandbox.document = {createElement:()=>({getContext:()=>context})};
+    sandbox.EDWallReadPDF = async()=>({image:{width:1200,height:620,close(){}},marks:[]});
+    const simulate = async(initial, readings)=>{
+        let n = 0;
+        sandbox.EDWallOCR = async(bitmap,options)=>{
+            if(options.single){
+                const text=readings[n++];
+                return text?[{text,confidence:91}]:[];
+            }
+            return bitmap.width===1200?[{text:initial,x:227,y:293,width:460,height:48,confidence:7}]:[];
+        };
+        const locations=await pdf.recognize(new Uint8Array([1]),[{page:1,text:""}]);
+        return pdf.scan({name:"label.pdf",sha256:"d".repeat(64),standard:lineRules,locations});
+    };
+    const findings = state=>state.documents[0].items;
+    assert.equal(findings(await simulate(first,[other,proposed,null])).length,0);
+    assert.equal(findings(await simulate(first,[other,null,null])).length,0);
+    assert.equal(findings(await simulate(first,["XX-888","XX-888"])).length,0);
+    assert.equal(findings(await simulate(proposed,[other,other]))[0].tag,proposed);
+    const reread=await simulate(first,[proposed,other,proposed]);
+    assert.equal(findings(reread).length,1);
+    assert.equal(findings(reread)[0].tag,proposed);
+    assert.equal(findings(reread)[0].rescan.first,first);
+    assert.equal(findings(reread)[0].recognition.score,7);
+    assert.equal(findings(pdf.accept(reread,0,"Inspector","Batch"))[0].reviews.length,0);
+    assert.throws(()=>pdf.review(reread,0,0,approved),/pagesLeft/);
+    assert.equal(findings(pdf.review(pdf.update(reread,0,{seen:[1]}),0,0,approved))[0].reviews.length,1);
+    // A word boundary in the middle of the designation is not a tag boundary.
+    context.getImageData=(_x,_y,w,h)=>{
+        const pixels=new Uint8ClampedArray(w*h*4).fill(255);
+        pixels.fill(0,4*w*4,52*w*4);
+        return {data:pixels};
+    };
+    const split=async gap=>{
+        sandbox.EDWallOCR=async(bitmap,options)=>{
+            if(options.single)return [{text:proposed,confidence:81}];
+            return bitmap.width===1200?[
+                {text:"QZ-7I9",x:130,y:182,width:230,height:48,confidence:2},
+                {text:"~UV-33",x:360+gap,y:178,width:165,height:70,confidence:0}
+            ]:[];
+        };
+        const locations=await pdf.recognize(new Uint8Array([1]),[{page:1,text:""}]);
+        return pdf.scan({name:"pair.pdf",sha256:"e".repeat(64),standard:lineRules,locations});
+    };
+    const joined=findings(await split(18));
+    assert.equal(joined.length,1);
+    assert.equal(joined[0].tag,proposed);
+    assert.equal(joined[0].box[1],182/620);
+    assert.equal(joined[0].box[3],48/620);
+    assert.ok(joined[0].recognition.joined);
+    assert.equal(findings(await split(170)).length,0);
+    delete sandbox.EDWallOCR;
+    delete sandbox.EDWallReadPDF;
+    delete sandbox.document;
     const register = L.merge(pdf.toLinks(draft,"Audit"),pdf.toLinks(loaded,"Audit"));
     assert.equal(register.events.length,3);
     assert.equal(register.events[0].module,"Audit");

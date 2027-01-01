@@ -112,3 +112,18 @@ dialog::backdrop { background: rgba(16, 31, 32, 0.55); }
   #register button { overflow-wrap: anywhere; min-width: 0; }
 }
 @media print { #review-support { display: none !important; } }
+.assigned-field, #assigned-list summary {overflow-wrap: anywhere} #assigned-list details {padding-block: .65rem}
+
+#assigned-list section { overflow-wrap:anywhere; min-width:0 }
+#assigned-list canvas {display:block; max-width:100%; height:auto; margin:.75rem auto; background:white}
+#assigned-list .actions { display:flex; flex-wrap:wrap; gap:.5rem; margin:.75rem 0 }
+#assigned-list :is(select,input,button) { max-width:100%; margin:.25rem; white-space:normal }
+#assigned-list meter { width:min(35rem,80%); display:block; margin:.3rem 0 }
+.assigned-dashboard { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(17rem,100%),1fr)); gap:.6rem }
+.assigned-dashboard details { border:1px solid currentColor; padding:.6rem }
+#assigned-list .register-preview { max-height:50vh; overflow:auto; max-width:100%; margin:.6rem 0 }
+#assigned-list .register-preview :is(td,th) { min-width:8rem; padding:.4rem; text-align:left; overflow-wrap:anywhere }
+#assigned-list :is(.review-register,.review-basis,.supply-line) { margin:.4rem 0; padding:.4rem; overflow-wrap:anywhere }
+.original-page { overflow-wrap:anywhere; min-width:0; padding:10px; }
+.original-page canvas { display:block; max-width:100%; height:auto; margin-block:10px; }
+.original-page:focus { outline:2px solid currentColor; outline-offset:2px; }

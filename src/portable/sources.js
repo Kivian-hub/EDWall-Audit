@@ -124,7 +124,8 @@ function sourceRowProjection(data, predecessor, members, read) {
         if (delta) sourceRequire(previous, "ROW_BASE_MISSING", id);
         if (previous) sourceRequire(json(previous.keys) === json(keys), "ROW_KEY_CONFLICT", id);
         const source = members.get(id);
-        const [columns, ...records] = csvRecords(decoder.decode(read(source.sha256)), true);
+        const text = decoder.decode(read(source.sha256));
+        const [columns, ...records] = csvRecords(text, true, csvDelimiter(text));
         sourceRequire(columns?.length && columns.length === new Set(columns).size &&
             columns.every(name => name.trim()) && keys.every(key => columns.includes(key)), "ROW_HEADER_INVALID", id);
         const projects = modelProjectColumns(columns);

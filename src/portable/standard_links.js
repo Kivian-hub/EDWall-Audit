@@ -7,7 +7,7 @@ function checkLinkedRegister(table, mapping, other, config, classes, capacity) {
     requireThat(tag && field && sourceField && equipmentClass &&
         names.every(name => other.columns.includes(name)) && new Set(names).size === names.length &&
         Boolean(unit) === Boolean(sourceUnit), "chooseLink");
-    requireThat(other.rows.length && other.rows.length <= Math.min(capacity, 2000) &&
+    requireThat(other.rows.length && other.rows.length <= Math.min(capacity, 12000) &&
         other.columns.length <= 250, "tooLarge");
     const value = (row, key) => key ? String(row.cells.get(key)?.value ?? "") : "";
     const address = (data, row, key) => columnLabel(data.columns.indexOf(key)) + row.index;

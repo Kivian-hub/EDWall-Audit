@@ -142,3 +142,78 @@ def test_browser_uses_explicit_order_on_export():
         const links=pdf.toLinks(report,'Audit');
         console.log(JSON.stringify(links.editions[1].sequence));
     """, {}) == "3"
+
+
+def test_document_card_row_review_opens_exact_document_index():
+    """Regression: clicking Review on a tag row inside grouped document cards must pass numeric index d."""
+    assert evaluate(r"""
+        const assert=require('node:assert/strict');
+        function makeNode(tag){
+            const node={tagName:tag.toUpperCase(),children:[],attributes:{},dataset:{},style:{},
+                classList:{toggle(){}},textContent:'',value:'',type:'',open:false,parentElement:null,
+                get firstChild(){return this.children[0]||null;},
+                append(...kids){for(const k of kids){const c=typeof k==='string'?{tagName:'#TEXT',textContent:k,children:[],parentElement:this}:k;c.parentElement=this;this.children.push(c);}},
+                replaceChildren(...kids){this.children=[];this.append(...kids);},
+                setAttribute(k,v){this.attributes[k]=String(v);},
+                addEventListener(){},remove(){},showModal(){this.open=true;},close(){this.open=false;},
+                attachShadow(){this.shadowRoot=makeNode('shadow');return this.shadowRoot;},
+                querySelector(sel){
+                    const cls=sel.startsWith('.')?sel.slice(1):null;
+                    const stack=[...this.children];
+                    while(stack.length){
+                        const cur=stack.shift();
+                        if(cls && cur.className===cls)return cur;
+                        if(!cls && cur.tagName===sel.toUpperCase())return cur;
+                        if(cur.children)stack.push(...cur.children);
+                    }
+                    return null;
+                },
+                querySelectorAll(pred){
+                    const out=[], stack=[...this.children];
+                    while(stack.length){
+                        const cur=stack.shift();
+                        if(pred(cur))out.push(cur);
+                        if(cur.children)stack.push(...cur.children);
+                    }
+                    return out;
+                }
+            };
+            return node;
+        }
+        globalThis.Option=function(text,value){const o=makeNode('option');o.textContent=text;o.value=value;return o;};
+        globalThis.document={
+            documentElement:{dataset:{theme:'light'},classList:{contains:()=>false}},
+            body:makeNode('body'),
+            createElement:makeNode,
+        };
+        require('./document-register.js');require('./pdf-review.js');
+        const pdf=globalThis.EDWallPDF;
+        const standard={meta:{project_id:'Training',package_id:'P1',revision:'R1'},
+            Classes:[{id:'pump',code:'Pump'}],ClassRules:[{class_id:'pump',expression:'^P-[0-9]{3}$'}]};
+        const r0=pdf.scan({name:'DOC-100_R00.pdf',sha256:'1'.repeat(64),standard,
+            locations:[{text:'P-101',page:1,offset:0}],project:'North'});
+        const r1=pdf.scan({name:'DOC-100_R01.pdf',sha256:'2'.repeat(64),standard,
+            locations:[{text:'P-102',page:1,offset:0}],project:'North'});
+        let state=pdf.combine(
+            pdf.update(r0,0,{number:'DOC-100',issue:'00'}),
+            pdf.update(r1,0,{number:'DOC-100',issue:'01'}),
+        );
+        const host=makeNode('div');
+        const ui=pdf.mount({module:'Audit',host,language:()=>'en',get:()=>state,set:async s=>{state=s;}});
+        ui.show();
+        const shadow=document.body.children.find(c=>c.shadowRoot).shadowRoot;
+        const dialog=shadow.querySelector('dialog');
+        // All-documents view shows both revisions under one card; clicking Review on each tag must open showDecisionForm
+        const reviewBtns=dialog.querySelectorAll(n=>n.tagName==='BUTTON' && n.textContent==='Review');
+        assert.equal(reviewBtns.length, 2, 'Expected 2 Review buttons across both editions');
+        const seenHeadings=[];
+        for(let idx=0; idx<2; idx++){
+            ui.show();
+            const btns=dialog.querySelectorAll(n=>n.tagName==='BUTTON' && n.textContent==='Review');
+            btns[idx].onclick();
+            const h3=dialog.querySelector('h3');
+            assert.ok(h3, 'showDecisionForm should render heading without throwing');
+            seenHeadings.push(h3.textContent);
+        }
+        console.log(JSON.stringify(seenHeadings));
+    """, {}) == ["P-101 · DOC-100_R00.pdf · Page 1", "P-102 · DOC-100_R01.pdf · Page 1"]
