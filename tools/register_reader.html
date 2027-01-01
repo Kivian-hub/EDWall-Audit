@@ -206,7 +206,7 @@ function inspect(bytes) {
     if(!linked && body.schema!=="edwall.handover.catalog.v1") return issue("version","schema");
     if(typeof body.scope!=="string" || !body.scope.trim() || body.scope.length>512) return issue("scope","scope");
     const at=body.asOf;
-    if(typeof at!=="string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(at) ||
+    if(typeof at!=="string" || !/^\d{4}-\d\d-\d\dT\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(at) ||
         !Number.isFinite(Date.parse(at)) || new Date(at).toISOString()!==(at.length===20?at.slice(0,-1)+".000Z":at))
         return issue("time","asOf");
     if(typeof body.sha256!=="string" || !/^[0-9a-f]{64}$/.test(body.sha256)) return issue("checksum","sha256");
