@@ -6,7 +6,7 @@ Run from the Audit root with Python 3.12 or later. The full current suite uses t
 |---|---|---|
 | `python -B -m pytest -rs` | pytest 9.1.1 | Standalone reconciliation, readers, ledger, review and security |
 | `python -B tools/ci_check.py` | Same plus Node.js 20+ | Standalone tests, compilation, SVG parsing and Portable date boundaries |
-| `python -B tools/verify.py integration` | Contracts 0.1.4 and browser tools | Package exchange, conflict review and offline Portable |
+| `python -B tools/verify.py integration` | Contracts 0.1.5.dev6 and browser tools | Package exchange, conflict review and offline Portable |
 | `python -B tools/verify.py all` | All current dependencies | Standalone and integration together |
 | `python -B tools/verify.py historical` | Original verification pack with the sibling layout | Authenticity and legacy reproductions |
 | `python -B tools/verify.py with-archives` | All of the above | Both runs with independent exit codes, nonzero if either fails |
@@ -21,12 +21,12 @@ Both commands check `test_*.py` and `*_test.py` files against `pytest.ini`, the 
 
 ## Installation for a clean checkout
 
-Use a fresh environment and an authorized local wheel directory containing edwall-contracts 0.1.4, pytest 9.1.1 and dependencies. To build Audit, also supply setuptools 77.0.3 or later and the wheel builder. If building Contracts too, use the matching source checkout in a sibling directory. No sibling source checkout is required to run current tests after installing the wheels.
+Use a fresh environment and an authorized local wheel directory containing edwall-contracts 0.1.5.dev6, pytest 9.1.1 and dependencies. To build Audit, also supply setuptools 77.0.3 or later and the wheel builder. If building Contracts too, use the matching source checkout in a sibling directory. No sibling source checkout is required to run current tests after installing the wheels.
 
 ```powershell
 # Optional when you already have the two wheels
 python -m pip wheel --no-index --no-build-isolation --wheel-dir "$env:EDWALL_WHEELS" ../Contracts .
-python -m pip install --no-index --find-links "$env:EDWALL_WHEELS" edwall-audit==0.1.0rc8 pytest==9.1.1
+python -m pip install --no-index --find-links "$env:EDWALL_WHEELS" edwall-audit==0.1.0rc9 pytest==9.1.1
 
 # Set NODE_PATH to local node_modules containing the Playwright package.
 # This example assumes it has already been provisioned under .local/browser.
