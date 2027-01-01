@@ -1,0 +1,97 @@
+{
+  "name": "Handover to Hub",
+  "encoding": "UTF-8",
+  "maxBytes": 33554432,
+  "required": [
+    "schema",
+    "scope",
+    "asOf",
+    "sha256",
+    "tags"
+  ],
+  "additionalProperties": false,
+  "fields": {
+    "schema": {
+      "const": "edwall.handover.catalog.v1"
+    },
+    "scope": {
+      "nonBlank": true,
+      "maxUtf16": 512
+    },
+    "asOf": {
+      "type": "UTC",
+      "fractionalDigits": [
+        0,
+        3
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "source": "Audit"
+    },
+    "tags": {
+      "type": "array",
+      "unique": true,
+      "minItems": 1,
+      "maxItems": 100000,
+      "items": {
+        "type": "string",
+        "nonBlank": true,
+        "maxUtf16": 240
+      }
+    }
+  },
+  "equipment": {
+    "schema": "edwall.handover.catalog.v2",
+    "required": [
+      "schema",
+      "scope",
+      "asOf",
+      "sha256",
+      "tags",
+      "anchors"
+    ],
+    "anchors": {
+      "matchesOrderOf": "tags",
+      "count": "length of tags",
+      "nullableItems": true,
+      "required": [
+        "project",
+        "site",
+        "position",
+        "instance",
+        "revision",
+        "document",
+        "tag",
+        "cell",
+        "source",
+        "standard"
+      ],
+      "text": {
+        "nonBlank": true,
+        "maxUtf16": 240,
+        "excludeControls": [
+          "C0",
+          "DEL",
+          "C1"
+        ]
+      },
+      "lowercaseSha256": [
+        "source",
+        "standard.publicationSha256"
+      ],
+      "standard": {
+        "nullable": true,
+        "required": [
+          "revision",
+          "publicationSha256",
+          "stageId",
+          "classId",
+          "propertyId",
+          "requirementId"
+        ]
+      }
+    }
+  }
+}

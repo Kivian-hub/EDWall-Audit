@@ -1,0 +1,45 @@
+{
+  "schema": "edwall.handover.catalog.v2",
+  "scope": "Pump station",
+  "asOf": "2026-12-27T12:45:30Z",
+  "sha256": "3f48d11458e37cd22c904295e44cb2e10fec3d19095046a0c9197efb3c5286c7",
+  "tags": [
+    "Entry 1",
+    "Entry 2",
+    "Entry 3"
+  ],
+  "anchors": [
+    {
+      "project": "Plant",
+      "site": "North",
+      "position": "M-102",
+      "instance": "SN-001",
+      "revision": "A1",
+      "document": "Motor-001",
+      "tag": "M-102",
+      "cell": "Motors.csv#B2",
+      "source": "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133",
+      "standard": null
+    },
+    {
+      "project": "Plant",
+      "site": "North",
+      "position": "M-102",
+      "instance": "SN-002",
+      "revision": "A1",
+      "document": "Motor-002",
+      "tag": "M-102",
+      "cell": "Motors.csv#B3",
+      "source": "39631bb5e5dc9326b23f8c00bf43440a84ce711315c6b799de554c56aa04d133",
+      "standard": {
+        "revision": "R1",
+        "publicationSha256": "7e868dd739f0c090d5973a555fa6a47d8c427bd4ae4983fcd4e8d1e9cc5ae4a9",
+        "stageId": "Delivery",
+        "classId": "Motor",
+        "propertyId": "Power",
+        "requirementId": "Rated power"
+      }
+    },
+    null
+  ]
+}
