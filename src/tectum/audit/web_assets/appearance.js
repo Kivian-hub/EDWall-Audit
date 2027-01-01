@@ -1,7 +1,6 @@
-// Both editions share display preferences only. No work data is stored here.
+// Only display preferences are shared. No work data is stored here.
 function appearanceLabels() {
     const ru = document.documentElement.lang === "ru";
-    document.getElementById("interface-label").textContent = ru ? "Интерфейс" : "Interface";
     document.getElementById("theme-label").textContent = ru ? "Тема" : "Theme";
     const density = document.getElementById("studio-density");
     if (density) {
@@ -14,7 +13,7 @@ function appearanceLabels() {
     names.forEach((name, index) => { theme.options[index].textContent = name; });
     for (const link of document.querySelectorAll(".server-shell nav a, #signed-out a, #preview-signin a")) {
         const prefs = new URLSearchParams({
-            lang: document.documentElement.lang, ui: document.documentElement.dataset.interface, theme: theme.value
+            lang: document.documentElement.lang, theme: theme.value
         });
         link.search = prefs.toString();
     }
@@ -53,15 +52,8 @@ function bindAppearance() {
     density.id = "studio-density";
     density.append(new Option("Regular", "regular"), new Option("Compact", "compact"));
     document.getElementById("theme").closest("label").after(density);
-    function applyDensity() {
-        density.hidden = root.dataset.interface !== "studio";
-        if (density.hidden) delete root.dataset.density;
-        else root.dataset.density = density.value;
-    }
-    preference("studio-density", "density", "edwall.studio.density.v1", "regular", applyDensity);
-    preference("interface", "ui", "edwall.interface.v1", "atlas", value => {
-        root.dataset.interface = value;
-        applyDensity();
+    preference("studio-density", "density", "edwall.studio.density.v1", "regular", value => {
+        root.dataset.density = value;
     });
     function applyTheme(value) {
         root.dataset.theme = value === "auto" ? (dark.matches ? "dark" : "light") : value;

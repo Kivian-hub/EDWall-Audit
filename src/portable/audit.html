@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-interface="atlas" data-theme="light">
+<html lang="en" data-interface="studio" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="application-version" content="{{AUDIT_VERSION}}">
@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
 <title>EDWall · Audit Portable</title>
 <style>
-/* ATLAS_TOKENS */
+/* BASE_STYLES */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
@@ -217,9 +217,6 @@ input::placeholder { color: var(--muted); opacity: 1; }
   <strong>EDWall · Audit Portable</strong>
   <div class="tools">
     <select id="lang" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option></select>
-    <label class="preference"><span id="interface-label">Interface</span>
-      <select id="interface"><option value="atlas">Atlas</option><option value="eims">EIMS</option><option value="studio">Spatial Studio</option></select>
-    </label>
     <label class="preference"><span id="theme-label">Theme</span>
       <select id="theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
     </label>

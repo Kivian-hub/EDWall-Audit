@@ -18,7 +18,8 @@ async function verify(url, language) {
         async function check(page,lang,theme,ui) {
             assert.equal(await page.locator("html").getAttribute("lang"),lang);
             assert.equal(await page.locator("#theme").inputValue(),theme);
-            assert.equal(await page.locator("#interface").inputValue(),ui);
+            assert.equal(await page.locator("#interface").count(),0);
+            assert.equal(await page.locator("html").getAttribute("data-interface"),ui);
         }
         async function select(page,id,key) {
             const field=page.locator("#"+id);
@@ -28,11 +29,11 @@ async function verify(url, language) {
         const original=await open(url);
         await select(original,language,"End");
         await select(original,"theme","End");
-        await select(original,"interface","End");
+        await select(original,"studio-density","End");
         await check(original,"ru","dark","studio");
         await original.close();
         const linked=await open(url+"?lang=en&ui=eims&theme=auto");
-        await check(linked,"en","auto","eims");
+        await check(linked,"en","auto","studio");
         await linked.close();
         const standalone=await open(url);
         await check(standalone,"ru","dark","studio");
@@ -40,7 +41,7 @@ async function verify(url, language) {
         const manual=await open(url+"?lang=en&ui=eims&theme=auto");
         await select(manual,language,"End");
         await select(manual,"theme","End");
-        await select(manual,"interface","End");
+        await select(manual,"studio-density","End");
         await manual.reload();
         await check(manual,"ru","dark","studio");
         assert.deepEqual(errors,[]);

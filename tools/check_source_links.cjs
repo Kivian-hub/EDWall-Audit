@@ -233,7 +233,7 @@ async function scenario(p, name, lang) {
     const browser = await chromium.launch({channel:"msedge",headless:true,args:["--disable-background-networking"]});
     try {
         for (const lang of ["en","ru"]) for (const [ui,theme,width] of [
-            ["atlas","light",1440],["eims","light",1024],["atlas","dark",720],["eims","dark",800]]) {
+            ["studio","light",1440],["studio","light",1024],["studio","dark",720],["studio","dark",800]]) {
             const name = [lang,ui,theme,width].join("-");
             const context = await browser.newContext({viewport:{width,height:900}, deviceScaleFactor:width===720 ? 2 : 1});
             context.setDefaultTimeout(6000);

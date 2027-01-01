@@ -1,4 +1,4 @@
-"""Build the standalone Audit HTML with bundled Atlas styles and scripts."""
+"""Build the standalone Audit HTML with bundled Spatial Studio styles and scripts."""
 
 import argparse
 from pathlib import Path
@@ -15,7 +15,7 @@ def build(output):
     template = template.replace("<!-- STANDARD_WORKSPACE -->", (PORTABLE / "standard.html").read_text(encoding="utf-8"))
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     template = template.replace("{{AUDIT_VERSION}}", version)
-    atlas = (ROOT / "src/tectum/audit/web_assets/atlas.css").read_text(encoding="utf-8")
+    base_styles = (ROOT / "src/tectum/audit/web_assets/base.css").read_text(encoding="utf-8")
     assets = ROOT / "src/tectum/audit/web_assets"
     template = template.replace("/* APPEARANCE */", (assets / "appearance.css").read_text(encoding="utf-8"))
     core = "\n".join((PORTABLE / name).read_text(encoding="utf-8") for name in
@@ -40,7 +40,7 @@ def build(output):
     ])
     policy = (ROOT / "src/tectum/audit/source_policy.json").read_text(encoding="utf-8")
     code = "const sourcePolicy = " + policy.rstrip() + ";\n" + code
-    html = template.replace("/* ATLAS_TOKENS */", atlas).replace("/* PORTABLE_CODE */", code)
+    html = template.replace("/* BASE_STYLES */", base_styles).replace("/* PORTABLE_CODE */", code)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(html, encoding="utf-8", newline="\n")
 

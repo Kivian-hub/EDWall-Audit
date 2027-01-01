@@ -124,7 +124,7 @@ async function login(browser, account) {
         await edited;
         await route.fulfill({response:reply});
     },{times:1});
-    await page.goto(origin+"/?lang="+language+"&ui="+(ru?"eims":"atlas")+"&theme="+(ru?"dark":"light"));
+    await page.goto(origin+"/?lang="+language+"&ui="+"studio"+"&theme="+(ru?"dark":"light"));
     await input("#name",account);
     await input("#password",process.env.TRAINING_LOGIN);
     const initial=page.waitForResponse(r=>r.url()===origin+"/api/me" && r.status()===401);

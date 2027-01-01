@@ -75,7 +75,7 @@ async function replay(browser, lang) {
     page.on("pageerror", error => { console.log(error); errors.push(error.message); });
     page.setDefaultTimeout(7500);
     try {
-        await page.goto(pathToFileURL(portable).href + "?lang=" + lang + "&ui=atlas");
+        await page.goto(pathToFileURL(portable).href + "?lang=" + lang + "&ui=studio");
         await page.click("#workspace-sources");
         await page.setInputFiles("#intake-descriptor", file("delivery.json", descriptor));
         await page.setInputFiles("#intake-files", examples.map(job => ({

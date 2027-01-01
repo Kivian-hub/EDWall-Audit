@@ -506,7 +506,6 @@ function renderInspection() {
 }
 
 const studioReview = reviewStudio();
-byId("interface").addEventListener("change", () => render());
 function render() {
     studioReview.begin(session && session.role !== "operator" ? selected : null);
     document.title = local("EDWall · Audit Server — Data review");

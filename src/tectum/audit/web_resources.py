@@ -41,7 +41,7 @@ RESOURCES = {"/": ("index.html", "text/html"), "/preview": ("preview.html", "tex
           "/appearance.css": ("appearance.css", "text/css"),
           "/appearance.js": ("appearance.js", "text/javascript"),
           "/session_guard.js": ("session_guard.js", "text/javascript"),
-          "/atlas.css": ("atlas.css", "text/css"), "/app.css": ("app.css", "text/css"),
+          "/base.css": ("base.css", "text/css"), "/app.css": ("app.css", "text/css"),
           "/preview.css": ("preview.css", "text/css"),
           "/sources.js": ("sources.js", "text/javascript")}
 

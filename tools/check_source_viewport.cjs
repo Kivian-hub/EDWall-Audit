@@ -126,7 +126,7 @@ async function check(p,h,options) {
     const browser=await chromium.launch({channel:"msedge",headless:true,
         args:["--disable-background-networking","--host-resolver-rules=MAP * ~NOTFOUND"]});
     try {
-        for (const lang of ["ru","en"]) for (const ui of ["atlas","eims"]) for (const theme of ["dark","light"]) {
+        for (const lang of ["ru","en"]) for (const ui of ["studio"]) for (const theme of ["dark","light"]) {
             const context=await browser.newContext({offline:true,serviceWorkers:"block",viewport:{width:768,height:900}});
             context.setDefaultTimeout(7000);
             context.on("page",p=>p.on("pageerror",e=>report.errors.push(e.message)));

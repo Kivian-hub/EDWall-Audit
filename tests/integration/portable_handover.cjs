@@ -77,21 +77,21 @@ async function main() {
             await page.keyboard.press("Enter");
             const popup = await next;
             await popup.waitForLoadState("domcontentloaded");
-            assert.match(popup.url(), /\/Apps\/Handover\/Handover\.html\?lang=en&theme=dark&ui=(?:atlas|eims)#audit=[a-f0-9]{32}$/);
-            assert.equal(new URL(popup.url()).searchParams.get("ui"), ui);
+            assert.match(popup.url(), /\/Apps\/Handover\/Handover\.html\?lang=en&theme=dark#audit=[a-f0-9]{32}$/);
+            assert.equal(new URL(popup.url()).searchParams.has("ui"), false);
             return popup;
         }
 
         assert(await button("send").isDisabled());
         await calculate(right);
-        assert.equal(await page.getAttribute("html", "data-interface"), "atlas");
-        const initial = await send("accept", "atlas");
+        assert.equal(await page.getAttribute("html", "data-interface"), "studio");
+        const initial = await send("accept", "studio");
         await status("confirmed receipt");
         await initial.close();
-        await page.selectOption("#interface", "eims");
+        await page.selectOption("#studio-density","compact");
         await page.selectOption("#theme", "auto");
         await page.emulateMedia({colorScheme: "light"});
-        await page.waitForSelector('html[data-interface="eims"][data-theme="light"]');
+        await page.waitForSelector('html[data-interface="studio"][data-theme="light"]');
         await page.emulateMedia({colorScheme: "dark"});
         await page.waitForSelector('html[data-theme="dark"]');
         await page.selectOption("#theme", "dark");
@@ -115,11 +115,11 @@ async function main() {
         assert.deepEqual(rows[0].recipients, [{assignment: "0001", recipient: '["Design, LLC"]', amount: "12345678901234567.09"}]);
         assert.equal(saved.payload.totals[0].source, "12345678901234567.10");
         assert.deepEqual(review, {reviewer: "Reviewer", reason: "Checked assignments"});
-        const corrupt = await send("corrupt", "eims");
+        const corrupt = await send("corrupt", "studio");
         await status("does not match");
         assert(await button("receipt").isHidden());
         await corrupt.close();
-        const popup = await send("accept", "eims");
+        const popup = await send("accept", "studio");
         await status("confirmed receipt");
         assert.deepEqual(JSON.parse(await popup.innerText("body")), saved);
         const receipt = await download("receipt");
@@ -183,8 +183,8 @@ async function main() {
         assert.equal(await button("history").locator("li").count(), 2);
         await button("history").locator("button").first().click();
         assert.equal(await page.innerText('#register [aria-pressed="true"]'), "A");
-        await page.selectOption("#interface", "atlas");
-        const hold = await send("hold", "atlas");
+        await page.selectOption("#studio-density","regular");
+        const hold = await send("hold", "studio");
         await page.fill("#scope", "changed");
         await hold.evaluate(() => window.resume());
         await page.waitForTimeout(100);

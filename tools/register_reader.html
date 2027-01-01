@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-interface="studio">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -18,13 +18,10 @@ p,li{overflow-wrap:anywhere}li{margin-bottom:.65rem}ul{padding-left:1.4rem}
 #result{border-left:.25rem solid #15535a;padding:.5rem .9rem;background:#e5f1ec}
 #result.bad{border-color:#9c3a16;background:#fff0dd}
 :root{--bg:#fbfbf7;--fg:#142c38;--muted:#49616b;--surface:#ffffff;--border:#88a1a8;--accent:#15535a;--accent-fg:#ffffff;--code-bg:#eef4f2}
-[data-interface="eims"]{--bg:#f4f7fb;--surface:#ffffff;--border:#a8bbd0;--accent:#2255a4;--code-bg:#eaf0f8}
 @media(prefers-color-scheme:dark){
   [data-theme="auto"]{--bg:#14232b;--fg:#e5eff0;--muted:#9cbdc2;--surface:#1a2d36;--border:#44616b;--accent:#9fd9d7;--accent-fg:#14232b;--code-bg:#102027}
-  [data-theme="auto"][data-interface="eims"]{--bg:#161b24;--fg:#e6edf7;--muted:#9eb0c7;--surface:#1e2633;--border:#415066;--accent:#8ab4f8;--accent-fg:#101926;--code-bg:#131820}
 }
 [data-theme="dark"]{--bg:#14232b;--fg:#e5eff0;--muted:#9cbdc2;--surface:#1a2d36;--border:#44616b;--accent:#9fd9d7;--accent-fg:#14232b;--code-bg:#102027}
-[data-theme="dark"][data-interface="eims"]{--bg:#161b24;--fg:#e6edf7;--muted:#9eb0c7;--surface:#1e2633;--border:#415066;--accent:#8ab4f8;--accent-fg:#101926;--code-bg:#131820}
 
 body{color:var(--fg);background:var(--bg)}
 header{border-color:var(--accent)}
@@ -63,9 +60,6 @@ select,input,button{max-width:100%;min-width:0;font:inherit}
 <main>
 <header><b>EDWall · Audit</b>
   <div class="controls">
-    <label><span id="ui-label">Interface</span>
-      <select id="interface-select"><option value="atlas">Atlas</option><option value="eims">EIMS</option><option value="studio">Spatial Studio</option></select>
-    </label>
     <label><span id="theme-label">Theme</span>
       <select id="theme-select"><option value="auto" id="opt-auto">Auto</option><option value="light" id="opt-light">Light</option><option value="dark" id="opt-dark">Dark</option></select>
     </label>
@@ -231,11 +225,9 @@ function bindReader(id, key, attribute) {
         rememberReader(key, control.value);
     });
 }
-bindReader("interface-select", "ui", "interface");
 bindReader("theme-select", "theme", "theme");
 bindReader("reader-density", "density", "density");
 function readerLabels(tr) {
-    document.getElementById("ui-label").textContent = tr("Interface", "Интерфейс");
     document.getElementById("theme-label").textContent = tr("Theme", "Тема");
     document.getElementById("opt-auto").textContent = tr("System", "Системная");
     document.getElementById("opt-light").textContent = tr("Light", "Светлая");

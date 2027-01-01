@@ -69,8 +69,8 @@ async function details(page, lang, id, key, action, reason) {
 }
 
 async function viewport(page, lang, controls) {
-    for (const ui of ["atlas","eims"]) for (const theme of ["light","dark"]) {
-        await page.selectOption("#interface",ui);
+    for (const ui of ["studio"]) for (const theme of ["light","dark"]) {
+        assert.equal(await page.locator("#interface").count(),0);
         await page.selectOption("#theme",theme);
         for (const zoom of [1,2]) for (const width of [683,800,768,1024,1440]) {
             const key=[lang,ui,theme,width,zoom].join("-");

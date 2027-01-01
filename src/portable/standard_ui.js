@@ -594,7 +594,6 @@ function initializeStandardReview() {
     $("origin").addEventListener("keydown",event=>{
         if (event.key==="Escape" && !event.isComposing) $("close").click();
     });
-    byId("interface").addEventListener("change",drawTable);
     byId("main-content").querySelector("nav").addEventListener("click",event=>{
         if (event.target.closest("button[id^=workspace-]") && byId("standard-page").hidden) closeOrigin();
     });

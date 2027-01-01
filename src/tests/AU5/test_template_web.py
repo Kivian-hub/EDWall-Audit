@@ -268,7 +268,7 @@ def test_preview_ui_assets_are_routed_and_api_still_requires_auth(web):
     assert ".preview-summary" in style
     for route in ("/", "/preview", "/preview.html", "/e16"):
         status, content_type, html = raw_get(route + "?lang=ru&theme=dark&ui=eims")
-        assert 'id="interface"' in html and 'id="theme"' in html
+        assert 'id="interface"' not in html and 'data-interface="studio"' in html and 'id="theme"' in html
         assert '/appearance.css' in html and '/appearance.js' in html
         assert status == 200 and content_type.startswith("text/html")
     assert raw_get("/api/me?lang=ru&theme=dark")[0] == 401

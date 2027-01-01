@@ -1,6 +1,6 @@
 # EDWall Audit · First steps
 
-**v2027.01.01.2 · Linux PC · Edge or Chrome · Training data only**
+**v2027.01.02.1 · Linux PC · Edge or Chrome · Training data only**
 
 1. Open Audit-Portable.html for a sample. Load the published standard and register, map the tag, class and properties, then run the check. Trace exceptions to the original cell or document page.
 2. For named reviews install the included wheel in a clean Python 3.12+ environment with `python -m pip install --no-index ./edwall_audit-0.1.0rc10-py3-none-any.whl`. Run `python -m tectum.audit.web --help` for project and scope settings.
@@ -11,7 +11,7 @@ Keep original files and work in a new folder. Before installing, compare each do
 
 ## Первые шаги
 
-**v2027.01.01.2 · ПК с Linux · Edge или Chrome · Учебные данные**
+**v2027.01.02.1 · ПК с Linux · Edge или Chrome · Учебные данные**
 
 1. Для знакомства откройте `Audit-Portable.html` из архива Portable, выберите RU и учебный пример. Для своего проекта загрузите опубликованный стандарт и реестр. Сопоставьте столбцы тега, класса и свойств. Нажмите **Проверить реестр** и выберите **Требуют внимания**.
 2. Сверьте значение с исходной ячейкой или страницей документа. Для скана проверьте обозначение по оригиналу. Регистрацию сведений по документам начинайте здесь. Для модели принимайте только разрешённые теги и атрибуты.
@@ -23,10 +23,10 @@ Keep original files and work in a new folder. Before installing, compare each do
 
 ## Spatial Studio
 
-Choose **Spatial Studio**. In the comparison, select a finding and check the original sheet or PDF fragment. After changing a filter, select the item again before issuing a finding. Under **Model properties**, search by name or value. Saving a comparison retains every property. Links for 3D are available only for a confirmed release with matching documents.
+In the comparison, select a finding and check the original sheet or PDF fragment. After changing a filter, select the item again before issuing a finding. Under **Model properties**, search by name or value. Saving a comparison retains every property. Links for 3D are available only for a confirmed release with matching documents.
 
-Выберите **Spatial Studio**. В сверке откройте расхождение и проверьте исходный лист или фрагмент PDF. После смены фильтра заново выберите запись перед выдачей замечания. В разделе **Свойства модели** ищите по названию или значению. В файл сверки входят все свойства. Связи для 3D можно сохранить, когда есть выпуск и совпадающие документы.
+В сверке откройте расхождение и проверьте исходный лист или фрагмент PDF. После смены фильтра заново выберите запись перед выдачей замечания. В разделе **Свойства модели** ищите по названию или значению. В файл сверки входят все свойства. Связи для 3D можно сохранить, когда есть выпуск и совпадающие документы.
 
 ## Releases · Выпуски
 
-[Standard](https://github.com/Kivian-hub/EDWall-Standard/releases/tag/v2027.01.01.2) · [Audit](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v2027.01.01.2) · [3D](https://github.com/Kivian-hub/EDWall-3D/releases/tag/v2027.01.01.2) · [Handover](https://github.com/Kivian-hub/EDWall-Handover/releases/tag/v2027.01.01.2) · [Hub](https://github.com/Kivian-hub/EDWall-Hub/releases/tag/v2027.01.01.2)
+[Standard](https://github.com/Kivian-hub/EDWall-Standard/releases/tag/v2027.01.02.1) · [Audit](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v2027.01.02.1) · [3D](https://github.com/Kivian-hub/EDWall-3D/releases/tag/v2027.01.02.1) · [Handover](https://github.com/Kivian-hub/EDWall-Handover/releases/tag/v2027.01.02.1) · [Hub](https://github.com/Kivian-hub/EDWall-Hub/releases/tag/v2027.01.02.1)
