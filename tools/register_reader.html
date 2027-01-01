@@ -17,14 +17,67 @@ summary{cursor:pointer;padding:.7rem 0}details{border-bottom:1px solid #acbabe}
 p,li{overflow-wrap:anywhere}li{margin-bottom:.65rem}ul{padding-left:1.4rem}
 #result{border-left:.25rem solid #15535a;padding:.5rem .9rem;background:#e5f1ec}
 #result.bad{border-color:#9c3a16;background:#fff0dd}
-@media(prefers-color-scheme:dark){body{background:#14232b;color:#e5eff0}header,header button{border-color:#9cbdc2}
-button,::file-selector-button{background:#9fd9d7;color:#14232b}#result{background:#173837;border-color:#9fd9d7}
-#result.bad{background:#482b22;border-color:#e6ac7e}}
+:root{--bg:#fbfbf7;--fg:#142c38;--muted:#49616b;--surface:#ffffff;--border:#88a1a8;--accent:#15535a;--accent-fg:#ffffff;--code-bg:#eef4f2}
+[data-interface="eims"]{--bg:#f4f7fb;--surface:#ffffff;--border:#a8bbd0;--accent:#2255a4;--code-bg:#eaf0f8}
+@media(prefers-color-scheme:dark){
+  [data-theme="auto"]{--bg:#14232b;--fg:#e5eff0;--muted:#9cbdc2;--surface:#1a2d36;--border:#44616b;--accent:#9fd9d7;--accent-fg:#14232b;--code-bg:#102027}
+  [data-theme="auto"][data-interface="eims"]{--bg:#161b24;--fg:#e6edf7;--muted:#9eb0c7;--surface:#1e2633;--border:#415066;--accent:#8ab4f8;--accent-fg:#101926;--code-bg:#131820}
+}
+[data-theme="dark"]{--bg:#14232b;--fg:#e5eff0;--muted:#9cbdc2;--surface:#1a2d36;--border:#44616b;--accent:#9fd9d7;--accent-fg:#14232b;--code-bg:#102027}
+[data-theme="dark"][data-interface="eims"]{--bg:#161b24;--fg:#e6edf7;--muted:#9eb0c7;--surface:#1e2633;--border:#415066;--accent:#8ab4f8;--accent-fg:#101926;--code-bg:#131820}
+
+body{color:var(--fg);background:var(--bg)}
+header{border-color:var(--accent)}
+select,button,input,::file-selector-button{color:var(--fg);border:1px solid var(--border);background:var(--surface);border-radius:.35rem;padding:.4rem .6rem}
+#result{background:var(--code-bg);border-color:var(--accent)}
+#result.bad{background:#fff0dd;color:#78320c}
+
+header,.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}
+header{justify-content:space-between}
+.controls label{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;font-weight:400;margin:0}
+select,input,button{max-width:100%;min-width:0;font:inherit}
+:root[data-theme="dark"]{color-scheme:dark}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"]{color-scheme:dark}}
+[data-interface="studio"] main{max-width:76rem}
+[data-interface="studio"] h1{font:650 clamp(1.45rem,3vw,2.1rem)/1.2 system-ui;margin:1rem 0}
+[data-interface="studio"] :is(.panel,section){background:var(--surface);border:1px solid var(--border);padding:1rem;border-radius:.75rem}
+[data-interface="studio"] #sheet-result:not(:empty){border-left:4px solid var(--accent);background:var(--code-bg);padding:.9rem;line-height:1.7;font:inherit;overflow-wrap:anywhere}
+[data-interface="studio"] #sheet-navigate{background:var(--accent);color:var(--accent-fg);border-radius:.5rem}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+[data-density="compact"] :is(input,button,select){min-height:1.9rem;padding-block:.18rem}
+[data-density="compact"] main :is(.panel,section){margin-block:.55rem;padding:.6rem}
+@media(min-width:60rem){
+  [data-interface="studio"] .register{display:grid;grid-template-columns:2fr 3fr;gap:1rem}
+  [data-interface="studio"] .register section{margin:.25rem 0;min-width:0}
+  [data-interface="studio"] .panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:.6rem 1.5rem;align-items:start}
+  [data-interface="studio"] .panel #sheet-result{grid-column:2;grid-row:1/4;margin:0;min-width:0}
+}
+@page{size:A4;margin:14mm}
+@media print{
+  :root,body,main,main *{color-scheme:light!important;background:white!important;color:black!important;box-shadow:none!important}
+  .controls,button,input,details,label{display:none!important}
+  main :is(.register,.panel){display:block!important}
+  #sheet-result{white-space:pre-wrap;overflow-wrap:anywhere}
+}
 </style>
 <main>
-<header><b>EDWall · Handover → Hub</b><button id="language" type="button">Русский</button></header>
+<header><b>EDWall · Audit</b>
+  <div class="controls">
+    <label><span id="ui-label">Interface</span>
+      <select id="interface-select"><option value="atlas">Atlas</option><option value="eims">EIMS</option><option value="studio">Spatial Studio</option></select>
+    </label>
+    <label><span id="theme-label">Theme</span>
+      <select id="theme-select"><option value="auto" id="opt-auto">Auto</option><option value="light" id="opt-light">Light</option><option value="dark" id="opt-dark">Dark</option></select>
+    </label>
+    <label><span id="density-label">Spacing</span>
+      <select id="reader-density"><option value="regular">Regular</option><option value="compact">Compact</option></select>
+    </label>
+    <button type="button" id="language">Русский</button>
+  </div>
+</header>
 <h1 id="title">Check a register</h1>
 <p id="intro"></p>
+<div class="register">
 <section>
 <label id="caption" for="file"></label><input id="file" type="file" accept=".json">
 <p id="result" role="status"></p>
@@ -38,6 +91,7 @@ button,::file-selector-button{background:#9fd9d7;color:#14232b}#result{backgroun
 <button id="sheet-navigate" type="button"></button>
 <p id="sheet-result" style="white-space:pre-line;overflow-wrap:anywhere" role="status"></p>
 </section>
+</div>
 <details open><summary id="start"></summary><p id="task"></p><p id="boundary"></p></details>
 <details><summary id="fields"></summary><ul id="rules"></ul></details>
 <details><summary id="guide"></summary><ul id="messages"></ul></details>
@@ -154,7 +208,50 @@ window.EDWallAuditSheets = (function () {
 "use strict";
 const byId = key => document.getElementById(key);
 const pair = (en,ru) => russian ? ru : en;
-let russian = false;
+
+// Keep these standalone readers independent of the server and external resources.
+const readerRoot = document.documentElement;
+const readerQuery = new URLSearchParams(location.search);
+const readerKey = "edwall.audit.reader.";
+function readerPreference(name) {
+    let saved;
+    try { saved = localStorage.getItem(readerKey + name); } catch {}
+    return readerQuery.get(name) || saved;
+}
+function rememberReader(name, value) {
+    try { localStorage.setItem(readerKey + name, value); } catch {}
+}
+function bindReader(id, key, attribute) {
+    const control = document.getElementById(id);
+    const value = readerPreference(key);
+    if (Array.from(control.options).some(option => option.value === value)) control.value = value;
+    readerRoot.dataset[attribute] = control.value;
+    control.addEventListener("change", () => {
+        readerRoot.dataset[attribute] = control.value;
+        rememberReader(key, control.value);
+    });
+}
+bindReader("interface-select", "ui", "interface");
+bindReader("theme-select", "theme", "theme");
+bindReader("reader-density", "density", "density");
+function readerLabels(tr) {
+    document.getElementById("ui-label").textContent = tr("Interface", "Интерфейс");
+    document.getElementById("theme-label").textContent = tr("Theme", "Тема");
+    document.getElementById("opt-auto").textContent = tr("System", "Системная");
+    document.getElementById("opt-light").textContent = tr("Light", "Светлая");
+    document.getElementById("opt-dark").textContent = tr("Dark", "Тёмная");
+    document.getElementById("density-label").textContent = tr("Spacing", "Плотность");
+    const options = document.getElementById("reader-density").options;
+    options[0].text = tr("Regular", "Обычная");
+    options[1].text = tr("Compact", "Компактная");
+}
+document.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.code === "KeyK" && !event.altKey) {
+        event.preventDefault();
+        document.getElementById("sheet-row").focus();
+    }
+});
+let russian = readerPreference("lang") === "ru";
 let report, request = 0;
 const messages = {
     success:["The register structure is valid.","Структура реестра верна."],
@@ -254,6 +351,7 @@ function list(id, pairs) {
     }));
 }
 function draw() {
+    readerLabels(pair);
     document.documentElement.lang=russian?"ru":"en";
     byId("language").textContent=pair("Русский","English");
     const labels={
@@ -296,7 +394,7 @@ function draw() {
     status();
     if (sheetData?.audit && selectedSheet) byId("sheet-result").textContent=EDWallAuditSheets.describe(selectedSheet,pair);
 }
-byId("language").onclick=()=>{russian=!russian;draw();};
+byId("language").onclick=()=>{russian=!russian;rememberReader("lang",russian?"ru":"en");draw();};
 let sheetData = null, selectedSheet=null, sheetRequest=0;
 function resolveSheetRow(rowId, data) {
     const req = (ok, msg) => { if (!ok) throw new Error(msg); };
@@ -362,7 +460,8 @@ byId("sheet-navigate").onclick = () => {
         node.textContent = pair("Original","Исходно")+": "+r.source+" · "+pair("page","стр.")+" "+r.origPage+" · "+pair("revision","ред.")+" "+r.origRev+
             " → "+pair("Current","Текущий")+": "+pair("page","стр.")+" "+r.currPage+" · "+pair("revision","ред.")+" "+r.currRev+
             "; "+pair("moved","смена листа")+": "+(r.moved?pair("yes","да"):pair("no","нет"))+".";
-    } catch (err) { node.textContent = pair("Navigation rejected: ","Переход отклонён: ") + err.message; }
+    } catch (err) { node.textContent = pair("Check the row, sheet and revision against the source. The O:P cells must be empty.",
+          "Сверьте строку, лист и редакцию с источником. Ячейки O:P должны быть пустыми."); }
 };
 byId("file").onchange=async event=>{
     const current=++request;

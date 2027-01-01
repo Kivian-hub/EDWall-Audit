@@ -2,7 +2,9 @@
 let assignedRows = [], assignedGeneration = 0, assignedOwner = null;
 const isAssigned = () => /^R\d{2}$/.test(session?.role || "");
 const assignedText = (en, ru) => document.documentElement.lang === "ru" ? ru : en;
+let assignedLoading = false;
 function clearAssigned() {
+    assignedLoading = false;
     assignedGeneration++;
     assignedRows = [];
     assignedOwner = null;
@@ -28,6 +30,12 @@ function drawAssigned() {
     byId("assigned-go").textContent = assignedText("Search", "Найти");
     byId("assigned-export").textContent = assignedText("Export permitted records", "Скачать разрешённые записи");
     const list = byId("assigned-list");
+    if (assignedLoading) {
+        const status = namedNode("p", assignedText("Loading available records…","Загрузка доступных записей…"));
+        status.setAttribute("role","status");
+        list.replaceChildren(status);
+        return true;
+    }
     const oldView=list.querySelector("section[data-open-report]");
     const remembered=oldView && {id:oldView.dataset.openReport,sha:oldView.dataset.sourceHash,
         groups:new Set([...oldView.querySelectorAll("details[open]")].map(el=>el.dataset.rowGroup))};
@@ -59,18 +67,15 @@ function drawAssigned() {
     return true;
 }
 function appendAssignedCards(list) {
-    const labels = {id:"ID", status:"Статус", revision:"Редакция", document:"Документ", tag:"Тег",
-        package:"Пакет", name:"Файл", equipment:"Изделие", module:"Модуль", organization:"Организация",
-        contract:"Договор", source:"Источник", discipline:"Дисциплина", page:"Лист", bytes:"Байт",
-        order:"Заказ", fragment:"Фрагмент", asOf:"Дата среза", issued:"Выдан", object_type:"Тип объекта"};
+    const terms = assignmentTerms;
     for (const {ref, fields} of assignedRows) {
         const card = document.createElement("details");
         card.append(namedNode("summary", [fields.id, fields.revision].filter(Boolean).join(" · ")));
         for (const [key, value] of Object.entries(fields)) {
             if (key === "correspondence" || key === "position") continue;
             const label=fields.object_type==="control_sheet"&&key==="status" ?
-                assignedText("Status at registration","Статус при регистрации") : assignedText(key, labels[key] || key);
-            const row = namedNode("p", label + " · " + value);
+                assignedText("Status at registration","Статус при регистрации") : terms.field(key);
+            const row = namedNode("p", label + " · " + terms.value(key,value));
             row.className = "assigned-field";
             card.append(row);
         }
@@ -85,10 +90,10 @@ function appendAssignedCards(list) {
                 if (!rows.length) events.append(namedNode("p", assignedText("No events yet","Событий пока нет")));
                 for (const e of rows) {
                     const entry = document.createElement("details");
-                    entry.append(namedNode("summary", [e.actor,e.action,e.status,e.revision,e.at].filter(Boolean).join(" · ")));
+                    entry.append(namedNode("summary", [e.actor,terms.operation(e.action,fields.object_type),terms.value("status",e.status),e.revision,e.at].filter(Boolean).join(" · ")));
                     entry.append(namedNode("p", [e.id,e.parent,e.reason,e.sourceSha256,e.reportSha].filter(Boolean).join(" · ")));
                     for (const r of e.lines || []) entry.append(namedNode("p",
-                        [r.line,r.tag,assignedText("Sheet ","Лист ")+r.page,r.errors.join(", ")].join(" · ")));
+                        [r.line,r.tag,assignedText("Sheet ","Лист ")+r.page,r.errors.map(code=>controlError(code)).join(", ")||assignedText("Passed","Проверка пройдена")].join(" · ")));
                     if (e.finding) entry.append(namedNode("p", [e.finding.id,e.finding.rule,
                         e.finding.expected,e.finding.source,e.finding.location].join(" · ")));
                     if (e.package) entry.append(namedNode("p", e.package));
@@ -164,7 +169,7 @@ function appendAssignedCards(list) {
                 const data = await api("assigned/correspondence", {ref, asOf: date.value});
                 if (current !== assignedGeneration || data.asOf !== date.value) return;
                 for (const event of data.events) {
-                    history.append(namedNode("p", [event.date, event.actor, event.action, event.reason].join(" · ")));
+                    history.append(namedNode("p", [event.date, event.actor, terms.operation(event.action), event.reason].join(" · ")));
                 }
                 for (const q of data.issues) {
                     history.append(namedNode("h3", [q.id, q.requirement, q.table, q.object, q.field].join(" · ")),
@@ -182,20 +187,31 @@ function appendAssignedCards(list) {
     }
 }
 async function refreshAssigned() {
-    drawAssigned();
-    if (["R16","R17"].includes(session.role)) return;
-    const id = ++assignedGeneration;
-    if (assignedOwner !== session) {
-        const saved = await api("assigned/saved-search", {});
-        if (id !== assignedGeneration) return;
-        assignedOwner = session;
-        byId("assigned-query").value = saved.query;
+    if (["R16","R17"].includes(session.role)) {
+        drawAssigned();
+        return;
     }
-    const q = byId("assigned-query").value;
-    const rows = await api("assigned" + (q ? "?q=" + encodeURIComponent(q) : "?action=card"));
-    if (id !== assignedGeneration) return;
-    assignedRows = rows;
+    const id = ++assignedGeneration;
+    // Publishing interactive panels before the card response would discard the first click.
+    assignedRows = [];
+    assignedLoading = true;
     drawAssigned();
+    try {
+        if (assignedOwner !== session) {
+            const saved = await api("assigned/saved-search", {});
+            if (id !== assignedGeneration) return;
+            assignedOwner = session;
+            byId("assigned-query").value = saved.query;
+        }
+        const q = byId("assigned-query").value;
+        const rows = await api("assigned" + (q ? "?q=" + encodeURIComponent(q) : "?action=card"));
+        if (id === assignedGeneration) assignedRows = rows;
+    } finally {
+        if (id === assignedGeneration) {
+            assignedLoading = false;
+            drawAssigned();
+        }
+    }
 }
 document.addEventListener("DOMContentLoaded", () => {
     const query = byId("assigned-query"), status = byId("assigned-pin-status");
@@ -275,7 +291,7 @@ function analyticsControls(panel, request, t) {
     return {address, choose, input, button};
 }
 async function openAnalytics(panel,remembered=null) {
-    const t = assignedText, stamp = assignedGeneration;
+    const t = assignedText, stamp = assignedGeneration, terms=assignmentTerms;
     const request = async (action, params = {}) => {
         const data = await api("assigned/views", {action, ...params});
         if (stamp !== assignedGeneration || !panel.isConnected) throw new Error("SIGN_IN_REQUIRED");
@@ -298,7 +314,7 @@ async function openAnalytics(panel,remembered=null) {
     const labels = [t("Group by","Группировать по"),t("Filter","Отбор"),t("Distinct key","Уникальный ключ"),
         t("Sum","Сумма"),t("Units","Единицы")];
     const configure = (savedOptions=null) => {
-        const columns = sources.find(s => s.ref === source.value).columns.map(c => [c,c]);
+        const columns = sources.find(s => s.ref === source.value).columns.map(c => [c,terms.column(c)]);
         const fields = labels.map((title,i) => choose(title, i ? [["",title+" —"],...columns] : columns));
         const [group, filter, key, measure, unit] = fields;
         const value = input(t("Exact value","Точное значение"));
@@ -340,18 +356,19 @@ async function openAnalytics(panel,remembered=null) {
             address.value=doc.link;
             display.append(namedNode("h3", doc.name+" · "+result.count),
                 namedNode("p",doc.link),
-                namedNode("p", [origin.name, origin.revision, doc.options.group, ...Object.entries(doc.options.filter)
-                    .map(([k,x]) => k+" = "+x)].join(" · ")));
+                namedNode("p", [origin.name, origin.revision, terms.column(doc.options.group), ...Object.entries(doc.options.filter)
+                    .map(([k,x]) => terms.column(k)+" = "+terms.value(k,x))].join(" · ")));
             const rows = document.createElement("section");
             rows.className = doc.kind === "dashboard" ? "assigned-dashboard" : "";
             const max = Math.max(1, ...result.groups.map(g => Math.abs(Number(g.value))));
             for (const g of result.groups) {
                 const block = document.createElement("details");
-                const summary = namedNode("summary", [g.label || t("Empty","Нет значения"),g.value,g.unit].filter(Boolean).join(" · "));
+                const caption = terms.value(doc.options.group,g.label);
+                const summary = namedNode("summary", [caption || t("Empty","Нет значения"),g.value,g.unit].filter(Boolean).join(" · "));
                 if (doc.kind === "chart") {
                     const bar = document.createElement("meter");
                     bar.max = max; bar.value = Math.abs(Number(g.value));
-                    bar.setAttribute("aria-label", g.label);
+                    bar.setAttribute("aria-label", caption);
                     summary.append(bar);
                 }
                 const detail=namedNode("div","");
@@ -361,7 +378,7 @@ async function openAnalytics(panel,remembered=null) {
                     detail.replaceChildren();
                     if (block.open) for (const index of g.rows) {
                         detail.append(namedNode("p", "#"+index+" · "+Object.entries(result.sources[index])
-                            .map(([key,x]) => key+" = "+x).join(" · ")));
+                            .map(([key,x]) => terms.column(key)+" = "+terms.value(key,x)).join(" · ")));
                     }
                 };
                 rows.append(block);
@@ -396,7 +413,7 @@ async function openAnalytics(panel,remembered=null) {
                     ["log",t("Activity","Журнал")]]) display.append(button(title, async () => {
                     if (op !== "log") await request(op,{id, group:group.value.split(",").map(s => s.trim())});
                     const events = await request("log",{id});
-                    log.textContent = events.map(e => [e.at,e.actor,e.operation,e.subject].join(" · ")).join(" / ");
+                    log.textContent = events.map(e => [e.at,e.actor,terms.operation(e.operation),e.subject].join(" · ")).join(" / ");
                 }));
                 display.append(log);
             }

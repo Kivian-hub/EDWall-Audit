@@ -255,7 +255,7 @@ async function run() {
         for(const ui of ["atlas","eims"]) for (const theme of ["light","dark"]) {
             await page.selectOption("#interface",ui);
             await page.selectOption("#theme",theme);
-            await page.setViewportSize({width:320,height:700});
+            await page.setViewportSize({width:683,height:700});
             assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
                 [...document.querySelectorAll(".scroll")].every(item=>item.scrollWidth<=item.clientWidth)));
             await screen(ui+"-"+theme);

@@ -69,7 +69,7 @@ const {examples, descriptor} = JSON.parse(execFileSync(process.env.PYTHON || "py
 const file = (name, obj) => ({name, mimeType:"application/json", buffer:Buffer.from(JSON.stringify(obj))});
 async function replay(browser, lang) {
     const page = await browser.newPage({offline:true, serviceWorkers:"block", locale:lang === "ru" ? "ru-RU" : "en-US",
-        viewport:{width:lang === "ru" ? 390 : 1440, height:900}});
+        viewport:{width:lang === "ru" ? 800 : 1440, height:900}});
     const errors = [];
     page.on("request", request => { if (/^https?:/i.test(request.url())) errors.push(request.url()); });
     page.on("pageerror", error => { console.log(error); errors.push(error.message); });

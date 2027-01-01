@@ -21,6 +21,12 @@ Keep original files and work in a new folder. Before installing, compare each do
 
 Сохраните оригиналы, работайте в новой папке. Если сервер уже развёрнут, откройте адрес от администратора и используйте свою учётную запись. Проверки обмена встроены. При самостоятельной установке скачайте файлы одного выпуска и проверьте их командой `sha256sum -c SHA256SUMS.txt`. Для полной проверки в каталоге должны быть все файлы из описи.
 
+## Spatial Studio
+
+Choose **Spatial Studio**. In the comparison, select a finding and check the original sheet or PDF fragment. After changing a filter, select the item again before issuing a finding. Under **Model properties**, search by name or value. Saving a comparison retains every property. Links for 3D are available only for a confirmed release with matching documents.
+
+Выберите **Spatial Studio**. В сверке откройте расхождение и проверьте исходный лист или фрагмент PDF. После смены фильтра заново выберите запись перед выдачей замечания. В разделе **Свойства модели** ищите по названию или значению. В файл сверки входят все свойства. Связи для 3D можно сохранить, когда есть выпуск и совпадающие документы.
+
 ## Releases · Выпуски
 
 [Standard](https://github.com/Kivian-hub/EDWall-Standard/releases/tag/v2027.01.01.2) · [Audit](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v2027.01.01.2) · [3D](https://github.com/Kivian-hub/EDWall-3D/releases/tag/v2027.01.01.2) · [Handover](https://github.com/Kivian-hub/EDWall-Handover/releases/tag/v2027.01.01.2) · [Hub](https://github.com/Kivian-hub/EDWall-Hub/releases/tag/v2027.01.01.2)

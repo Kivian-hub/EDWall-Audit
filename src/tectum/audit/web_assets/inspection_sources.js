@@ -3,6 +3,14 @@ function inspectionSources(report) {
   const t=wfText, panel=regPanel(t("Original registers and sheets","Исходные реестры и листы"));
   const output=namedNode("div",""), query=namedNode("input"), status=regStatus();
   const totals=namedNode("div","");
+  const labels={
+    Tags:t("Tag register","Реестр тегов"),Equipment:t("Equipment register","Реестр изделий"),
+    AsBuilt:t("As-built document","Исполнительная документация"),scan:t("Scanned document","Скан документа"),
+    source:t("Source","Источник"),field:t("Field","Поле"),location:t("Location","Место в документе"),
+    expected:t("Expected","Ожидалось"),observed:t("In document","В документе"),object:t("Object","Объект"),
+    id:t("Finding number","Номер замечания"),rule:t("Check","Проверка"),sha256:"SHA-256"
+  };
+  const titleOf=key=>Object.hasOwn(labels,key)?labels[key]:key;
   let sequence=0;
   const get=async params=>{
     const result=await api("assigned/inspection-source",{ref:report.ref,...params});
@@ -14,13 +22,13 @@ function inspectionSources(report) {
     const summary=await get({});
     totals.replaceChildren();
     for(const group of ["Tags","Equipment"]){
-      totals.append(namedNode("h3",group+" · "+summary.counts[group]));
+      totals.append(namedNode("h3",titleOf(group)+" · "+summary.counts[group]));
       for(const [code,r] of Object.entries(summary[group])){
         totals.append(namedNode("p",code+" · "+r.records+" · "+r.filled+" / "+r.applicable+
           " · "+t("4 of 8","4 из 8")+" · "+r.half));
       }
     }
-    totals.append(namedNode("h3","Links · "+summary.counts.Links));
+    totals.append(namedNode("h3",t("Links","Связи")+" · "+summary.counts.Links));
     for(const [name,n] of Object.entries(summary.relations))totals.append(namedNode("p",name+" · "+n));
     totals.append(regButton(t("Download counts","Скачать состав"),()=>regSave(report.project+"-counts",summary)));
   });
@@ -49,7 +57,7 @@ function inspectionSources(report) {
     if(result.candidate)output.append(namedNode("p",t("Missing from register","Нет в реестре")+" · "+result.candidate));
     for(const kind of [...Object.keys(result.sources),...result.drawings.keys()]){
       const entry=result.drawings[kind];
-      const caption=entry?[entry.number,entry.revision,entry.page].join(" · "):kind;
+      const caption=entry?[entry.number,entry.revision,entry.page].join(" · "):titleOf(kind);
       const source=regButton(t("Open sheet","Открыть лист")+" · "+caption,async()=>{
         const ticket=++sequence;
         graph.replaceChildren();
@@ -75,7 +83,7 @@ function inspectionSources(report) {
       [t("Relations","Связи"),result.links],[t("Ambiguous references","Неоднозначные ссылки"),result.ambiguous],
       [t("Findings","Замечания"),result.issues]]){
       const details=regPanel(title+" · "+rows.length);
-      for(const row of rows)details.append(namedNode("p",Object.entries(row).map(([k,v])=>k+" = "+(v||"—")).join(" · ")));
+      for(const row of rows)details.append(namedNode("p",Object.entries(row).map(([k,v])=>titleOf(k)+" · "+(v==null||v===""?"—":v)).join(" · ")));
       output.append(details);
     }
   });

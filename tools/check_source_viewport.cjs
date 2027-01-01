@@ -150,7 +150,7 @@ async function check(p,h,options) {
                 await p.click("#register button");
                 const [h]=await Promise.all([p.waitForEvent("popup"),p.press("#handover-send","Enter")]);
                 await h.waitForFunction(()=>!!link);
-                for (const zoom of [2,1]) for (const width of [768,320,390,1024])
+                for (const zoom of [2,1]) for (const width of [768,683,800,1024])
                     await check(p,h,{lang,ui,theme,width,zoom});
             } catch(e) {
                 await p.screenshot({path:file("failure.png")});

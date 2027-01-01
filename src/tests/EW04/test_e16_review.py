@@ -66,6 +66,8 @@ def test_e16_review_pins_original_excludes_disputes_and_is_immutable(review_case
     intent = {"approved": [0], "reason": "Verified against vendor data", "outcome": "publish"}
     with pytest.raises(PermissionError, match="E16_SELF_REVIEW"):
         registry.review(key, intent, "data-author")
+    with pytest.raises(PermissionError, match="E16_SELF_REVIEW"):
+        registry.review(key, intent, " Data-Author ")
     with pytest.raises(ValueError, match="E16_INELIGIBLE_OBSERVATION"):
         registry.review(key, intent | {"approved": [0, 1]}, "reviewer")
     assert registry.get(key)["decision"] is None

@@ -163,6 +163,8 @@ function node(tag, text) {
 
 async function api(path = "", body, binary = false, proof = false) {
     const headers = {};
+    if (path.startsWith("/pdf-inbox/") && body?.report?.documents?.[0]?.inspection?.at)
+        headers.Prefer = "respond-async";
     if (proof) headers["Audit-Action"] = "proof";
     // A write may already be durable when its reply is lost or truncated.
     const noReply = () => {
@@ -260,7 +262,18 @@ function drawInbox(){
                 async set(report){
                     if(loading)return;
                     if(account!==session)throw Error("changed");
-                    const res=await api(path,{version,report,predecessor:record.predecessor}).catch(()=>{throw Error("changed");});
+                    let res;
+                    try {
+                        res=await api(path,{version,report,predecessor:record.predecessor});
+                        let delay=200;
+                        while(res.ticket){
+                            await new Promise(resolve=>setTimeout(resolve,delay));
+                            if(account!==session || !/^[a-f0-9]{32}$/.test(res.ticket))throw Error();
+                            res=await api(path+"/progress/"+res.ticket);
+                            delay=Math.min(2000,delay*2);
+                        }
+                        if(account!==session || res.version!==version+1)throw Error();
+                    } catch {throw Error("changed");}
                     version=res.version;
                     if(res.state!=="checked"){
                         const refreshed=await api(path+"/report");
@@ -492,7 +505,10 @@ function renderInspection() {
     }
 }
 
+const studioReview = reviewStudio();
+byId("interface").addEventListener("change", () => render());
 function render() {
+    studioReview.begin(session && session.role !== "operator" ? selected : null);
     document.title = local("EDWall · Audit Server — Data review");
     document.querySelectorAll("[data-i]").forEach(item => { item.textContent = local(item.dataset.i); });
     document.querySelectorAll("[data-i-aria]").forEach(item => { item.setAttribute("aria-label", local(item.dataset.iAria)); });
@@ -597,7 +613,9 @@ function render() {
             reviewFile(local("Original") + (check ? ".json" : ""), blob);
         }, "source"));
         tr.insertCell().append(original);
+        studioReview.add(tr, item, check, input, allowed, original);
     }
+    studioReview.finish();
     for (const id of ["register", "observations"]) {
         const body = byId(id);
         const headings = [...body.closest("table").querySelectorAll("th")].map(th => th.textContent);
@@ -626,7 +644,6 @@ async function refresh() {
 const params = new URLSearchParams(location.search);
 const linkedLang = params.get("lang");
 bindAppearance();
-if (linkedLang === "en" || linkedLang === "ru") writePref("auditLanguage", linkedLang);
 byId("language").value = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang
     : (readPref("auditLanguage") === "ru" ? "ru" : "en");
@@ -635,6 +652,7 @@ byId("language").addEventListener("change", () => {
     const lang = byId("language").value === "ru" ? "ru" : "en";
     document.documentElement.lang = lang;
     writePref("auditLanguage", lang);
+    updateLaunchOption("lang",lang);
     render();
     setNotice(lastNotice, lastNoticeError);
 });
@@ -660,6 +678,7 @@ byId("proof").addEventListener("click", run(async () => {
     proofFile(current);
 }, "report"));
 byId("select-eligible").addEventListener("click", () => {
+    if (busy || studioReview.filtered() || byId("e16-review").hidden) return;
     marked = new Set(selected.observations.filter(row => row.eligible).map(row => row.index));
     render();
 });
@@ -676,6 +695,7 @@ byId("e16-intake").addEventListener("submit", run(async () => {
     await refresh();
 }, "send"));
 byId("e16-review").addEventListener("submit", run(async event => {
+    if (studioReview.filtered() || byId("e16-review").hidden) return;
     const outcome = event.submitter?.value ?? "publish";
     const approved = outcome === "publish" ? [...marked] : [];
     if (outcome === "publish" && !approved.length) throw Error("Select at least one checked observation");

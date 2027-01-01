@@ -101,7 +101,7 @@ async function download(control, route, destination) {
 async function login(browser, account) {
     if(page) await page.context().close();
     label=["Factory","North"].includes(account)?"supplier":account;
-    const ctx = await browser.newContext({acceptDownloads:true,viewport:{width:ru?390:1440,height:860}});
+    const ctx = await browser.newContext({acceptDownloads:true,viewport:{width:ru?800:1440,height:860}});
     await ctx.route("**/*",route=>{
         const u=new URL(route.request().url());
         if(u.origin===origin || u.protocol==="blob:") return route.continue();

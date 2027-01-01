@@ -345,6 +345,7 @@ function pvBind() {
     pvId("preview-language").onchange = () => {
         pvLanguage = pvId("preview-language").value === "ru" ? "ru" : "en";
         pvWritePref("auditLanguage", pvLanguage);
+        updateLaunchOption("lang",pvLanguage);
         pvApplyLanguage();
     };
     pvId("preview-logout").onclick = async () => {
@@ -399,7 +400,6 @@ async function pvBoot() {
     const params = new URLSearchParams(location.search);
     bindAppearance();
     const linkedLang = params.get("lang");
-    if (linkedLang === "en" || linkedLang === "ru") pvWritePref("auditLanguage", linkedLang);
     pvLanguage = (linkedLang === "en" || linkedLang === "ru")
         ? linkedLang
         : (pvReadPref("auditLanguage") === "ru" ? "ru" : "en");

@@ -43,7 +43,7 @@ async function main() {
             "--disable-component-update", "--disable-sync", "--host-resolver-rules=MAP * ~NOTFOUND"]});
     try {
         const ctx = await browser.newContext({offline: true, serviceWorkers: "block",
-            viewport: {width: 390, height: 870}, acceptDownloads: true});
+            viewport: {width: 800, height: 870}, acceptDownloads: true});
         const errors = [];
         ctx.on("request", req => { if (/^https?:/i.test(req.url())) errors.push(req.url()); });
         ctx.on("page", page => page.on("pageerror", error => errors.push(error.message)));

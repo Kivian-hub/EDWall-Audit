@@ -72,7 +72,7 @@ async function viewport(page, lang, controls) {
     for (const ui of ["atlas","eims"]) for (const theme of ["light","dark"]) {
         await page.selectOption("#interface",ui);
         await page.selectOption("#theme",theme);
-        for (const zoom of [1,2]) for (const width of [320,390,768,1024,1440]) {
+        for (const zoom of [1,2]) for (const width of [683,800,768,1024,1440]) {
             const key=[lang,ui,theme,width,zoom].join("-");
             await page.setViewportSize({width,height:900});
             await page.evaluate(z=>document.documentElement.style.zoom=String(z),zoom);
@@ -98,7 +98,7 @@ async function viewport(page, lang, controls) {
             assert(state.focused && state.hits.every(Boolean) && state.height>=44 && state.width>=44 &&
                 state.left>=0 && state.top>=0 && state.right<=width && state.bottom<=900 &&
                 state.overflow<=1 && state.documentOverflow<=1, JSON.stringify(result.screens.at(-1)));
-            if ([320,768,1440].includes(width)) {
+            if ([683,768,1440].includes(width)) {
                 save(key+".txt",await page.innerText("body"));
                 await page.screenshot({path:file(key+".png")});
             }

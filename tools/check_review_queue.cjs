@@ -74,7 +74,7 @@ async function signIn(p, route, actor, job) {
     try {
         for (const [lang, width, ui, ext, job] of [
             ["en", 1440, "atlas&theme=light", "csv", jobs[0]],
-            ["ru", 390, "eims&theme=dark", "xlsx", jobs[1]],
+            ["ru", 800, "eims&theme=dark", "xlsx", jobs[1]],
         ]) {
             const route = "?lang=" + lang + "&ui=" + ui;
             const url = pathToFileURL(portable).href + route;

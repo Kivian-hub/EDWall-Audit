@@ -24,6 +24,7 @@ function checkLinkedRegister(table, mapping, other, config, classes, capacity) {
     return other.rows.map(row => {
         const id = value(row, tag), supplied = value(row, field), suppliedUnit = value(row, unit);
         const original = byTag.get(id);
+        let reference;
         let status = "ok", column = field, expected = "", requirement = "";
         if (!id.trim() || original === undefined) status = "noReference";
         else if (!original) status = "manyReferences";
@@ -37,6 +38,8 @@ function checkLinkedRegister(table, mapping, other, config, classes, capacity) {
             else if (unit && (!suppliedUnit.trim() || suppliedUnit !== expectedUnit)) status = "linkedUnit";
             else if (!sameNumber(supplied, expectedValue)) status = "linkedValue";
             expected = match ? [expectedValue, expectedUnit].filter(Boolean).join(" ") : cls.code;
+            const key = !match ? mapping.cls : status === "linkedUnit" ? sourceUnit : sourceField;
+            reference = {row:original.index, column:key, cell:address(table,original,key)};
             requirement = [table.name,table.sheet,address(table,original,match ? sourceField : mapping.cls),expected]
                 .filter(Boolean).join(" · ");
         }
@@ -44,6 +47,6 @@ function checkLinkedRegister(table, mapping, other, config, classes, capacity) {
         if (status === "linkedUnit") column = unit;
         return {row:row.index, tag:id, classId:classes.get(equipmentClass).code, property, value:supplied,
             unit:suppliedUnit, status, expected, requirement, column, cell:address(other,row,column),
-            source:other.name, sheet:other.sheet || "", linked:true};
+            source:other.name, sheet:other.sheet || "", linked:true, reference};
     });
 }

@@ -15,6 +15,9 @@ READ = {"read", "card", "search", "suggest", "count", "filter", "link", "history
 DETAILS = {"document", "equipment", "order", "page", "tag", "fragment", "asOf", "source", "issued"}
 FIELDS = DETAILS | {"dataset", "id", "status", "revision", "organization", "contract", "discipline", "package",
           "module", "object_type", "name", "sha256", "bytes", "attachment", "correspondence", "position"}
+EPC_FIELDS = {"id", "status", "revision", "document", "page", "tag",
+              "fragment", "sha256", "attachment", "module", "package", "source", "object_type"}
+EPC_READ = READ - {"history", "background", "cache", "snapshot"}
 DECISIONS = {
     "R01": {"edit", "reply"}, "R02": {"review", "close_finding", "return"},
     "R03": {"prepare", "reconcile", "return"}, "R04": {"annotate", "compare", "inspect"},
@@ -223,7 +226,14 @@ def _list_policy(db, user):
            WHERE s.scope=? ORDER BY o.delivery, o.ref""", (scope,))]
     accounts = [dict(r) for r in db.execute(
         "SELECT name, role FROM web_account WHERE scope=? ORDER BY role, name", (scope,))]
-    return {"grants": grants, "objects": objects, "accounts": accounts}
+    result = {"grants": grants, "objects": objects, "accounts": accounts}
+    if user["role"] == "R05":
+        from .finding_round import RIGHTS
+        result["options"] = dict(fields=sorted(FIELDS - {"dataset"}), read=sorted(READ),
+                                 decisions={key: sorted(value) for key, value in DECISIONS.items()},
+                                 findings={key: sorted(value) for key, value in RIGHTS.items()},
+                                 epcFields=sorted(EPC_FIELDS), epcRead=sorted(EPC_READ))
+    return result
 
 
 def policy(db, user, body, *, invalidate_session=True):
@@ -268,9 +278,8 @@ def policy(db, user, body, *, invalidate_session=True):
             details = json.loads(db.execute("SELECT body FROM object_fields WHERE ref=?", (obj["ref"],)).fetchone()[0])
             require(details["recipient"] == target["name"])
             check_route(area, role, details)
-            fields = _selection(body["fields"], {"id", "status", "revision", "document", "page", "tag",
-                                                 "fragment", "sha256", "attachment", "module", "package", "source", "object_type"})
-            actions = _selection(body["actions"], READ - {"history", "background", "cache", "snapshot"})
+            fields = _selection(body["fields"], EPC_FIELDS)
+            actions = _selection(body["actions"], EPC_READ)
         elif area["object_type"] in ("analysis", "service", "obligation"):
             require(role in ROLES)
             require((role == "R17") == (area["object_type"] == "service"))

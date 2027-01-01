@@ -56,6 +56,7 @@
   <p id="std-notice" role="status" aria-live="polite"></p>
   <section id="std-report" class="panel" hidden>
     <h2 data-std="result"></h2>
+    <p class="studio-context" id="std-context" hidden></p>
     <p class="std-summary" id="std-summary"></p>
     <div class="tools">
       <label><span data-std="show"></span><select id="std-filter">
@@ -73,8 +74,8 @@
       <button type="button" id="std-prev" data-std="previous"></button><span id="std-count"></span>
       <button type="button" id="std-next" data-std="next"></button>
     </div>
-    <aside id="std-origin" hidden tabindex="-1" class="std-origin">
-      <h3 data-std="evidenceTitle"></h3><p id="std-location"></p><dl id="std-original"></dl>
+    <aside id="std-origin" hidden tabindex="-1" class="std-origin studio-sheet">
+      <h3 data-std="evidenceTitle"></h3><div id="std-diff" hidden></div><p id="std-location"></p><dl id="std-original"></dl>
       <label><span data-std="note"></span><input type="text" id="std-comment" maxlength="1024"></label>
       <div id="std-proof" hidden>
         <label><span data-std="docFile"></span><input type="file" id="std-document"></label>

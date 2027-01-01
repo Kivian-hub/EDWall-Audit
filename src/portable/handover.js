@@ -75,23 +75,22 @@ function initializeHandover() {
         incoming: item => {
             comment = {type: "edwall.audit.comment.v1", nonce: "", sha256: packet.sha256,
                 id: item.id, comment: item.comment};
-            if (!reply.value && !selected) selected = item.id;
             message = {text: "handoverCommentReceived", tone: "ok"};
             paint();
         },
         save: value => saveFile("audit-history.json", JSON.stringify(value), "application/json;charset=utf-8"),
         change: rowChanged});
     function replyId() {
-        return selected ?? comment?.id ?? packet?.payload.rows[0].id;
+        return selected;
     }
     function rowChanged() {
         const id = replyId();
-        field("compose").hidden = !packet;
+        field("compose").hidden = !packet || id == null;
         byId("case-discussion").hidden = !packet;
-        field("reply-id").textContent = packet ? id : "";
+        field("reply-id").textContent = packet ? id ?? "" : "";
         const draft = packet ? drafts.get(id) ?? "" : "";
         if (reply.value !== draft) reply.value = draft;
-        const valid = packet && handoverString(draft.trim(), 1000);
+        const valid = packet && id != null && handoverString(draft.trim(), 1000);
         field("reply-send").disabled = !valid || !thread.connected();
         field("history-add").disabled = !valid;
     }
@@ -103,7 +102,7 @@ function initializeHandover() {
     function submit(send) {
         if (!fresh()) return stale();
         const id = replyId();
-        if (thread.add(id, reply.value, send)) {
+        if (id != null && thread.add(id, reply.value, send)) {
             drafts.delete(id);
             rowChanged();
         }

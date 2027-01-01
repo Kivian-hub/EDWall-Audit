@@ -287,8 +287,8 @@ function draw() {
     const tbody = byId("register");
     tbody.replaceChildren();
     const currentRows = visible.slice(page * pageSize, (page + 1) * pageSize);
-    if (selected && currentRows.length && !currentRows.some(item => item.id === selected)) {
-        selected = currentRows[0].id;
+    if (selected != null && !currentRows.some(item => item.id === selected)) {
+        selected = null;
     }
     handover.rowChanged();
     for (const row of currentRows) {
@@ -705,11 +705,9 @@ byId("key-filter").oninput = () => { page = 0; draw(); };
 byId("page-size").onchange = event => { pageSize = Number(event.target.value) || 10; page = 0; draw(); };
 byId("previous").onclick = () => { page--; draw(); };
 byId("next").onclick = () => { page++; draw(); };
-byId("lang").onchange = event => {
-    const lang = event.target.value === "ru" ? "ru" : "en";
+function renderPortableLanguage(lang) {
     document.documentElement.lang = lang;
     document.title = text("appTitle");
-    writePref("auditLanguage", lang);
     byId("lang").setAttribute("aria-label", text("languageLabel"));
     const nav = document.querySelector("main nav");
     if (nav) nav.setAttribute("aria-label", text("workspacesLabel"));
@@ -717,6 +715,12 @@ byId("lang").onchange = event => {
     appearanceLabels();
     refresh();
     drawPortableSources();
+}
+byId("lang").onchange = event => {
+    const lang = event.target.value === "ru" ? "ru" : "en";
+    writePref("auditLanguage", lang);
+    updateLaunchOption("lang",lang);
+    renderPortableLanguage(lang);
 };
 const showSupport = initializeSupport();
 const reviewFocus = initializeReviewFocus();
@@ -734,5 +738,5 @@ const initialLang = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang
     : (savedLang === "ru" ? "ru" : "en");
 byId("lang").value = initialLang;
-byId("lang").onchange({target: byId("lang")});
+renderPortableLanguage(initialLang);
 initializeStandardReview();

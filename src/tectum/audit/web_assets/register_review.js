@@ -99,7 +99,7 @@ function inspectionResults(ref){
             body.append(namedNode("p",[report.actor,report.at,report.project,t("Model records","Записи модели"),report.modelCount].join(" · ")));
             for(const [name,n] of Object.entries(report.rules))body.append(namedNode("p",name+" · "+n));
             const batches=regPanel(t("Addressed findings","Адресные замечания"));
-            for(const batch of report.batches)batches.append(namedNode("p",[batch.batch,batch.issuer,"→",batch.recipient,batch.items.length].join(" · ")));
+            for(const batch of report.batches)batches.append(namedNode("p",[batch.batch,employeeTitle(batch.issuer),"→",employeeTitle(batch.recipient),batch.items.length].join(" · ")));
             body.append(batches,regButton(t("Save inspection report","Сохранить отчёт о проверке"),()=>regSave(report.project+"-inspection",report)));
             body.append(inspectionSources(report));
             if(!report.unresolved.length&&report.batches.length){
@@ -157,7 +157,7 @@ function findingMailbox(){
             const item=regPanel([row.batch,row.issuer,"→",row.recipient,row.count].join(" · "));
             const detail=namedNode("div","");
             item.append(namedNode("p","SHA-256 · "+row.sha256),detail);
-            for(const e of [row.sent,row.receipt])if(e)item.append(namedNode("p",[e.actor,e.action,e.id,e.at].join(" · ")));
+            for(const e of [row.sent,row.receipt])if(e)item.append(namedNode("p",[e.actor,e.action==="issue"?t("Issued","Выдано"):t("Received","Получено"),e.at,t("Receipt reference","Номер квитанции")+" "+e.id].join(" · ")));
             item.ontoggle=()=>{
                 detail.replaceChildren();
                 if(item.open)for(const f of row.issues)detail.append(namedNode("p",

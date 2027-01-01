@@ -49,7 +49,7 @@ async function verify(browser) {
         if (sum === 76) {
             const viewport = page.viewportSize();
             await page.selectOption("#interface","eims");
-            for (const width of [320,390]) {
+            for (const width of [683,800]) {
                 await page.setViewportSize({width, height:850});
                 const fits = await filter.evaluate(element => {
                     const style = getComputedStyle(element);

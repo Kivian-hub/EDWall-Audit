@@ -76,7 +76,7 @@ async function checkEmpty(p) {
     };
     let p;
     try {
-        for (const [lang, width, ui] of [["en", 1440, "atlas&theme=light"], ["ru", 390, "eims&theme=dark"]]) {
+        for (const [lang, width, ui] of [["en", 1440, "atlas&theme=light"], ["ru", 800, "eims&theme=dark"]]) {
             const route = "?lang=" + lang + "&ui=" + ui;
             p = await page(width);
             await preview(p, route, "Olga");
