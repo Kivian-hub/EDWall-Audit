@@ -2,6 +2,7 @@
 
 // Called inside the disposable calculation worker, before changing any form fields.
 async function modelProfile(table, {count, standard, works, project}) {
+    if (table.columns[1] === "GlobalId" && !project) throw new Error("modelInvalid");
     if (project && !modelProjectColumns(table.columns).length) throw new Error("modelInvalid");
     if (table.rows.length !== count) throw new Error("modelInvalid");
     const tags = new Set();

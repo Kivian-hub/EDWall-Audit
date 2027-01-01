@@ -3,11 +3,13 @@
 import hmac
 import json
 
+from . import return_request
 from .exchange import ExchangeError, check_package, inspect, require
 from .server import encode, now
 
 
 def initialize(db):
+    return_request.initialize(db)
     # The database is bound to one project, scope and organization by Workspace.
     db.execute("""CREATE TABLE IF NOT EXISTS exchange_receipt (
         sample INTEGER NOT NULL, generation INTEGER NOT NULL, direction TEXT NOT NULL,
@@ -41,7 +43,8 @@ class ExchangeRegister:
                 return item
             return None
 
-        result = check_package(body, direction, self.project, self.scope, self.training, registered)
+        result = check_package(body, direction, self.project, self.scope, self.training, registered,
+                               lambda pin: return_request.lookup(db, pin))
         require(result[0].packet.synthetic == self.training, "SAMPLE_MISMATCH")
         return result
 

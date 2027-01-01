@@ -1,0 +1,114 @@
+"use strict";
+function epcDispatch() {
+  const t=wfText,node=namedNode,button=regButton;
+  const ask=(action,fields={})=>api("assigned/epc-dispatch",{action,...fields});
+  const project=session.project;
+  const panel=node("section"), cards=node("div"), status=node("p");
+  status.setAttribute("role","status");
+  const current=()=>panel.isConnected;
+  const text=t("Exchange journal","Журнал обменов");
+  let turn=0;
+  function card(row,staff) {
+    const entry=row.record, item=node("details");
+    item.className="inset";
+    const latest=row.received||row.issued;
+    const state=row.received?t("Received","Получено"):row.issued?t("Sent","Отправлено"):t("Ready","Подготовлено");
+    item.append(node("summary",[entry.id,entry.sender+" → "+entry.recipient,state].join(" · ")),
+      node("h3",entry.title),node("p",entry.basis),node("p",entry.condition));
+    for(const ref of entry.references)item.append(node("p",ref.file+" · "+ref.sha256));
+    for(const r of entry.fields)item.append(node("p",[r.page,r.field,r.value].join(" · ")));
+    item.append(node("p","SHA-256 · "+row.sha256));
+    for(const event of [row.issued,row.received].filter(Boolean))
+      item.append(node("p",[event.actor,event.kind,event.at,event.id].join(" · ")));
+    const send=staff===entry.sender;
+    if(send?!row.issued:!row.received){
+      const check=node("input"), label=node("label");
+      check.type="checkbox";
+      label.append(check,document.createTextNode(t("I checked the address, basis and version","Проверены адресат, основание и версия")));
+      const go=button(send?t("Send extract","Передать выписку"):t("Confirm receipt","Подтвердить получение"),async()=>{
+        if(!check.checked){check.focus();return;}
+        const result=await ask(send?"issue":"receive",
+          {code:entry.code,sha256:row.sha256,parent:latest?.id||null});
+        if(!current())return;
+        if(result.waiting){
+          status.textContent=t("Waiting for required records","Не получены обязательные документы");
+          return;
+        }
+        await load();
+        if(current())status.textContent=[entry.id,result.kind,result.id].join(" · ");
+      });
+      item.append(label,go);
+    }
+    item.append(button(t("Save extract","Сохранить выписку"),async()=>{
+      const request=++turn;
+      let data;
+      try {
+        data=await ask("list");
+      } catch (error) {
+        if(current() && request===turn)cards.replaceChildren();
+        throw error;
+      }
+      if(!current() || request!==turn)return;
+      const fresh=data.rows?.find(r=>r.record.id===entry.id);
+      if(data.staff!==staff || fresh?.sha256!==row.sha256 ||
+          fresh.issued?.id!==row.issued?.id || fresh.received?.id!==row.received?.id){
+        await load();
+        if(current())status.textContent=t("Record updated. Check the new version.",
+                                         "Запись изменилась. Сверьте новую версию.");
+        return;
+      }
+      const link=node("a");
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(fresh,null,2)],{type:"application/json"}));
+      link.download=entry.id+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+    }));
+    return item;
+  }
+  async function load(){
+    const next=++turn;
+    const data=await ask("list");
+    if(!current()||next!==turn)return;
+    if(!data.rows){admin(data);return;}
+    cards.replaceChildren(node("h2",text+" · "+project+"-"+data.staff+" · "+data.rows.length),
+        ...data.rows.map(row=>card(row,data.staff)));
+    status.textContent="";
+  }
+  function admin(state){
+    status.textContent="";
+    cards.replaceChildren();
+    if(!state.register && session.role==="R03"){
+      const input=wfInput("",t("Registers, fields, PDFs and manifest","Реестры, поля, PDF и опись"),"file");
+      input.multiple=true;
+      const files=new Map();
+      input.onchange=()=>{
+        for(const f of input.files)files.set(f.name,f);
+        status.textContent=t("Selected files","Выбрано файлов")+" · "+files.size;
+      };
+      cards.append(node("p",t("Add the manifest, registers and fields of stages 09 and 10 and the referenced PDFs.",
+        "Выберите опись, реестры и поля этапов 09 и 10 и связанные PDF.")),input,
+        button(t("Register mail","Зарегистрировать переписку"),async()=>{
+          const payload=Object.create(null);
+          for(const [key,f]of files)payload[key]=await wfReadBase64(f);
+          await ask("register",{files:payload});await load();
+        }));
+    }
+    for(const event of [state.register,state.approve,state.apply,state.withdraw,state.revoke].filter(Boolean)){
+      cards.append(node("p",[event.actor,event.kind,event.id,event.sha256].join(" · ")));
+    }
+    for(const r of state.items)cards.append(node("p",[r.id,r.sender+" → "+r.recipient,r.references[0].sha256].join(" · ")));
+    if(state.revoke)return;
+    const decision=(op,previous,label)=>button(label,async()=>{
+      await ask(op,{parent:previous.id});await load();
+    });
+    if(state.register && !state.approve && session.role==="R05")
+      cards.append(decision("approve",state.register,t("Approve named routes","Согласовать адресные маршруты")));
+    if(state.approve && !state.apply && session.role==="R17")
+      cards.append(decision("apply",state.approve,t("Apply named routes","Применить адресные маршруты")));
+    if(state.apply && !state.withdraw && session.role==="R05")
+      cards.append(decision("withdraw",state.apply,t("Request withdrawal","Запросить отзыв")));
+    if(state.withdraw && session.role==="R17")
+      cards.append(decision("revoke",state.withdraw,t("Withdraw assignments","Отозвать назначения")));
+  }
+  panel.append(button(text,load),node("p",t("Training receipt only. Engineering decisions stay with the issuer.",
+      "Учебная передача. Решение по документу остаётся у ответственного сотрудника.")),status,cards);
+  return panel;
+}

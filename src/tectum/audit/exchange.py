@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import json
+import re
 
 from .e02_intake import ingest_e02_standard
 from .e16_review import PAYLOAD, decode
@@ -31,13 +32,14 @@ class Inspected:
     envelope: dict
 
 
-def inspect(envelope, project, scope, training, purpose=None):
+def inspect(envelope, project, scope, training, purpose=None, *, standard_pin=None):
     # The optional exchange runtime must not become a dependency of ordinary jobs.
     from edwall_contracts.package import inspect_package
     raw, files = decode(envelope)
     manifest = json.loads(raw)
     packet = inspect_package(raw, files, project_id=project, expected_scope=scope,
-                             purpose=purpose or manifest["purpose"], training=training)
+                             purpose=purpose or manifest["purpose"], training=training,
+                             expected_manifest_sha256=standard_pin if manifest["purpose"] == "E04" else None)
     require(not packet.partial, "INCOMPLETE_PACKAGE")
     return Inspected(packet, manifest, json.loads(files[PAYLOAD]), envelope)
 
@@ -46,13 +48,46 @@ def text(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def summarize(kind, item, snapshot):
+MODEL_ATTRIBUTES = frozenset({
+    "Module", "Discipline", "RecordId", "Equipment", "ClassId", "Code", "Area", "Unit", "System",
+    "EquipmentClassId", "EquipmentCode", "EDWall_Equipment.Изготовитель",
+})
+
+
+def _model_selection(item, model_fields=MODEL_ATTRIBUTES):
+    data = item.payload
+    require(set(data) == {"modelRevision", "snapshot", "objects"} and data["objects"])
+    require(set(item.envelope["files"]) == {PAYLOAD} and not item.manifest["inputs"])
+    snapshot = data["snapshot"]
+    if "fields" not in snapshot:
+        require(set(snapshot) <= {"elementCount", "modelRevision"})
+        for row in data["objects"]:
+            require(set(row) <= {"id", "elementId", "tag", "property", "value"}
+                    and all(isinstance(v, (str, int, float)) for v in row.values()))
+            require(row.get("property") in MODEL_ATTRIBUTES | {None, "power"})
+        return
+    require(set(snapshot) == {"modelRevision", "elementCount", "sourceSha256", "fields"}
+            and re.fullmatch("[a-f0-9]{64}", snapshot["sourceSha256"]))
+    fields = snapshot["fields"]
+    require(type(fields) is list and fields and len(fields) == len(set(fields))
+            and set(fields) <= model_fields and item.packet.revision == snapshot["modelRevision"])
+    for row in data["objects"]:
+        require(set(row) == {"elementId", "tag", "attributes", "property", "value"}
+                and re.fullmatch("[0-3][A-Za-z0-9_$]{21}", row["elementId"]) and text(row["tag"]))
+        attrs = row["attributes"]
+        require(type(attrs) is dict and set(attrs) == set(fields)
+                and row["property"] == fields[0] and row["value"] == attrs[fields[0]]
+                and all(type(v) is str and len(v) <= 2048 for v in attrs.values()))
+
+
+def summarize(kind, item, snapshot, *, model_fields=MODEL_ATTRIBUTES):
     data = item.payload
     if kind == "E02":
         rules = ingest_e02_standard(data, manifest=item.manifest)
         return {"rows": rules["ruleCount"], "unsupported": rules["unsupportedRuleCount"],
                 "publicationSha256": rules["publicationSha256"]}
     if kind == "E10":
+        _model_selection(item, model_fields)
         objects, model = data["objects"], data["snapshot"]
         require(model.get("modelRevision", data["modelRevision"]) == data["modelRevision"])
         require(type(model.get("elementCount", 0)) is int and model.get("elementCount", len(objects)) == len(objects))
@@ -90,13 +125,21 @@ def summarize(kind, item, snapshot):
     return {"rows": len(rows)}
 
 
-def check_package(body, direction, project, scope, training, registered):
+def check_package(body, direction, project, scope, training, registered, target=None, *, model_fields=MODEL_ATTRIBUTES):
     from edwall_contracts.package import verify_closure
     require(isinstance(body, dict) and body.keys() <= {"kind", "manifest", "files", "parents"})
     kind = body["kind"]
     require(kind in ROUTES[direction])
-    root = inspect({k: body[k] for k in ("manifest", "files")}, project, scope, training,
-                   "training-return-data" if kind == "E18" else kind)
+    envelope = {k: body[k] for k in ("manifest", "files")}
+    purpose = kind
+    if kind == "E18" and json.loads(decode(envelope)[0])["purpose"] == "training-return-data":
+        purpose = "training-return-data"
+    root = inspect(envelope, project, scope, training, purpose)
+    standard_pin = summary = None
+    if purpose == "E18":
+        from .return_request import review_request
+        require(target is not None, "REVISION_UNAVAILABLE")
+        standard_pin, summary = review_request(root, target)
     # A staged outgoing file is never a way to create a production approval.
     if direction == "outbound":
         require(root.packet.synthetic and training, "SAMPLE_REQUIRED")
@@ -104,7 +147,7 @@ def check_package(body, direction, project, scope, training, registered):
     require(isinstance(parents, list) and len(parents) <= 128)
     supplied = {}
     for envelope in parents:
-        item = inspect(envelope, project, scope, training)
+        item = inspect(envelope, project, scope, training, standard_pin=standard_pin)
         key = item.packet.identity
         require(key not in supplied and key != root.packet.identity)
         supplied[key] = item
@@ -130,7 +173,11 @@ def check_package(body, direction, project, scope, training, registered):
         for pin in root.packet.inputs:
             if pin.kind == "standard":
                 require(known[pin.identity].packet.purpose == "E03")
-    summary = summarize(kind, root, registered)
+    if summary is None:
+        summary = summarize(kind, root, registered, model_fields=model_fields)
+    else:
+        require(len(chain) == 4 and {item.purpose for item in chain} == {"E04", "E11", "E16", "E18"}
+                and any(item.manifest_sha256 == standard_pin for item in chain))
     pins = {entry.manifest_sha256 for entry in chain[:-1]}
     if kind == "E14":
         pins.add(summary["snapshotSha256"])

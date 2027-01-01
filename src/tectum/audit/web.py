@@ -22,10 +22,21 @@ from threading import Lock, Thread
 from time import monotonic
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import document_links, exchange_register, review_support
+from . import evidence_decisions, assignments, correspondence, revision_review, document_links, exchange_register, review_support
 from .exchange import ExchangeError
 from .e16_review import E16Register
 from .issue_register import IssueRegister
+from . import finding_round
+from . import register_inspection
+from . import followup
+from . import supply_review
+from . import control_review
+from . import correction_route, supply_route, named_intake, personal_views
+from . import inspection_route, control_delivery, register_upload, epc_intake, epc_dispatch
+from .web_resources import ASSIGNED_HANDLERS, RESOURCES
+from . import release_queue
+from . import model_link
+from . import reference_desk
 from .server import ARTIFACTS, AuditServer, encode
 from .source_adapters import SourceAdapters
 from .sources import SourceRegistry, descriptor
@@ -33,7 +44,7 @@ from .templates import TemplateRegistry, extract_registered_original
 from .windows_names import is_reserved_name
 
 
-ROLES = ("author", "reviewer", "reader", "operator", "supplier")
+ROLES = ("author", "reviewer", "reader", "operator", "supplier") + assignments.ALL_ROLES
 COOKIE = "audit_session"
 SESSION_SECONDS = 3600
 MAX_BODY = 16 * 1024 * 1024
@@ -58,6 +69,7 @@ class Workspace:
         self.sources = SourceRegistry(database)
         self.templates = TemplateRegistry(database, project=project, scope=scope)
         self.adapters = SourceAdapters()
+        self.presentations = {}
         self.project, self.scope = project, scope
         self.exchange = exchange_register.ExchangeRegister(self.store, project, scope, training_e16)
         self.sessions = {}
@@ -99,6 +111,24 @@ class Workspace:
                 raise ValueError("ORGANIZATION_MISMATCH")
             review_support.initialize(db)
             document_links.initialize(db)
+            assignments.initialize(db)
+            named_intake.initialize(db)
+            control_delivery.initialize(db)
+            register_upload.initialize(db)
+            epc_intake.initialize(db)
+            epc_dispatch.initialize(db)
+            personal_views.initialize(db)
+            revision_review.initialize(db)
+            finding_round.initialize(db)
+            register_inspection.initialize(db)
+            inspection_route.initialize(db)
+            correction_route.initialize(db)
+            supply_route.initialize(db)
+            model_link.initialize(db)
+            reference_desk.initialize(db)
+            followup.initialize(db)
+            supply_review.initialize(db)
+            evidence_decisions.initialize(db)
 
         self.issues = IssueRegister(self.store, project, scope)
 
@@ -119,7 +149,8 @@ class Workspace:
     def get_account(self, name):
         with self.store.db() as db:
             row = db.execute("SELECT * FROM web_account WHERE name=?", (name,)).fetchone()
-            return dict(row) if row else None
+            if row:
+                return dict(row, epoch=assignments.epoch(db, name))
 
     def login(self, body):
         name, password = body.get("name"), body.get("password")
@@ -133,7 +164,8 @@ class Workspace:
         with self.lock:
             current = monotonic()
             self.sessions = {key: item for key, item in self.sessions.items() if item[2] > current}
-            self.sessions[token] = (name, account["salt"], current + SESSION_SECONDS, token_urlsafe(16))
+            self.sessions[token] = (name, account["salt"], current + SESSION_SECONDS, token_urlsafe(16),
+                                    account["epoch"])
         return token
 
     def identity(self, token, role=None):
@@ -142,7 +174,7 @@ class Workspace:
         if not session or session[2] <= monotonic():
             raise Refused(401, "SIGN_IN_REQUIRED")
         account = self.get_account(session[0])
-        if not account or account["salt"] != session[1]:
+        if not account or account["salt"] != session[1] or account["epoch"] != session[4]:
             raise Refused(401, "SIGN_IN_REQUIRED")
         if account["scope"] != self.scope or role and account["role"] != role:
             raise Refused(403, "ACCESS_DENIED")
@@ -376,6 +408,10 @@ class Handler(BaseHTTPRequestHandler):
         if not size and optional:
             return b""
         limit = 128 * 1024 * 1024 if re.fullmatch("/api/pdf-inbox/[a-f0-9]{64}", self.path) else MAX_BODY
+        if self.path=="/api/assigned/register-review":
+            limit=32*1024*1024
+        if self.path in ("/api/assigned/revisions", "/api/assigned/supply-delivery"):
+            limit=64*1024*1024
         if not 0 < size <= limit:
             raise Refused(413, "INVALID_BODY_SIZE")
         if not optional and self.headers.get_content_type() != "application/json":
@@ -399,6 +435,11 @@ class Handler(BaseHTTPRequestHandler):
         result = json.loads(data)
         if not isinstance(result, dict):
             raise ValueError("JSON_OBJECT_REQUIRED")
+        if self.path.startswith("/api/assigned/") and "ref" in result:
+            ws = self.server.workspace
+            account = ws.identity(self.token())
+            with ws.store.db() as db:
+                result["ref"] = assignments.resolve_link(db,account,result["ref"])
         return result
 
     def dispatch(self, post):
@@ -410,32 +451,11 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(403, "ACCESS_DENIED")
         self._origin_checked = True
         route = self.path
-        assets = {"/": ("index.html", "text/html"), "/preview": ("preview.html", "text/html"),
-                  "/review": ("e16.html", "text/html"), "/review.js": ("e16.js", "text/javascript"),
-                  "/document-register.js": ("document-register.js", "text/javascript"),
-                  "/pdf-reader.js": ("pdf-reader.js", "text/javascript"),
-                  "/offline-ocr.js": ("offline-ocr.js", "text/javascript"),
-                  "/pdf-review.js": ("pdf-review.js", "text/javascript"),
-                  "/review_details.js": ("review_details.js", "text/javascript"),
-                  "/e16": ("e16.html", "text/html"), "/e16.js": ("e16.js", "text/javascript"),
-                  "/preview.html": ("preview.html", "text/html"),
-                  "/issues.js": ("issues.js", "text/javascript"),
-                  "/exchange.js": ("exchange.js", "text/javascript"),
-                  "/app.js": ("app.js", "text/javascript"),
-                  "/review_export.js": ("review_export.js", "text/javascript"),
-                  "/preview.js": ("preview.js", "text/javascript"),
-                  "/preview_fields.js": ("preview_fields.js", "text/javascript"),
-                  "/appearance.css": ("appearance.css", "text/css"),
-                  "/appearance.js": ("appearance.js", "text/javascript"),
-                  "/session_guard.js": ("session_guard.js", "text/javascript"),
-                  "/atlas.css": ("atlas.css", "text/css"), "/app.css": ("app.css", "text/css"),
-                  "/preview.css": ("preview.css", "text/css"),
-                  "/sources.js": ("sources.js", "text/javascript")}
         if not post and route == "/favicon.ico":
             return self.send(204, b"", "image/x-icon")
         asset_path = route.partition("?")[0]
-        if not post and asset_path in assets:
-            name, content_type = assets[asset_path]
+        if not post and asset_path in RESOURCES:
+            name, content_type = RESOURCES[asset_path]
             return self.send(200, (ASSETS / name).read_bytes(), content_type + "; charset=utf-8")
         if post and route == "/api/login":
             token = workspace.login(self.payload())
@@ -455,9 +475,24 @@ class Handler(BaseHTTPRequestHandler):
                     raise Refused(401, "SIGN_IN_REQUIRED")
                 workspace.sessions.pop(token, None)
             return self.reply({}, Set_Cookie=f"{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
-        account = workspace.identity(token)
+        try:
+            account = workspace.identity(token)
+        except Refused:
+            if post and route == "/api/assigned":
+                raise Refused(403, "ACCESS_DENIED") from None
+            raise
         if self.headers.get_all("Audit-View", [account["view"]]) != [account["view"]]:
             raise Refused(401, "SIGN_IN_REQUIRED")
+        if account["role"] in assignments.ALL_ROLES:
+            if not post and route == "/api/me":
+                return self.reply({"name": account["name"], "role": account["role"], "project": workspace.project,
+                                   "scope": workspace.scope, "guidedIntake": bool(getattr(workspace, "intake_pins", None)),
+                                   **epc_intake.features(workspace,account)}, Audit_View=account["view"])
+            return self.assigned(workspace, account, post)
+        with workspace.store.db() as db:
+            restricted = db.execute("SELECT 1 FROM local_object LIMIT 1").fetchone()
+        if restricted and not (post and route == "/api/sources" and account["role"] == "operator"):
+            raise Refused(403, "ACCESS_DENIED")
         if not post and route == "/api/me":
             return self.reply({"name": account["name"], "role": account["role"],
                                "project": workspace.project, "scope": workspace.scope,
@@ -601,6 +636,148 @@ class Handler(BaseHTTPRequestHandler):
             raw = registry.original(key, int(action.split("/")[1]))
             return self.send(200, raw, "application/octet-stream", Content_Disposition='attachment; filename="original"')
         raise Refused(404, "NOT_FOUND")
+
+    def assigned(self, workspace, account, post):
+        route = urlsplit(self.path)
+        if post and self.path in ASSIGNED_HANDLERS:
+            handler, status = ASSIGNED_HANDLERS[self.path]
+            result = handler(workspace, account, self.payload())
+            workspace.identity(self.token())
+            return self.reply(result, status)
+        if post and self.path == "/api/assigned":
+            try:
+                body = self.payload()
+                with workspace.store.db() as db:
+                    result = assignments.project_fields(db, account, workspace.project, body)
+                workspace.identity(self.token())
+            except Refused as exc:
+                if exc.status != 401:
+                    raise
+                raise Refused(403, "ACCESS_DENIED") from None
+            return self.reply(result)
+        if post and self.path == "/api/assigned/correspondence":
+            body = self.payload()
+            with workspace.store.db() as db:
+                result = correspondence.timeline(db, account, workspace.project, body)
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/checks":
+            body = self.payload()
+            with workspace.store.db(write=True) as db:
+                result = evidence_decisions.decide(db, account, workspace.project, body)
+            workspace.identity(self.token())
+            return self.reply(result, 201)
+        if post and self.path == "/api/assigned/control":
+            result = control_review.perform(workspace.store, account, workspace.project, self.payload())
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/clarification":
+            from .ds_clarification import perform
+            body = self.payload()
+            with workspace.store.db(write=True) as db:
+                result = perform(db,account,workspace.project,body)
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/comparison":
+            from .technical_review import get
+            result = get(workspace.store, account, workspace.project, self.payload())
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/model-link":
+            result = model_link.dispatch(workspace.store, account, workspace.project, self.payload())
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/references":
+            result = reference_desk.dispatch(workspace, account, self.payload())
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/sheets":
+            from .sheet_review import perform
+            result = perform(workspace.store, account, workspace.project, self.payload())
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/supply":
+            body = self.payload()
+            if body.get("action") == "reconcile":
+                result = supply_review.intake(workspace.store, account, workspace.project, body)
+            else:
+                with workspace.store.db(write=True) as db:
+                    result = supply_review.decide(db, account, workspace.project, body)
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/followup":
+            body = self.payload()
+            if body.get("action") in ("catalog", "readRegister"):
+                with workspace.store.db() as db:
+                    result = release_queue.dispatch(db, account, workspace.project, body)
+            elif body.get("action") == "register":
+                result = followup.prepare(workspace.store, account, workspace.project, body)
+            elif body.get("action") == "export":
+                with workspace.store.db() as db:
+                    raw = followup.export(db, account, workspace.project, body)
+                workspace.identity(self.token())
+                return self.send(200, raw, "application/zip", Content_Disposition='attachment; filename="Audit.zip"')
+            else:
+                with workspace.store.db(write=True) as db:
+                    result = followup.act(db, account, workspace.project, body)
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/inspect":
+            result = register_inspection.inspect(workspace.store, account, workspace.project, self.payload())
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assigned/round":
+            body = self.payload()
+            with workspace.store.db(write=True) as db:
+                result = finding_round.record(db, account, workspace.project, body)
+            workspace.identity(self.token())
+            return self.reply(result, 201)
+        if post and self.path == "/api/assigned/decision":
+            body = self.payload()
+            with workspace.store.db(write=True) as db:
+                result = revision_review.decide(db, account, body)
+            return self.reply(result, 201)
+        if post and self.path == "/api/assigned/references":
+            body = self.payload()
+            with workspace.store.db() as db:
+                result = assignments.references(db, account, workspace.project, body)
+            workspace.identity(self.token())
+            return self.reply(result)
+        if post and self.path == "/api/assignments":
+            body = self.payload()
+            with workspace.store.db(write=True) as db:
+                result = assignments.policy(db, account, body)
+            return self.reply(result)
+        if post or route.path not in ("/api/assigned", "/api/search", "/api/sources"):
+            raise Refused(403, "ACCESS_DENIED")
+        params = parse_qs(route.query, keep_blank_values=True)
+        assignments.require(set(params) <= {"ref", "action", "q"} and all(len(v) == 1 for v in params.values()))
+        ref, query = params.get("ref", [None])[0], params.get("q", [""])[0]
+        action = params.get("action", ["search" if query or route.path == "/api/search" else "read"])[0]
+        assignments.require((not query or action in {"suggest", "search", "filter"}) and
+                            (ref is None or re.fullmatch("[0-9a-f]{32}", ref)))
+        with workspace.store.db() as db:
+            if ref is not None:
+                ref = assignments.resolve_link(db,account,ref)
+            if action == "history" and ref:
+                match = next(assignments.visible(db, account, "history", ref), None)
+                assignments.require(match)
+                result = revision_review.history(db, ref)
+                kind = json.loads(match[0]["area"])["object_type"]
+                result.extend(followup.timeline(db,account,ref,kind))
+            elif action == "attachment":
+                result = assignments.attachment(db, account, ref or "")
+            else:
+                result = assignments.listing(db, account, action, query, ref)
+                if isinstance(result,list):
+                    assignments.present_links(db,account,result)
+        # A long projection may outlive its session or an assignment.
+        workspace.identity(self.token())
+        if action == "attachment":
+            return self.send(200, result, "application/octet-stream", Content_Disposition='attachment; filename="source.bin"')
+        if action == "export":
+            return self.send(200, encode(result).encode("utf8"), Content_Disposition='attachment; filename="selection.json"')
+        return self.reply(result)
 
     def dispatch_sources(self, workspace, account, post):
         route = urlsplit(self.path)
@@ -772,6 +949,8 @@ def main():
     parser.add_argument("--sample-data", dest="training_e16", action="store_true",
                         help="Permit explicitly synthetic inputs")
     parser.add_argument("--training-e16", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--epc-mail", action="store_true", help="Enable the named training exchange journal")
+    parser.add_argument("--epc-manifest-sha256", help="Pinned training manifest for the EPC file chooser")
     parser.add_argument("--inspection-policy", type=Path, help="Locally approved synthetic attribute policy")
     parser.add_argument("--requirements-sha256", dest="e04_manifest_sha256", metavar="SHA256",
                         help="Trusted requirements checksum for addressed deliveries")
@@ -781,6 +960,15 @@ def main():
     account.add_argument("name")
     account.add_argument("role", choices=ROLES)
     account.add_argument("--account-scope")
+    target = commands.add_parser("bind-return", help="Bind locally issued E16 field evidence for an E18 request")
+    target.add_argument("evidence", type=Path)
+    target.add_argument("sha256")
+    bind = commands.add_parser("bind-source", help="Bind an original to a locally verified area")
+    bind.add_argument("delivery", type=int)
+    bind.add_argument("source")
+    bind.add_argument("author")
+    bind.add_argument("area", type=Path)
+    bind.add_argument("--details", type=Path)
     remove = commands.add_parser("remove-account")
     remove.add_argument("name")
     serve = commands.add_parser("serve")
@@ -793,6 +981,7 @@ def main():
     plan.add_argument("--pdf-minutes", type=int, default=15, help="Check every 1 to 1440 minutes")
     plan.add_argument("--pdf-at", help="Daily check in local time, HH:MM")
     serve.add_argument("--source-root", action="append", default=[], metavar="ALIAS=PATH")
+    serve.add_argument("--intake-catalog", type=Path, help="Pinned named deliveries available to R03")
     serve.add_argument("--source-sqlite", action="append", default=[], metavar="ALIAS=CONFIG")
     args = parser.parse_args()
     if args.command != "serve":
@@ -817,6 +1006,12 @@ def run_command(args, parser, server):
                 policy = stream.read(2 * 1024 * 1024 + 1)
         workspace = Workspace(args.db, args.project, args.scope, training_e16=args.training_e16,
                               expected_manifest_sha256=args.e04_manifest_sha256, inspection_policy=policy)
+        if args.epc_manifest_sha256 and not re.fullmatch("[a-f0-9]{64}",args.epc_manifest_sha256):
+            parser.error("Invalid SHA-256 digest")
+        if args.epc_mail and not args.epc_manifest_sha256:
+            parser.error("--epc-mail requires --epc-manifest-sha256")
+        workspace.epc_mail = args.epc_mail
+        workspace.epc_manifest=args.epc_manifest_sha256
     except ValueError as exc:
         if str(exc) == "ORGANIZATION_MISMATCH":
             parser.error("Choose the original organization policy or a separate database. "
@@ -831,10 +1026,23 @@ def run_command(args, parser, server):
             if password != getpass("Repeat password: "):
                 parser.error("Passwords differ")
             workspace.account(args.name, args.role, args.account_scope or args.scope, password)
+        elif args.command == "bind-return":
+            from .return_request import bind as bind_return
+            with workspace.store.db(write=True) as db:
+                print(bind_return(db, args.evidence.read_bytes(), args.sha256, args.project,
+                                  args.scope, args.training_e16))
+        elif args.command == "bind-source":
+            with workspace.store.db(write=True) as db:
+                print(assignments.bind(db, workspace.project, workspace.scope, args.delivery, args.source,
+                                       json.loads(args.area.read_text(encoding="utf-8-sig")), args.author,
+                                       json.loads(args.details.read_text(encoding="utf-8-sig")) if args.details else {}))
         elif args.command == "remove-account":
             workspace.remove(args.name)
         else:
             workspace.adapters = SourceAdapters(args.source_root, args.source_sqlite, registry=workspace.store.path)
+            if args.intake_catalog:
+                from .named_intake import configure
+                configure(workspace, args.intake_catalog)
             from . import hub_exchange
             hub_exchange.start(workspace,args)
             if workspace.hub and args.pdf_outbox:

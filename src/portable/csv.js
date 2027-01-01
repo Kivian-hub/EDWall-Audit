@@ -1,12 +1,22 @@
 function csvDelimiter(text) {
-    const marks = new Set();
-    let quoted = false;
+    let candidates = null, quoted = false, rows = 0;
+    const counts = new Map([[",",0],[";",0],["\t",0]]);
+    const finish = () => {
+        if (![...counts.values()].some(Boolean)) return;
+        candidates = candidates === null ? [...counts].filter(([,n]) => n) :
+            candidates.filter(([mark,n]) => counts.get(mark) === n);
+        for (const key of counts.keys()) counts.set(key, 0);
+        rows++;
+    };
     for (const ch of text) {
         if (ch === '"') quoted = !quoted;
-        else if (!quoted && (ch === "\n" || ch === "\r")) break;
-        else if (!quoted && ",;\t".includes(ch)) marks.add(ch);
+        else if (!quoted && (ch === "\n" || ch === "\r")) {
+            finish();
+            if (rows >= 16 || candidates?.length <= 1) break;
+        } else if (!quoted && counts.has(ch)) counts.set(ch, counts.get(ch) + 1);
     }
-    return marks.size === 1 ? [...marks][0] : ",";
+    finish();
+    return candidates?.length === 1 ? candidates[0][0] : ",";
 }
 
 function csvRecords(text, strict = false, delimiter = ",") {
