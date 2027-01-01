@@ -34,7 +34,7 @@ A reference to a document still needs a person to inspect it. Audit records the 
 
 - **Check registers locally** with Portable. It also registers incoming files by revision, previews fields extracted from JSON, TXT, XLSX, XML, DOCX and a limited subset of text PDFs and reconciles records from several tables.
 - **Prepare equipment passports** with the [complete suite](https://github.com/Kivian-hub/EDWall-Hub/releases/latest/download/EDWall-Portable.zip). Open `EDWall.html` and save the review from Audit as `Audit-review.json` for Handover.
-- **Record an independent decision** with separate author and reviewer accounts. The [Python package](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) needs Python 3.12 or later and separate access to `edwall-contracts==0.1.4`. The public download alone cannot run the server. [Installation](TEST-INPUTS.md#installation-for-a-clean-checkout) · [Review process](docs/Review.md) · [Package exchange](docs/Exchange.md)
+- **Record an independent decision** with separate author and reviewer accounts. The [Python package](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) needs Python 3.12 or later and separate access to `edwall-contracts==0.1.5.dev6`. The public download alone cannot run the server. [Installation](TEST-INPUTS.md#installation-for-a-clean-checkout) · [Review process](docs/Review.md) · [Package exchange](docs/Exchange.md)
 
 [Checksums](https://github.com/Kivian-hub/EDWall-Audit/releases/latest/download/SHA256SUMS.txt) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [License](LICENSE)
 
@@ -72,7 +72,7 @@ EDWall Audit проверяет имена тегов оборудования �
 
 - **Portable** подходит для локальной проверки. В нём также можно вести учёт поступивших файлов по редакциям, извлекать по шаблонам данные из JSON, TXT, XLSX, XML, DOCX и простых текстовых PDF и сверять записи из разных таблиц.
 - Для подготовки паспортов скачайте [комплект приложений](https://github.com/Kivian-hub/EDWall-Hub/releases/latest/download/EDWall-Portable.zip) и откройте `EDWall.html`. В Audit нажмите **Скачать проверенные данные для Handover** и откройте полученный файл `Audit-review.json` в Handover.
-- Для [независимого согласования](docs/Review.md) нужны отдельные учётные записи автора и проверяющего. [Серверный пакет](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) требует Python 3.12 или новее и отдельного доступа к `edwall-contracts==0.1.4`. В публичную поставку эта зависимость не входит.
+- Для [независимого согласования](docs/Review.md) нужны отдельные учётные записи автора и проверяющего. [Серверный пакет](https://github.com/Kivian-hub/EDWall-Audit/releases/latest) требует Python 3.12 или новее и отдельного доступа к `edwall-contracts==0.1.5.dev6`. В публичную поставку эта зависимость не входит.
 
 [Обмен пакетами](docs/Exchange.md#русский) · [Контрольные суммы](https://github.com/Kivian-hub/EDWall-Audit/releases/latest/download/SHA256SUMS.txt) · [Помощь](SUPPORT.md)
 

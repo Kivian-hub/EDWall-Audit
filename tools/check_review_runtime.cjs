@@ -145,7 +145,7 @@ async function run() {
             return;
         }
         await login("author");
-        const html = await page.evaluate(()=>({app:"EDWall Audit Server 0.1.0rc8",steps:supportSteps,causes:supportCauses}));
+        const html = await page.evaluate(()=>({app:"EDWall Audit Server 0.1.0rc9",steps:supportSteps,causes:supportCauses}));
         text("support-labels.json",JSON.stringify(html,null,2));
         await upload("requirements",{name:"PRIVATE-"+secret+".json",mimeType:"application/json",buffer:Buffer.from('{"sample":')});
         await note("invalid");
