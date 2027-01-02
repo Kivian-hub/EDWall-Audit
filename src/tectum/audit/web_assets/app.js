@@ -611,6 +611,8 @@ byId("language").value = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang
     : (savedLang === "ru" ? "ru" : "en");
 applyLanguage();
+byId("workspace-loading").hidden = true;
+byId("login").removeAttribute("inert");
 awaitSession();
 setInterval(() => {
     if (document.hidden) return;

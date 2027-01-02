@@ -1,33 +1,3 @@
-function employeeTitle(code) {
-    const titles = [
-        ["Designer","Проектировщик"],
-        ["Standards reviewer","Нормоконтролёр"],
-        ["Information management specialist","Эксперт по управлению данными"],
-        ["3D specialist","Эксперт по 3D"],
-        ["Information manager","Менеджер по управлению данными"],
-        ["Lead engineer","Ведущий инженер"],
-        ["Reference data administrator","Администратор справочников"],
-        ["Project manager","Руководитель проекта"],
-        ["Procurement specialist","Специалист по закупкам"],
-        ["Equipment supplier","Поставщик оборудования"],
-        ["Design contractor","Проектный подрядчик"],
-        ["Construction specialist","Специалист строительства"],
-        ["Handover coordinator","Координатор передачи"],
-        ["Customer representative","Представитель заказчика"],
-        ["Asset owner","Владелец активов"],
-        ["Contract manager","Менеджер договоров"],
-        ["System administrator","Системный администратор"],
-        ["Warehouse and logistics","Склад и логистика"],
-        ["Construction contractor","Подрядчик по строительно-монтажным работам"],
-        ["Construction inspector","Строительный контроль"],
-        ["Design supervisor","Авторский надзор"],
-        ["Commissioning lead","Руководитель пусконаладочных работ"],
-        ["Document controller","Специалист по документообороту"],
-        ["Technical client","Технический заказчик"]
-    ];
-    const title = /^R\d{2}$/.test(code) && titles[Number(code.slice(1))-1];
-    return title ? title[Number(document.documentElement.lang==="ru")] : code;
-}
 // Translate only known field names and workflow values. Never rewrite an identifier or an observation.
 const assignmentTerms = (() => {
     const fields = {

@@ -54,3 +54,48 @@ def test_ew08_accessible_scroll_regions_and_community_files():
         p=ROOT/name; assert p.is_file() and p.stat().st_size>0, name
     codeowners = (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8")
     assert "* @Kivian-hub" in codeowners
+
+
+def test_whole_workspace_is_ready_before_sign_in():
+    import re
+    import subprocess
+    from tectum.audit.web_resources import RESOURCES, WORKSPACE_SCRIPTS, workspace_script
+
+    assets = ROOT / "src" / "tectum" / "audit" / "web_assets"
+    page = (assets / "index.html").read_text(encoding="utf-8")
+    assert re.findall(r'<script src="([^"]+)" defer>', page) == ["/workspace.js"]
+    assert 'id="login" class="panel" hidden inert' in page
+    assert 'id="workspace-loading"' in page and 'обновите страницу' in page
+    assert WORKSPACE_SCRIPTS[-1] == "/app.js"
+    assert len(WORKSPACE_SCRIPTS) == len(set(WORKSPACE_SCRIPTS))
+    assert {"/assignment_terms.js", "/session_guard.js", "/assigned.js",
+            "/corrections.js", "/epc_dispatch.js", "/epc_intake.js"} <= set(WORKSPACE_SCRIPTS)
+    data = workspace_script()
+    assert b'offline-ocr.js' in data and "/offline-ocr.js" not in WORKSPACE_SCRIPTS
+    for url in WORKSPACE_SCRIPTS:
+        assert (assets / RESOURCES[url][0]).read_bytes() in data
+    assert data.index(b'byId("login").onsubmit') < data.index(b'removeAttribute("inert")')
+    subprocess.run(["node", "--check"], input=data, check=True)
+
+
+def test_role_labels_available_outside_workspace():
+    import subprocess
+    from tectum.audit.web_resources import RESOURCES
+
+    assets = ROOT / "src" / "tectum" / "audit" / "web_assets"
+    for route in ("/preview", "/review"):
+        assert "/session_guard.js" in (assets / RESOURCES[route][0]).read_text(encoding="utf-8")
+    script = (assets / "session_guard.js").read_text(encoding="utf-8")
+    check = """
+const assert = require("node:assert/strict");
+const document = {documentElement:{lang:"en"}};
+const user = {project:"West", name:"staff-03", scope:"R03-CHECK"};
+assert.equal(auditIdentity(user, "R03"), "West · Project review · staff-03 · Information management specialist");
+document.documentElement.lang = "ru";
+assert.equal(auditIdentity(user, "R05"), "West · Проверка проекта · staff-03 · Менеджер по управлению данными");
+for (let i=1; i<=24; i++) {
+    const role = "R"+String(i).padStart(2,"0");
+    assert.notEqual(employeeTitle(role), role);
+}
+"""
+    subprocess.run(["node"], input=(script + check).encode("utf-8"), check=True)

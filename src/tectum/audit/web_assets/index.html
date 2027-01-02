@@ -6,32 +6,7 @@
 <link rel="stylesheet" href="/base.css">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/appearance.css">
-<script src="/appearance.js" defer></script>
-<script src="/session_guard.js" defer></script>
-<script src="/document-register.js" defer></script>
-<script src="/pdf-reader.js" defer></script>
-<script src="/ocr-loader.js" defer></script>
-<script src="/pdf-review.js" defer></script>
-<script src="/sources.js" defer></script>
-<script src="/issues.js" defer></script>
-<script src="/exchange.js" defer></script>
-<script src="/review_export.js" defer></script>
-<script src="/intake_choices.js" defer></script>
-<script src="/control_terms.js" defer></script>
-<script src="/assignment_terms.js" defer></script>
-<script src="/assigned_actions.js" defer></script>
-<script src="/control_delivery.js" defer></script>
-<script src="/epc_dispatch.js" defer></script>
-<script src="/epc_intake.js" defer></script>
-<script src="/register_review.js" defer></script>
-<script src="/inspection_sources.js" defer></script>
-<script src="/corrections.js" defer></script>
-<script src="/supply-delivery.js" defer></script>
-<script src="/release-queue.js" defer></script>
-<script src="/model-link.js" defer></script>
-<script src="/reference-desk.js" defer></script>
-<script src="/assigned.js" defer></script>
-<script src="/app.js" defer></script>
+<script src="/workspace.js" defer></script>
 <a class="skip-link" href="#main-content" data-i="Skip to main content">Skip to main content</a>
 <header>
   <strong>EDWall · Audit Server</strong>
@@ -52,7 +27,11 @@
 <main id="main-content">
   <h1 id="page-title">Reconciliation jobs</h1>
   <p id="notice" role="status" aria-live="polite"></p>
-  <form id="login" class="panel">
+  <p id="workspace-loading" role="status">
+    Opening Audit. If this message stays on screen, refresh the page. Check with your administrator if it still does not open.
+    <br><span lang="ru">Открываем Audit. Если сообщение остаётся на экране, обновите страницу. При повторном сбое обратитесь к администратору.</span>
+  </p>
+  <form id="login" class="panel" hidden inert>
     <h2 data-i="Sign in">Sign in</h2>
     <label><span data-i="Account">Account</span><input id="name" autocomplete="username" required></label>
     <label><span data-i="Password">Password</span><input id="password" type="password" autocomplete="current-password" required></label>

@@ -1,5 +1,7 @@
 """Allowlisted Audit resources and workspace actions requiring session revalidation."""
+from functools import cache
 import json
+from pathlib import Path
 
 from . import assignments, personal_views, control_delivery, register_upload, inspection_route
 from . import correction_route, supply_route, named_intake, epc_intake
@@ -44,6 +46,26 @@ RESOURCES = {"/": ("index.html", "text/html"), "/preview": ("preview.html", "tex
           "/base.css": ("base.css", "text/css"), "/app.css": ("app.css", "text/css"),
           "/preview.css": ("preview.css", "text/css"),
           "/sources.js": ("sources.js", "text/javascript")}
+
+
+# One deferred classic script prevents a partially loaded role workspace.
+# Keep shared files available separately for the preview and review pages.
+WORKSPACE_SCRIPTS = (
+    "/appearance.js", "/session_guard.js", "/document-register.js", "/pdf-reader.js",
+    "/ocr-loader.js", "/pdf-review.js", "/sources.js", "/issues.js",
+    "/exchange.js", "/review_export.js", "/intake_choices.js", "/control_terms.js",
+    "/assignment_terms.js", "/assigned_actions.js", "/control_delivery.js", "/epc_dispatch.js",
+    "/epc_intake.js", "/register_review.js", "/inspection_sources.js", "/corrections.js",
+    "/supply-delivery.js", "/release-queue.js", "/model-link.js", "/reference-desk.js",
+    "/assigned.js", "/app.js",
+)
+
+
+@cache
+def workspace_script():
+    folder = Path(__file__).with_name("web_assets")
+    parts = [(folder / RESOURCES[url][0]).read_bytes() for url in WORKSPACE_SCRIPTS]
+    return b'"use strict";\n' + b"\n;\n".join(parts)
 
 
 def views(workspace, account, body):

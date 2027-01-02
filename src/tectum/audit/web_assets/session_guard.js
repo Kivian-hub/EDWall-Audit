@@ -33,12 +33,44 @@ async function auditDownload(link) {
     setTimeout(()=>URL.revokeObjectURL(local.href),5000);
 }
 
+function employeeTitle(code) {
+    const titles = [
+        ["Designer","Проектировщик"],
+        ["Standards reviewer","Нормоконтролёр"],
+        ["Information management specialist","Эксперт по управлению данными"],
+        ["3D specialist","Эксперт по 3D"],
+        ["Information manager","Менеджер по управлению данными"],
+        ["Lead engineer","Ведущий инженер"],
+        ["Reference data administrator","Администратор справочников"],
+        ["Project manager","Руководитель проекта"],
+        ["Procurement specialist","Специалист по закупкам"],
+        ["Equipment supplier","Поставщик оборудования"],
+        ["Design contractor","Проектный подрядчик"],
+        ["Construction specialist","Специалист строительства"],
+        ["Handover coordinator","Координатор передачи"],
+        ["Customer representative","Представитель заказчика"],
+        ["Asset owner","Владелец активов"],
+        ["Contract manager","Менеджер договоров"],
+        ["System administrator","Системный администратор"],
+        ["Warehouse and logistics","Склад и логистика"],
+        ["Construction contractor","Подрядчик по строительно-монтажным работам"],
+        ["Construction inspector","Строительный контроль"],
+        ["Design supervisor","Авторский надзор"],
+        ["Commissioning lead","Руководитель пусконаладочных работ"],
+        ["Document controller","Специалист по документообороту"],
+        ["Technical client","Технический заказчик"]
+    ];
+    const title = /^R\d{2}$/.test(code) && titles[Number(code.slice(1))-1];
+    return title ? title[Number(document.documentElement.lang==="ru")] : code;
+}
+
 function auditIdentity(user, role) {
     const ru = document.documentElement.lang === "ru";
     const project = /^[a-f0-9]{32}$/i.test(user.project)
         ? (ru ? "Проект " : "Project ") + user.project.slice(0, 8) : user.project;
-    const scope = user.scope === "commissioning" ? (ru ? "Пусконаладка" : "Commissioning") : user.scope;
-    if (typeof employeeTitle === "function" && /^R\d{2}$/.test(role)) return [project,scope,user.name,employeeTitle(role)].join(" · ");
+    const scope = user.scope === "commissioning" ? (ru ? "Пусконаладка" : "Commissioning") :
+        user.scope === "R03-CHECK" ? (ru ? "Проверка проекта" : "Project review") : user.scope;
+    if (/^R\d{2}$/.test(role)) return [project,scope,user.name,employeeTitle(role)].join(" · ");
     const title = ru ? role : role.slice(0, 1).toUpperCase() + role.slice(1);
     return [project, scope, user.name, title].join(" · ");
 }

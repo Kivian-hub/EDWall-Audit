@@ -269,7 +269,16 @@ def test_preview_ui_assets_are_routed_and_api_still_requires_auth(web):
     for route in ("/", "/preview", "/preview.html", "/e16"):
         status, content_type, html = raw_get(route + "?lang=ru&theme=dark&ui=eims")
         assert 'id="interface"' not in html and 'data-interface="studio"' in html and 'id="theme"' in html
-        assert '/appearance.css' in html and '/appearance.js' in html
+        assert '/appearance.css' in html
+        if route == "/":
+            assert 'src="/workspace.js"' in html
+            code, mime, workspace = raw_get("/workspace.js")
+            assert code == 200 and mime.startswith("text/javascript")
+            assert raw_get("/appearance.js")[2] in workspace
+            assert raw_get("/assignment_terms.js")[2] in workspace
+            assert raw_get("/assigned_actions.js")[2] in workspace
+        else:
+            assert '/appearance.js' in html
         assert status == 200 and content_type.startswith("text/html")
     assert raw_get("/api/me?lang=ru&theme=dark")[0] == 401
     status, _, body = raw_get("/api/templates")
