@@ -6,7 +6,7 @@
 
 ## Найдите ошибку в реестре
 
-Загрузите опубликованные требования и ведомость поставщика. Например, найдите повторяющийся тег насоса и укажите автору исходную ячейку. Результат проверки можно вернуть поставщику.
+Загрузите опубликованные требования и ведомость поставщика. Например, найдите пропуск мощности двигателя M-102 и укажите автору исходную ячейку. Результат проверки можно вернуть поставщику.
 
 ### Первая задача в Portable
 
@@ -18,7 +18,12 @@
 6. Нажмите **Открыть учебный реестр**.
 7. Нажмите **Проверить реестр**.
 8. Выберите **Требуют внимания**.
-9. Нажмите адрес ячейки у замечания. Сверьте значение с исходной строкой.
+9. Нажмите **C3** в строке M-102.
+10. Сверьте исходное значение с требованием справа.
+
+У M-102 не заполнена мощность в C3. Для четырёх строк получены пять успешных проверок и три замечания. В C4 проверьте единицу мощности, в E5 — предел напряжения.
+
+![У M-102 не заполнена мощность в C3. Для четырёх строк получены пять успешных проверок и три замечания. В C4 проверьте единицу мощности, в E5 — предел напряжения.](images/windows-practice-ru.png)
 
 Сохраните отчёт и исходную ведомость раздельно. Для повтора откройте те же требования и ту же редакцию ведомости. Передайте автору отчёт с адресом ячейки. После ответа повторите проверку новой редакции. В Handover направляйте только принятые совпадения. В архиве Readers откройте tools/register_reader.html. Выберите tools/examples/Example.json для исправного реестра или Duplicate.json для проверки повтора. Для проверки листов служит tools/sheets_reader.html.
 
@@ -29,7 +34,7 @@
 3. Задайте отдельный учебный пароль длиной от 12 символов.
 4. Повторите пароль.
 5. Войдите как `reader`.
-6. Оставьте окно запуска открытым. Откроется учебный проект для просмотра.
+6. Оставьте окно запуска открытым. Откроется пустой проект North. У читателя нет прав загружать реестр. Для упражнения с C3 воспользуйтесь Portable.
 7. После работы нажмите **Ctrl+C** в окне запуска. Сохраните папку `%LOCALAPPDATA%\EDWall\Audit\Training`.
 
 ### [Все пять приложений](https://github.com/Kivian-hub/EDWall-Hub/releases/download/v2027.01.02.2/EDWall-Portable.zip)
@@ -58,7 +63,7 @@ Portable работает без сети после скачивания. Дл�
 
 ## Trace a finding to its source
 
-Compare a supplier register with the published standard. Find a duplicate pump tag and show the supplier which cell needs attention.
+Compare a supplier register with the published standard. Find the missing power value for motor M-102 and show the supplier which cell needs attention.
 
 ### First task in Portable
 
@@ -66,10 +71,15 @@ Compare a supplier register with the published standard. Find a duplicate pump t
 2. In File Explorer, choose **Extract All**.
 3. Choose a new writable folder.
 4. Open `Audit-Portable.html` in Microsoft Edge.
-5. Choose **Try a sample register**.
-6. Choose **Check register**.
+5. Select **Try a sample register**.
+6. Select **Check register**.
 7. Filter by **Needs attention**.
-8. Select the cell address on a finding. Compare the value with the original row.
+8. Select **C3** on the M-102 row.
+9. Compare the original value with the requirement on the right.
+
+The power value for M-102 is missing in C3. Four rows give five passes and three findings. Check the power unit in C4 and the voltage limit in E5.
+
+![The power value for M-102 is missing in C3. Four rows give five passes and three findings. Check the power unit in C4 and the voltage limit in E5.](images/windows-practice-en.png)
 
 Keep the report separate from the source workbook. Reopen the same standard and register revision to repeat the check. Send the author the report with the cell reference. Recheck the new revision after their reply. Only accepted matches belong in Handover. In Readers, open tools/register_reader.html. Choose tools/examples/Example.json for a valid register or Duplicate.json to see a duplicate. Open tools/sheets_reader.html for sheet exports.
 
@@ -80,7 +90,7 @@ Keep the report separate from the source workbook. Reopen the same standard and 
 3. Choose a training password of at least 12 characters.
 4. Repeat the password.
 5. Sign in as `reader`.
-6. Leave the launch window open. A read-only training workspace should open.
+6. Leave the launch window open. North opens with empty registers. The reader cannot upload a workbook. Use Portable for the C3 exercise.
 7. When finished, press **Ctrl+C** in that window. Keep the `%LOCALAPPDATA%\EDWall\Audit\Training` folder.
 
 ### [All five applications](https://github.com/Kivian-hub/EDWall-Hub/releases/download/v2027.01.02.2/EDWall-Portable.zip)
