@@ -19,11 +19,26 @@
 7. Нажмите **Проверить реестр**.
 8. Выберите **Требуют внимания**.
 9. Нажмите **C3** в строке M-102.
-10. Сверьте исходное значение с требованием справа.
+10. Сверьте значение исходной строки с требованием в таблице.
 
 У M-102 не заполнена мощность в C3. Для четырёх строк получены пять успешных проверок и три замечания. В C4 проверьте единицу мощности, в E5 — предел напряжения.
 
 ![У M-102 не заполнена мощность в C3. Для четырёх строк получены пять успешных проверок и три замечания. В C4 проверьте единицу мощности, в E5 — предел напряжения.](images/windows-practice-ru.png)
+
+### Как продолжить работу после закрытия
+
+1. Нажмите **Скачать результаты (CSV)**. Файл содержит все строки проверки, включая скрытые фильтром.
+2. Разверните **История проверки** внизу страницы.
+3. Если сохраняете историю без связей с документами, снимите флажок **Сохранить в истории связи с документами всех проектов**. Сохраните нужные связи отдельно для каждого проекта.
+4. Нажмите **Сохранить историю**.
+5. Найдите в загрузках `Audit-history.json`. Храните свою резервную копию отдельно от файлов для автора.
+6. Закройте вкладку.
+7. Снова откройте `Audit-Portable.html`.
+8. Разверните **История проверки**.
+9. В поле **Открыть историю (JSON)** выберите сохранённый файл.
+10. Сверьте проект, редакцию, основание и время записи. Для повторной проверки заново выберите исходные файлы.
+
+В учебном примере можно добавить замечание к C3 и нажать **Вернуть на исправление** после заполнения полей **Кто проверил** и **Основание решения**. В истории появится запись «Возвращено на исправление». Для именного решения нужен сервер. Автору передавайте только разрешённые сведения. В локальной истории могут быть материалы других проектов.
 
 Сохраните отчёт и исходную ведомость раздельно. Для повтора откройте те же требования и ту же редакцию ведомости. Передайте автору отчёт с адресом ячейки. После ответа повторите проверку новой редакции. В Handover направляйте только принятые совпадения. В архиве Readers откройте tools/register_reader.html. Выберите tools/examples/Example.json для исправного реестра или Duplicate.json для проверки повтора. Для проверки листов служит tools/sheets_reader.html.
 
@@ -75,11 +90,26 @@ Compare a supplier register with the published standard. Find the missing power 
 6. Select **Check register**.
 7. Filter by **Needs attention**.
 8. Select **C3** on the M-102 row.
-9. Compare the original value with the requirement on the right.
+9. Compare the original row with the requirement in the results table.
 
 The power value for M-102 is missing in C3. Four rows give five passes and three findings. Check the power unit in C4 and the voltage limit in E5.
 
 ![The power value for M-102 is missing in C3. Four rows give five passes and three findings. Check the power unit in C4 and the voltage limit in E5.](images/windows-practice-en.png)
+
+### Continue after closing the tab
+
+1. Select **Download results (CSV)**. The file includes every result, even rows hidden by filters.
+2. Expand **Review history** at the bottom.
+3. For a history without document links, clear **Save document links for all projects with the review history**. Back up the links for each project separately.
+4. Select **Save history**.
+5. Find `Audit-history.json` in Downloads. Keep this backup separate from files you send to the author.
+6. Close the tab.
+7. Open `Audit-Portable.html` again.
+8. Expand **Review history**.
+9. Under **Open history (JSON)** choose your saved file.
+10. Check the project, revision, reason and timestamp. To rerun the check, select your original files again.
+
+In the sample you can add a comment to C3, fill in **Reviewed by** and **Reason for the decision**, then select **Request corrections**. Check that the return appears in the history. Use the server for a verified decision. Share only authorized results with the author. Local history can include material from other projects.
 
 Keep the report separate from the source workbook. Reopen the same standard and register revision to repeat the check. Send the author the report with the cell reference. Recheck the new revision after their reply. Only accepted matches belong in Handover. In Readers, open tools/register_reader.html. Choose tools/examples/Example.json for a valid register or Duplicate.json to see a duplicate. Open tools/sheets_reader.html for sheet exports.
 
