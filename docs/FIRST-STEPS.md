@@ -1,4 +1,113 @@
-# EDWall Audit · First steps
+# EDWall Audit · Первый запуск / First steps
+
+[Русский](#ru) · [English](#en) · [Все версии / All downloads](DOWNLOADS.md) · [Windows & Portable v2027.01.02.2](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v2027.01.02.2)
+
+<a id="ru"></a>
+
+## Найдите ошибку в реестре
+
+Загрузите опубликованные требования и ведомость поставщика. Например, найдите повторяющийся тег насоса и укажите автору исходную ячейку. Результат проверки можно вернуть поставщику.
+
+### Первая задача в Portable
+
+1. Скачайте [архив Portable](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Portable.zip).
+2. В Проводнике нажмите **Извлечь все**.
+3. Выберите новую папку с правом записи.
+4. Откройте `Audit-Portable.html` в Microsoft Edge.
+5. Выберите русский язык.
+6. Нажмите **Открыть учебный реестр**.
+7. Нажмите **Проверить реестр**.
+8. Выберите **Требуют внимания**.
+9. Нажмите адрес ячейки у замечания. Сверьте значение с исходной строкой.
+
+Сохраните отчёт и исходную ведомость раздельно. Для повтора откройте те же требования и ту же редакцию ведомости. Передайте автору отчёт с адресом ячейки. После ответа повторите проверку новой редакции. В Handover направляйте только принятые совпадения. В архиве Readers откройте tools/register_reader.html. Выберите tools/examples/Example.json для исправного реестра или Duplicate.json для проверки повтора. Для проверки листов служит tools/sheets_reader.html.
+
+### [Windows x64](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Server-Windows.zip)
+
+1. Распакуйте весь архив сервера в папку с правом записи.
+2. Откройте `EDWall-Audit/Start.cmd`.
+3. Задайте отдельный учебный пароль длиной от 12 символов.
+4. Повторите пароль.
+5. Войдите как `reader`.
+6. Оставьте окно запуска открытым. Откроется учебный проект для просмотра.
+7. После работы нажмите **Ctrl+C** в окне запуска. Сохраните папку `%LOCALAPPDATA%\EDWall\Audit\Training`.
+
+### [Все пять приложений](https://github.com/Kivian-hub/EDWall-Hub/releases/download/v2027.01.02.2/EDWall-Portable.zip)
+
+1. Распакуйте EDWall-Portable.zip в отдельную папку.
+2. Откройте EDWall.html рядом с папкой Apps.
+3. Нажмите **Подключить папку Apps**.
+4. В окне выбора укажите соседнюю папку Apps. Проверьте, что найдены четыре приложения.
+5. Откройте нужное приложение из Hub. Если доступна только **Проверить копию папки**, повторите проверку после каждого изменения.
+
+Audit.html и Standard.html в корне открывают примеры. Не переименовывайте папки в Apps. У Audit имя папки rc8 сохранено для переходов из 3D. Само приложение в этом комплекте имеет версию rc10.
+
+### Если что-то пошло не так
+
+Если виден текст страницы, выберите **Открыть с помощью → Microsoft Edge**. Если файл не найден, распакуйте весь архив заново. Проверьте **Загрузки** через **Ctrl+J**. При отказе в доступе сообщите администратору проект и редакцию. Пароль или ключ не пересылайте.
+
+### Совместная проверка и обновление
+
+Portable работает без сети после скачивания. Для именного решения нужен доступ к серверу организации. Передайте разрешённый файл через согласованный канал. Получатель входит под своим именем, сверяет проект и редакцию, возвращает квитанцию и отдельное решение. Сохраните их вместе с исходной редакцией. Отзыв серверных прав не удаляет скачанные копии.
+
+Перед обновлением закройте приложение. Скопируйте рабочие данные отдельно. Распакуйте новую версию в другую папку. Откройте копию и сверьте знакомый тег, редакцию и вложение. Сохраните прежнюю версию для возврата. Чтобы удалить Portable, удалите только папку программы после проверки копии.
+
+[Администратору](Assigned-registers.md) · [Разработчику](../CONTRIBUTING.md)
+
+<a id="en"></a>
+
+## Trace a finding to its source
+
+Compare a supplier register with the published standard. Find a duplicate pump tag and show the supplier which cell needs attention.
+
+### First task in Portable
+
+1. Download the [Portable ZIP](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Portable.zip).
+2. In File Explorer, choose **Extract All**.
+3. Choose a new writable folder.
+4. Open `Audit-Portable.html` in Microsoft Edge.
+5. Choose **Try a sample register**.
+6. Choose **Check register**.
+7. Filter by **Needs attention**.
+8. Select the cell address on a finding. Compare the value with the original row.
+
+Keep the report separate from the source workbook. Reopen the same standard and register revision to repeat the check. Send the author the report with the cell reference. Recheck the new revision after their reply. Only accepted matches belong in Handover. In Readers, open tools/register_reader.html. Choose tools/examples/Example.json for a valid register or Duplicate.json to see a duplicate. Open tools/sheets_reader.html for sheet exports.
+
+### [Windows x64](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Server-Windows.zip)
+
+1. Extract the server ZIP to a writable folder.
+2. Open `EDWall-Audit/Start.cmd`.
+3. Choose a training password of at least 12 characters.
+4. Repeat the password.
+5. Sign in as `reader`.
+6. Leave the launch window open. A read-only training workspace should open.
+7. When finished, press **Ctrl+C** in that window. Keep the `%LOCALAPPDATA%\EDWall\Audit\Training` folder.
+
+### [All five applications](https://github.com/Kivian-hub/EDWall-Hub/releases/download/v2027.01.02.2/EDWall-Portable.zip)
+
+1. Extract EDWall-Portable.zip to a separate folder.
+2. Open EDWall.html beside Apps.
+3. Select **Connect Apps folder**.
+4. Choose the adjacent Apps folder. Check that all four applications appear.
+5. Open an application from Hub. If only **Check a folder copy** is available, repeat the check after any changes.
+
+Audit.html and Standard.html at the top level are examples. Keep the Apps folder names intact. The rc8 folder name preserves the link from 3D. The bundled Audit application is rc10.
+
+### Troubleshooting
+
+If the file opens as text, choose **Open with → Microsoft Edge**. For missing files extract the full ZIP again. Check **Downloads** with **Ctrl+J**. If access is denied, tell your administrator the project and revision. Keep passwords and keys private.
+
+### Review and updates
+
+Portable works offline after download. Named decisions require access to your organization’s server. Use the approved channel to send the permitted file. The recipient signs in, checks the project and revision, and returns a receipt and a separate decision. Keep both with the source revision. Revoking server access cannot recall downloaded copies.
+
+Close the app before updating. Back up working data separately. Extract the new version to a different folder. Open a copy and check a known tag, revision and attachment. Keep the original version for recovery. To uninstall Portable, remove only the program folder after checking the backup.
+
+[Administration](Assigned-registers.md) · [Development](../CONTRIBUTING.md)
+
+---
+
+## Linux · v2027.01.02.1
 
 **v2027.01.02.1 · Linux PC · Edge or Chrome · Training data only**
 
