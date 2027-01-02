@@ -957,7 +957,7 @@ class Handler(BaseHTTPRequestHandler):
                             remaining -= len(chunk)
             self.reply({"error": exc.code}, exc.status)
         except PermissionError as exc:
-            if str(exc) in {"E16_SELF_REVIEW", "ACCESS_DENIED"}:
+            if str(exc) in {"E16_SELF_REVIEW", "ACCESS_DENIED", "EPC_FILES"}:
                 self.reply({"error": str(exc)}, 403)
             else:
                 self.reply({"error": "REQUEST_FAILED"}, 500)

@@ -1,4 +1,56 @@
 "use strict";
+function clearEpcFileError(){
+  if(lastNotice==="EPC_FILES")notice("");
+}
+
+// Only listed sources are sent. Add files from successive Windows dialogs.
+function epcPicker(input,files,required,status,submit) {
+  const t=wfText,details=namedNode("details",""),summary=namedNode("summary",""),list=namedNode("ul","");
+  details.append(summary,list);
+  const paths=required.map(path=>[path.split("/").pop(),path]);
+  const names=new Set(paths.map(([name])=>name));
+  const update=(skipped=0)=>{
+    const missing=paths.filter(([name])=>!files.has(name));
+    summary.textContent=t("Missing files","Недостающие файлы")+" · "+missing.length;
+    list.replaceChildren(...missing.map(([,path])=>namedNode("li",path)));
+    submit.disabled=missing.length>0||paths.length===0;
+    status.textContent=t("Selected files","Выбрано файлов")+" · "+files.size+" / "+names.size+
+      (skipped?" · "+t("Outside the list, skipped","Вне списка, пропущено")+" · "+skipped:"");
+    if(!missing.length)details.open=false;
+  };
+  input.onchange=()=>{
+    let skipped=0;
+    for(const f of input.files){
+      if(names.has(f.name))files.set(f.name,f);
+      else skipped++;
+    }
+    input.value="";
+    update(skipped);
+  };
+  const clear=regButton(t("Clear files","Очистить список"),()=>{
+    files.clear();input.value="";update();
+  });
+  update();
+  const folder=wfInput("",t("Or choose the 12_EPC folder","Или выберите папку 12_EPC"),"file");
+  folder.setAttribute("webkitdirectory","");
+  folder.multiple=true;
+  folder.onchange=()=>{
+    let skipped=0;
+    const expected=new Set(required.filter(path=>path.startsWith("12_EPC/")));
+    for(const f of folder.files){
+      if(expected.has(f.webkitRelativePath))files.set(f.name,f);
+      else skipped++;
+    }
+    folder.value="";
+    update(skipped);
+  };
+  const single=namedNode("label",t("Choose individual files","Выбрать отдельные файлы"));
+  single.append(input);
+  const bulk=namedNode("label",t("Or add listed files from 12_EPC","Или добавить файлы из списка из папки 12_EPC"));
+  bulk.append(folder);
+  return [details,single,bulk,clear,submit];
+}
+
 function epcDispatch() {
   const t=wfText,node=namedNode,button=regButton;
   const ask=(action,fields={})=>api("assigned/epc-dispatch",{action,...fields});
@@ -83,8 +135,9 @@ function epcDispatch() {
     const next=++turn;
     const data=await ask("list");
     if(!current()||next!==turn)return;
+    clearEpcFileError();
     if(!data.rows){admin(data);return;}
-    cards.replaceChildren(node("h2",text+" · "+project+"-"+data.staff+" · "+data.rows.length),
+    cards.replaceChildren(node("h2",text+" · "+project+" · "+participant(data.staff)+" · "+data.rows.length),
         ...data.rows.map(row=>card(row,data.staff)));
     status.textContent="";
   }
@@ -95,17 +148,14 @@ function epcDispatch() {
       const input=wfInput("",t("Registers, fields, PDFs and manifest","Реестры, поля, PDF и опись"),"file");
       input.multiple=true;
       const files=new Map();
-      input.onchange=()=>{
-        for(const f of input.files)files.set(f.name,f);
-        status.textContent=t("Selected files","Выбрано файлов")+" · "+files.size;
-      };
-      cards.append(node("p",t("Add the manifest, registers and fields of stages 09 and 10 and the referenced PDFs.",
-        "Выберите опись, реестры и поля этапов 09 и 10 и связанные PDF.")),input,
-        button(t("Register mail","Зарегистрировать переписку"),async()=>{
-          const payload=Object.create(null);
-          for(const [key,f]of files)payload[key]=await wfReadBase64(f);
-          await ask("register",{files:payload});await load();
-        }));
+      const submit=button(t("Register mail","Зарегистрировать переписку"),async()=>{
+        const payload=Object.create(null);
+        for(const [key,f] of files)payload[key]=await wfReadBase64(f);
+        await ask("register",{files:payload});await load();
+      });
+      cards.append(node("p",t("Open Missing files. Add SHA256SUMS.txt and the listed files from folders 09 and 10, one folder at a time.",
+        "Откройте список недостающих файлов. Добавьте SHA256SUMS.txt и перечисленные файлы из папок 09 и 10 по очереди.")),
+        ...epcPicker(input,files,state.required,status,submit));
     }
     for(const event of [state.register,state.approve,state.apply,state.withdraw,state.revoke].filter(Boolean)){
       cards.append(node("p",[participant(event.actor),actionLabel(event.kind),event.id,event.sha256].join(" · ")));

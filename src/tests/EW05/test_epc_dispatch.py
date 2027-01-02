@@ -87,3 +87,26 @@ def test_failed_test_fields_and_prior_receipts(work):
     ws.epc_mail = False
     with pytest.raises(PermissionError):
         run("R05", "list")
+
+
+def test_delivery_checklist_and_content_errors_are_separate_from_permission_checks():
+    from hashlib import sha256
+    from tectum.audit import epc, epc_intake
+
+    names = epc_intake.required_files("Plant", mail.ROUTES)
+    assert len(names) == len(set(names)) == 20
+    assert "12_EPC/09/Plant-EPC-0901-R00.pdf" in names
+    assert "12_EPC/10/Plant-EPC-1001-R00.pdf" not in names
+    codes = {c for group in epc.RECIPIENTS.values() for c in group.split()}
+    extracts = epc_intake.required_files("Plant", codes, epc_intake.BOOKS)
+    assert len(extracts) == len(set(extracts)) == 1 + len(codes) + 2 * len({c[:2] for c in codes})
+    assert set(epc_intake.BOOKS.values()) <= set(extracts)
+    assert not any("0412-R00.pdf" in path for path in extracts)
+    data = b"fixture"
+    manifest = (sha256(data).hexdigest() + "  sample.csv").encode()
+    pin = sha256(manifest).hexdigest()
+    files = {"SHA256SUMS.txt": manifest}
+    for sources in ({}, files, {**files, "sample.csv": b"other"}):
+        with pytest.raises(PermissionError, match="^EPC_FILES$"):
+            epc_intake.checked_files(sources, pin)("sample.csv")
+    assert epc_intake.checked_files({**files, "sample.csv": data}, pin)("sample.csv") == data
