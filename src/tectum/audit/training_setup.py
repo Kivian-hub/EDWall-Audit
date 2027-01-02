@@ -1,5 +1,6 @@
 """Single-use local enrolment for a new named training workspace."""
 from argparse import ArgumentParser
+from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -93,6 +94,21 @@ def install(target, project, scope, text):
     return credentials
 
 
+def credential_table(logins):
+    instructions = words(
+        "Passwords are shown once. Click a password, press Ctrl+A, then Ctrl+C. "
+        "Give each participant only their own password.",
+        "Пароли показаны один раз. Нажмите на поле пароля, затем Ctrl+A и Ctrl+C. "
+        "Передайте каждому только его пароль.")
+    rows = []
+    for index, (name, value) in enumerate(logins.items()):
+        label = f"account-{index}"
+        rows.append(f'<tr><th scope="row" id="{label}">{escape(name)}</th>'
+                    f'<td><input type="text" readonly autocomplete="off" spellcheck="false" '
+                    f'aria-labelledby="{label}" value="{escape(value)}"></td></tr>')
+    return f"<p>{instructions}</p><table>{''.join(rows)}</table>"
+
+
 class Setup(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -148,9 +164,7 @@ class Setup(BaseHTTPRequestHandler):
             return self.page("<p role=alert>" + words("Check the setup code, project and employee list.",
                                                          "Проверьте код установки, проект и список сотрудников.") + "</p>", 403)
         self.server.done = True
-        self.page("<p>" + words("Passwords are shown once. Hand each participant only their own password.",
-                                "Пароли показаны один раз. Передайте каждому только его пароль.") + "</p><table>" +
-                  "".join(f"<tr><th>{a}</th><td>{p}</td></tr>" for a,p in logins.items()) + "</table>")
+        self.page(credential_table(logins))
 
 
 def main():

@@ -562,7 +562,9 @@ function renderCardActions(card, ref, fields, onRefresh) {
     return;
   }
   if (/^R(?:1[89]|2[0-4])$/.test(session.role) || fields.object_type === "epc") {
-    const dl = namedNode("button", wfText("Download extract attachment", "Скачать вложение выписки"));
+    const dl = namedNode("button", fields.object_type === "epc"
+      ? wfText("Save extract (JSON)", "Сохранить выписку (JSON)")
+      : wfText("Download attachment", "Скачать вложение"));
     dl.type = "button";
     dl.onclick = action(() => auditDownload({href: "/api/assigned?action=attachment&ref=" + ref}));
     card.append(dl);

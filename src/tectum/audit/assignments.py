@@ -404,11 +404,25 @@ def references(db, user, project, body):
 
 
 def attachment(db, user, ref):
+    return attachment_file(db, user, ref)[0]
+
+
+def attachment_metadata(fields):
+    """Name only the permitted fields of the canonical extract checked by visible()."""
+    ident, revision = fields.get("id"), fields.get("revision")
+    if (fields.get("object_type") == "epc" and isinstance(ident, str)
+            and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,47}-EPC-[0-9]{4}", ident)
+            and isinstance(revision, str) and re.fullmatch("[0-9]{2}", revision)):
+        return "application/json", f"{ident}-R{revision}.json"
+    return "application/octet-stream", "source.bin"
+
+
+def attachment_file(db, user, ref):
     require(re.fullmatch("[a-f0-9]{32}", ref))
     row = next(visible(db, user, "attachment", ref), None)
     require(row and "attachment" in json.loads(row[0]["fields"]))
-    return db.execute("SELECT bytes FROM original WHERE id=?", (row[0]["blob"],)).fetchone()[0]
-
+    raw = db.execute("SELECT bytes FROM original WHERE id=?", (row[0]["blob"],)).fetchone()[0]
+    return raw, *attachment_metadata(row[1])
 
 
 def change_set(db, user, body):

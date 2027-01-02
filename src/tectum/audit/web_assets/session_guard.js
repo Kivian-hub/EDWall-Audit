@@ -17,6 +17,14 @@ async function auditRequest(path, options = {}) {
     return response;
 }
 
+function auditDownloadName(disposition) {
+    const name = /^attachment; filename="([^"\r\n]+)"$/.exec(disposition)?.[1];
+    const legacy = /^(?:[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*|Agreed-data\.zip)$/;
+    const extract = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}-EPC-[0-9]{4}-R[0-9]{2}\.json$/;
+    if (!name || !(legacy.test(name) || extract.test(name))) throw Error("REQUEST_FAILED");
+    return name;
+}
+
 // A cached table or a link from an earlier session cannot authorize a download.
 async function auditDownload(link) {
     const response = await auditRequest(link.href);
@@ -24,8 +32,7 @@ async function auditDownload(link) {
         throw Object.assign(new Error(response.status === 401 ? "SIGN_IN_REQUIRED" : "REQUEST_FAILED"),
                             {status:response.status});
     }
-    const filename = response.headers.get("Content-Disposition")?.match(/filename="([A-Za-z0-9.]+)"/)?.[1];
-    if (!filename) throw Error("REQUEST_FAILED");
+    const filename = auditDownloadName(response.headers.get("Content-Disposition"));
     const local = document.createElement("a");
     local.href = URL.createObjectURL(await response.blob());
     local.download = filename;

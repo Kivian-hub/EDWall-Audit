@@ -16,8 +16,12 @@
 8. Вставьте его в поле «Код из окна установки».
 9. Нажмите «Создать профили» в течение пяти минут после открытия формы.
 10. Вернитесь к вкладке подготовки. Пароли видны один раз.
-11. Передайте каждому только его имя, пароль и адрес входа по защищённому каналу.
-12. Закройте вкладку с паролями. Оставьте окно запуска открытым.
+11. Нажмите на поле пароля напротив нужного имени.
+12. Нажмите Ctrl+A, чтобы выделить только этот пароль.
+13. Нажмите Ctrl+C.
+14. Передайте каждому только его имя, пароль и адрес входа по защищённому каналу.
+15. После передачи последнего пароля очистите буфер обмена.
+16. Закройте вкладку с паролями. Оставьте окно запуска открытым.
 
 Для каждого участника откройте свой профиль браузера. Введите адрес из окна запуска. Войдите под своим именем. Права на источники согласует менеджер по управлению данными. Применяет их системный администратор.
 
@@ -39,8 +43,12 @@ Use Windows x64, a browser, a writable local NTFS folder and a training package 
 8. Paste it into Setup code.
 9. Select Create accounts within five minutes of opening the form.
 10. Return to the setup tab. Passwords appear only once.
-11. Privately give each participant only their own account name, password and sign-in address.
-12. Close the tab with the passwords. Keep the launch window open.
+11. Click the password field beside the intended account name.
+12. Press Ctrl+A to select just this password.
+13. Press Ctrl+C.
+14. Privately give each participant only their own account name, password and sign-in address.
+15. Clear the clipboard after handing out the last password.
+16. Close the tab with the passwords. Keep the launch window open.
 
 Use a separate browser profile for each person. Open the address shown in the launch window. Sign in under your own name. The information manager approves source access. The system administrator applies it.
 

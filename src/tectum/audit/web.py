@@ -826,7 +826,7 @@ class Handler(BaseHTTPRequestHandler):
                 kind = json.loads(match[0]["area"])["object_type"]
                 result.extend(followup.timeline(db,account,ref,kind))
             elif action == "attachment":
-                result = assignments.attachment(db, account, ref or "")
+                result, media, filename = assignments.attachment_file(db, account, ref or "")
             else:
                 result = assignments.listing(db, account, action, query, ref)
                 if isinstance(result,list):
@@ -834,7 +834,7 @@ class Handler(BaseHTTPRequestHandler):
         # A long projection may outlive its session or an assignment.
         workspace.identity(self.token())
         if action == "attachment":
-            return self.send(200, result, "application/octet-stream", Content_Disposition='attachment; filename="source.bin"')
+            return self.send(200, result, media, Content_Disposition=f'attachment; filename="{filename}"')
         if action == "export":
             return self.send(200, encode(result).encode("utf8"), Content_Disposition='attachment; filename="selection.json"')
         return self.reply(result)

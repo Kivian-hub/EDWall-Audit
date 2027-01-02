@@ -68,3 +68,25 @@ def test_windows_inventory_pins_project_and_rejects_replacement(tmp_path):
     with pytest.raises(ValueError):
         project_options(moved / "13_Audit/descriptor.json", folder, True)
     assert db.read_bytes() == b"existing"
+
+
+def test_setup_keeps_copyable_values_in_separate_readonly_fields():
+    from html.parser import HTMLParser
+    from tectum.audit.training_setup import credential_table
+
+    rows = {"Site-Intake": "unit_one-A", "Site-Reviewer": "unit_two-B"}
+    controls = []
+
+    class Parser(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag == "input":
+                controls.append(dict(attrs))
+
+    html = credential_table(rows)
+    Parser().feed(html)
+    assert len(controls) == len(rows)
+    assert "Ctrl+A" in html and "Ctrl+C" in html
+    for (user, value), field in zip(rows.items(), controls, strict=True):
+        assert field["value"] == value and html.count(value) == 1
+        assert field["autocomplete"] == "off" and "readonly" in field and "name" not in field
+        assert field["aria-labelledby"] in html and user in html

@@ -119,3 +119,41 @@ def test_delivery_checklist_and_content_errors_are_separate_from_permission_chec
         with pytest.raises(PermissionError, match="^EPC_FILES$"):
             epc_intake.checked_files(sources, pin)("sample.csv")
     assert epc_intake.checked_files({**files, "sample.csv": data}, pin)("sample.csv") == data
+
+
+def test_extract_download_metadata_uses_only_permitted_record_fields():
+    from tectum.audit.assignments import attachment_metadata
+
+    item = dict(id="Plant-A-EPC-0905", revision="00", object_type="epc", document="private.pdf")
+    assert attachment_metadata(item) == ("application/json", "Plant-A-EPC-0905-R00.json")
+    default = ("application/octet-stream", "source.bin")
+    for change in (dict(id="../Other-EPC-0905"), dict(id='X"\n-EPC-0905'), dict(id="Plant-EPC-0905.exe"),
+                   dict(revision="../01"), dict(object_type="passport"), dict(id=""), dict(revision=None)):
+        assert attachment_metadata(dict(item, **change)) == default
+    for key in ("revision", "id", "object_type"):
+        assert attachment_metadata({k:v for k,v in item.items() if k != key}) == default
+
+
+def test_attachment_download_rechecks_visibility_and_preserves_exact_bytes(monkeypatch):
+    from unittest.mock import Mock
+    from tectum.audit import assignments
+
+    db, user, ref = Mock(), object(), "b" * 32
+    data = b'{"schema":"edwall.audit.epc/1"}'
+    db.execute.return_value.fetchone.return_value = (data,)
+    fields = dict(id="Plant-EPC-0905", revision="00", object_type="epc")
+    visible = Mock(side_effect=[
+        iter([({"fields": '["attachment"]', "blob": 12}, fields)]),
+        iter([]),
+        iter([({"fields": '["id"]', "blob": 12}, fields)]),
+    ])
+    monkeypatch.setattr(assignments, "visible", visible)
+    result = assignments.attachment_file(db, user, ref)
+    assert result == (data, "application/json", "Plant-EPC-0905-R00.json")
+    with pytest.raises(PermissionError):
+        assignments.attachment_file(db, user, ref)
+    with pytest.raises(PermissionError):
+        assignments.attachment(db, user, ref)
+    assert len(visible.call_args_list) == 3
+    assert all(c.args == (db, user, "attachment", ref) for c in visible.call_args_list)
+    db.execute.assert_called_once()

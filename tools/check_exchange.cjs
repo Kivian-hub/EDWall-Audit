@@ -55,3 +55,20 @@ async function check(language){
   assert.equal(alert.textContent,"");
 }
 Promise.all(["en","ru"].map(check)).catch(error=>{console.error(error);process.exitCode=1;});
+
+// Read only the disposition supplied by the server. Never reuse arbitrary paths.
+{
+  const context=vm.createContext({});
+  const file=path.resolve(__dirname,"../src/tectum/audit/web_assets/session_guard.js");
+  vm.runInContext(fs.readFileSync(file,"utf8"),context);
+  const name=value=>context.auditDownloadName('attachment; filename="'+value+'"');
+  for(const value of ["Plant-A-EPC-0905-R00.json","Plant_2-EPC-0412-R00.json",
+                      "source.bin","Agreed-data.zip","original.xlsx","selection.json","original"]) {
+    assert.equal(name(value),value);
+  }
+  for(const value of ["../secret","bad/value","a\\b","a\r\nb","x-EPC-0905-R00.exe",
+                      'file.json"; filename="second.json',"..","-file.json"]) {
+    assert.throws(()=>name(value),/REQUEST_FAILED/);
+  }
+  assert.throws(()=>context.auditDownloadName(null),/REQUEST_FAILED/);
+}
