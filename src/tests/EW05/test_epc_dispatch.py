@@ -69,10 +69,18 @@ def test_failed_test_fields_and_prior_receipts(work):
         )
         return run("R22", "issue", code=code, sha256=note["sha256"], parent=None)
 
+    def missing():
+        return next(row["pending"] for row in run("R22", "list")["rows"]
+                    if row["record"]["code"] == "10.09")
+
+    assert missing() == ["N-10.06", "N-10.07", "N-10.08"]
     assert send("10.09") == dict(waiting=True)
     assert not run("R15", "list")["rows"]
     sent = send("10.06")
-    assert run("R15", "list")["rows"][0]["record"]["fields"] == []
+    notification = run("R15", "list")["rows"][0]
+    assert notification["record"]["fields"] == []
+    assert notification["pending"] == []
+    assert "N-10.06" in missing()
     with pytest.raises(PermissionError):
         run("R15", "receive", code="10.06", sha256=sent["sha256"], parent=None)
     assert (
@@ -81,6 +89,7 @@ def test_failed_test_fields_and_prior_receipts(work):
         ]
         == sent["id"]
     )
+    assert missing() == ["N-10.07", "N-10.08"]
     ws.account("N-R22", "R22", "DS", token_urlsafe(20))
     with pytest.raises(PermissionError):
         run("R15", "list")

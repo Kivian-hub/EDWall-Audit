@@ -264,7 +264,15 @@ def visible(db, pin, notes, role):
         # Operations receives only a quality notification, never an unaccepted asset or engineering fields.
         if role == "R15":
             note = dict(note, fields=[])
+        # Only show the sender their own prerequisites. No third-party history.
+        pending = []
+        if not issued:
+            pending = [
+                notes[k]["id"] for k in PRIOR.get(code, ())
+                if role in ROUTES[k] and not event(db, pin, k, "receive")
+            ]
         yield dict(
+            pending=pending,
             record=note,
             sha256=checksum(notes[code]),
             issued=issued,

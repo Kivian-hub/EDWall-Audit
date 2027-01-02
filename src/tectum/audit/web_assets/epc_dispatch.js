@@ -52,7 +52,7 @@ function epcPicker(input,files,required,status,submit) {
 }
 
 function epcDispatch() {
-  const t=wfText,node=namedNode,button=regButton;
+  const t=wfText,node=namedNode;
   const ask=(action,fields={})=>api("assigned/epc-dispatch",{action,...fields});
   const project=session.project;
   const panel=node("section"), cards=node("div"), status=node("p");
@@ -60,6 +60,23 @@ function epcDispatch() {
   const current=()=>panel.isConnected;
   const text=t("Exchange journal","Журнал обменов");
   let turn=0;
+  // Keep this denial inside its journal. Never dismiss an alert from another workflow.
+  const denied=node("p","");
+  denied.setAttribute("role","alert");
+  function button(label,work){
+    return regButton(label,async()=>{
+      try {await work();}
+      catch(error){
+        if(error.message!=="ACCESS_DENIED")throw error;
+        if(!current())return;
+        turn++;
+        cards.replaceChildren();
+        status.textContent="";
+        denied.textContent=t("Cannot complete this action. Reopen Exchange journal to check the latest receipt. If access is still denied, contact the information manager.",
+          "Действие недоступно. Откройте журнал обменов снова и сверьте последнюю квитанцию. Если доступа по-прежнему нет, обратитесь к менеджеру по управлению данными.");
+      }
+    });
+  }
   function participant(code) {
     if(code.startsWith(project+"-"))code=code.slice(project.length+1);
     const match=/^(R\d{2})(?:-(.+))?$/.exec(code);
@@ -80,7 +97,8 @@ function epcDispatch() {
     const entry=row.record, item=node("details");
     item.className="inset";
     const latest=row.received||row.issued;
-    const state=row.received?t("Received","Получено"):row.issued?t("Sent","Отправлено"):t("Ready","Подготовлено");
+    const waiting=row.pending?.length>0;
+    const state=waiting?t("Waiting for receipts","Ожидаются квитанции"):row.received?t("Received","Получено"):row.issued?t("Sent","Отправлено"):t("Ready","Подготовлено");
     item.append(node("summary",[entry.id,participant(entry.sender)+" → "+participant(entry.recipient),state].join(" · ")),
       node("h3",entry.title),node("p",entry.basis),node("p",entry.condition));
     for(const ref of entry.references)item.append(node("p",ref.file+" · "+ref.sha256));
@@ -89,7 +107,19 @@ function epcDispatch() {
     for(const event of [row.issued,row.received].filter(Boolean))
       item.append(node("p",[participant(event.actor),actionLabel(event.kind),event.at,event.id].join(" · ")));
     const send=staff===entry.sender;
-    if(send?!row.issued:!row.received){
+    if(waiting){
+      item.append(node("p",t("Confirm receipt of the required records, then reopen Exchange journal. Required records",
+        "Проверьте получение обязательных документов, затем снова откройте журнал обменов. Нужные документы")+" · "+row.pending.join(", ")));
+    }
+    const handoff={
+      "09.03":["After receipt, open Hub → Exchange journal and send the technical query","После получения откройте Hub → Журнал обменов и направьте запрос технического решения","0904"],
+      "09.11":["After receipt, open Hub → Exchange journal and check the change list","После получения откройте Hub → Журнал обменов и сверьте ведомость изменений","0912"],
+      "09.10":["Before sending, verify the instruction and applicable revision in Hub → Exchange journal","Перед отправкой сверьте указание и действующую редакцию в Hub → Журнал обменов","0909"],
+      "10.03":["Before sending, check the dossier supplement in Hub → Exchange journal","Перед отправкой сверьте дополнение к досье в Hub → Журнал обменов","1002"]
+    }[entry.code];
+    if(handoff && (send?["09.10","10.03"]:["09.03","09.11"]).includes(entry.code))
+      item.append(node("p",t(handoff[0],handoff[1])+" · "+project+"-EPC-"+handoff[2]));
+    if(!waiting && (send?!row.issued:!row.received)){
       const check=node("input"), label=node("label");
       check.type="checkbox";
       label.append(check,document.createTextNode(t("I checked the address, basis and version","Проверены адресат, основание и версия")));
@@ -135,6 +165,7 @@ function epcDispatch() {
     const next=++turn;
     const data=await ask("list");
     if(!current()||next!==turn)return;
+    denied.textContent="";
     clearEpcFileError();
     if(!data.rows){admin(data);return;}
     cards.replaceChildren(node("h2",text+" · "+project+" · "+participant(data.staff)+" · "+data.rows.length),
@@ -175,6 +206,6 @@ function epcDispatch() {
       cards.append(decision("revoke",state.withdraw,t("Withdraw assignments","Отозвать назначения")));
   }
   panel.append(button(text,load),node("p",t("Training receipt only. Engineering decisions stay with the issuer.",
-      "Учебная передача. Решение по документу остаётся у ответственного сотрудника.")),status,cards);
+      "Учебная передача. Решение по документу остаётся у ответственного сотрудника.")),denied,status,cards);
   return panel;
 }
