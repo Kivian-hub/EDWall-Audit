@@ -44,6 +44,8 @@
 
 ### [Windows x64](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Server-Windows.zip)
 
+Для администратора сборки с папкой Projects доступна [инструкция по созданию локального учебного проекта](../tools/windows/README.md). В указанном выпуске доступен запуск читателя.
+
 1. Распакуйте весь архив сервера в папку с правом записи.
 2. Откройте `EDWall-Audit/Start.cmd`.
 3. Задайте отдельный учебный пароль длиной от 12 символов.
@@ -114,6 +116,8 @@ In the sample you can add a comment to C3, fill in **Reviewed by** and **Reason 
 Keep the report separate from the source workbook. Reopen the same standard and register revision to repeat the check. Send the author the report with the cell reference. Recheck the new revision after their reply. Only accepted matches belong in Handover. In Readers, open tools/register_reader.html. Choose tools/examples/Example.json for a valid register or Duplicate.json to see a duplicate. Open tools/sheets_reader.html for sheet exports.
 
 ### [Windows x64](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Server-Windows.zip)
+
+Administrators using a build with a Projects folder can [set up a local training project](../tools/windows/README.md). The linked release starts with a reader account.
 
 1. Extract the server ZIP to a writable folder.
 2. Open `EDWall-Audit/Start.cmd`.
