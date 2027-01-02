@@ -14,6 +14,21 @@ Select **Check register**. Use **Needs attention** to review findings. Open a ce
 
 Enter a name and reason. **Request corrections** saves the complete CSV report. Correct the original data outside Audit, give the new file a new revision and run the check again. Once no findings remain, **Download reviewed values for Handover** saves Audit-review.json (up to 10,000 values and 8 MiB). Save the review history separately before closing or replacing it. It restores notes and decisions for reference. Reopen the source files to repeat a check.
 
+### Continue after closing the tab
+
+1. Select **Download results (CSV)**. The file includes every result, even rows hidden by filters.
+2. Expand **Review history** at the bottom.
+3. For a history without document links, clear **Save document links for all projects with the review history**. Back up the links for each project separately.
+4. Select **Save history**.
+5. Find `Audit-history.json` in Downloads. Keep this backup separate from files you send to the author.
+6. Close the tab.
+7. Open `Audit-Portable.html` again.
+8. Expand **Review history**.
+9. Under **Open history (JSON)** choose your saved file.
+10. Check the project, revision, reason and timestamp. To rerun the check, select your original files again.
+
+In the sample you can add a comment to C3, fill in **Reviewed by** and **Reason for the decision**, then select **Request corrections**. Check that the return appears in the history. Use the server for a verified decision. Share only authorized results with the author. Local history can include material from other projects.
+
 ## PDF tag check and document links
 
 1. Open a Standard publication under **Check against a standard** or choose **PDF tag check** and load Standard rules there. Add one or more PDFs, choose a folder, or open a draft report from Hub or Handover. Audit also checks PDFs when you register a delivery, attach a document to a tag or choose the original for a document check. Files added before the rules are available wait in this tab. For regular checks, choose a folder and start the schedule if your browser supports folder access. Keep the tab open.
@@ -64,6 +79,21 @@ OCR reads Cyrillic and Latin together. It outputs Latin tag codes, for example �
 Нажмите **Проверить реестр** и выберите **Требуют внимания**. Откройте ячейку, добавьте и сохраните замечание. Если в реестре указан документ, сами изучите его содержание. Укажите проверяющего, выберите файл с соответствующим именем, добавьте комментарий и зафиксируйте проверку. Для неподдерживаемых правил нужна отдельная проверка. Учитываются только сопоставленные данные.
 
 Укажите имя и основание решения. **Вернуть на исправление** сохранит полный отчёт в CSV. Исправьте исходные данные вне Audit, присвойте файлу новую редакцию и повторите проверку. После устранения замечаний нажмите **Скачать проверенные данные для Handover**. В файл Audit-review.json помещается до 10 000 значений и 8 МиБ. До закрытия вкладки сохраните историю отдельно. Из неё можно восстановить замечания и решения. Для новой проверки понадобятся исходные файлы.
+
+### Как продолжить работу после закрытия
+
+1. Нажмите **Скачать результаты (CSV)**. Файл содержит все строки проверки, включая скрытые фильтром.
+2. Разверните **История проверки** внизу страницы.
+3. Если сохраняете историю без связей с документами, снимите флажок **Сохранить в истории связи с документами всех проектов**. Сохраните нужные связи отдельно для каждого проекта.
+4. Нажмите **Сохранить историю**.
+5. Найдите в загрузках `Audit-history.json`. Храните свою резервную копию отдельно от файлов для автора.
+6. Закройте вкладку.
+7. Снова откройте `Audit-Portable.html`.
+8. Разверните **История проверки**.
+9. В поле **Открыть историю (JSON)** выберите сохранённый файл.
+10. Сверьте проект, редакцию, основание и время записи. Для повторной проверки заново выберите исходные файлы.
+
+В учебном примере можно добавить замечание к C3 и нажать **Вернуть на исправление** после заполнения полей **Кто проверил** и **Основание решения**. В истории появится запись «Возвращено на исправление». Для именного решения нужен сервер. Автору передавайте только разрешённые сведения. В локальной истории могут быть материалы других проектов.
 
 ### Теги в PDF и связи с документами
 

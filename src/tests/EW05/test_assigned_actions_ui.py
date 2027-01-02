@@ -29,7 +29,9 @@ def _make_db():
 def test_assigned_actions_asset_wired():
     root = Path(__file__).resolve().parents[2] / "tectum" / "audit"
     assert (root / "web_assets" / "assigned_actions.js").is_file()
-    assert 'src="/assigned_actions.js"' in (root / "web_assets" / "index.html").read_text("utf-8")
+    from tectum.audit.web_resources import workspace_script
+    assert 'src="/workspace.js"' in (root / "web_assets" / "index.html").read_text("utf-8")
+    assert (root / "web_assets" / "assigned_actions.js").read_bytes() in workspace_script()
     from tectum.audit.web import RESOURCES
     assert RESOURCES["/assigned_actions.js"] == ("assigned_actions.js", "text/javascript")
     assert RESOURCES["/epc_intake.js"] == ("epc_intake.js", "text/javascript")

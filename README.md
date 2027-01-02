@@ -1,6 +1,34 @@
 # EDWall Audit
 
-[First steps · Первые шаги](docs/FIRST-STEPS.md) · [Linux v2027.01.02.1](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v2027.01.02.1)
+### Найдите ошибку в реестре
+
+Загрузите опубликованные требования и ведомость поставщика. Например, найдите пропуск мощности двигателя M-102 и укажите автору исходную ячейку. Результат проверки можно вернуть поставщику.
+
+**[Скачать для Windows](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Server-Windows.zip) · [Запустить без установки](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Portable.zip) · [Все пять приложений](https://github.com/Kivian-hub/EDWall-Hub/releases/download/v2027.01.02.2/EDWall-Portable.zip) · [Другие версии](docs/DOWNLOADS.md) · [Первый запуск](docs/FIRST-STEPS.md#ru)**
+
+[![У M-102 не заполнена мощность в C3. Для четырёх строк получены пять успешных проверок и три замечания. В C4 проверьте единицу мощности, в E5 — предел напряжения.](docs/images/windows-practice-ru.png)](docs/FIRST-STEPS.md#ru)
+
+У M-102 не заполнена мощность в C3. Для четырёх строк получены пять успешных проверок и три замечания. В C4 проверьте единицу мощности, в E5 — предел напряжения.
+
+Для знакомства выберите отдельный Portable. Для работы с коллегами получите адрес сервера и личные права. Учебные данные храните отдельно.
+
+### Trace a finding to its source
+
+Compare a supplier register with the published standard. Find the missing power value for motor M-102 and show the supplier which cell needs attention.
+
+**[Download for Windows](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Server-Windows.zip) · [Run without installing](https://github.com/Kivian-hub/EDWall-Audit/releases/download/v2027.01.02.2/EDWall-Audit-Portable.zip) · [All five applications](https://github.com/Kivian-hub/EDWall-Hub/releases/download/v2027.01.02.2/EDWall-Portable.zip) · [Other versions](docs/DOWNLOADS.md) · [First steps](docs/FIRST-STEPS.md#en)**
+
+[![The power value for M-102 is missing in C3. Four rows give five passes and three findings. Check the power unit in C4 and the voltage limit in E5.](docs/images/windows-practice-en.png)](docs/FIRST-STEPS.md#en)
+
+The power value for M-102 is missing in C3. Four rows give five passes and three findings. Check the power unit in C4 and the voltage limit in E5.
+
+Choose Portable for practice. Ask the administrator for the server address and individual permissions for team work. Keep practice data separate.
+
+**Инженеру** — [пример](docs/FIRST-STEPS.md#ru) и [файлы всех версий](docs/DOWNLOADS.md). **Администратору** — [настройка доступа](docs/Assigned-registers.md). **Разработчику** — [сборка и проверки](CONTRIBUTING.md). Для запуска не нужны исходники, тесты или файлы автоматизации.
+
+**Engineers** can use the [worked example](docs/FIRST-STEPS.md#en). **Administrators** manage [server access](docs/Assigned-registers.md). **Developers** use [build and test instructions](CONTRIBUTING.md). Source files, tests and automation are optional for engineers.
+
+[Linux v2027.01.02.1](https://github.com/Kivian-hub/EDWall-Audit/releases/tag/v2027.01.02.1)
 
 [Русский](#русский) · [Help](SUPPORT.md) · [Releases](https://github.com/Kivian-hub/EDWall-Audit/releases/latest)
 

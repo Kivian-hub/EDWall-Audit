@@ -35,7 +35,7 @@ from . import supply_review
 from . import control_review
 from . import correction_route, supply_route, named_intake, personal_views
 from . import inspection_route, control_delivery, register_upload, epc_intake, epc_dispatch
-from .web_resources import ASSIGNED_HANDLERS, RESOURCES
+from .web_resources import ASSIGNED_HANDLERS, RESOURCES, workspace_script
 from . import release_queue
 from . import model_link
 from . import reference_desk
@@ -500,6 +500,8 @@ class Handler(BaseHTTPRequestHandler):
         if not post and route == "/favicon.ico":
             return self.send(204, b"", "image/x-icon")
         asset_path = route.partition("?")[0]
+        if not post and asset_path == "/workspace.js":
+            return self.send(200, workspace_script(), "text/javascript; charset=utf-8")
         if not post and asset_path in RESOURCES:
             name, content_type = RESOURCES[asset_path]
             return self.send(200, (ASSETS / name).read_bytes(), content_type + "; charset=utf-8")
@@ -824,7 +826,7 @@ class Handler(BaseHTTPRequestHandler):
                 kind = json.loads(match[0]["area"])["object_type"]
                 result.extend(followup.timeline(db,account,ref,kind))
             elif action == "attachment":
-                result = assignments.attachment(db, account, ref or "")
+                result, media, filename = assignments.attachment_file(db, account, ref or "")
             else:
                 result = assignments.listing(db, account, action, query, ref)
                 if isinstance(result,list):
@@ -832,7 +834,7 @@ class Handler(BaseHTTPRequestHandler):
         # A long projection may outlive its session or an assignment.
         workspace.identity(self.token())
         if action == "attachment":
-            return self.send(200, result, "application/octet-stream", Content_Disposition='attachment; filename="source.bin"')
+            return self.send(200, result, media, Content_Disposition=f'attachment; filename="{filename}"')
         if action == "export":
             return self.send(200, encode(result).encode("utf8"), Content_Disposition='attachment; filename="selection.json"')
         return self.reply(result)
@@ -957,7 +959,7 @@ class Handler(BaseHTTPRequestHandler):
                             remaining -= len(chunk)
             self.reply({"error": exc.code}, exc.status)
         except PermissionError as exc:
-            if str(exc) in {"E16_SELF_REVIEW", "ACCESS_DENIED"}:
+            if str(exc) in {"E16_SELF_REVIEW", "ACCESS_DENIED", "EPC_FILES"}:
                 self.reply({"error": str(exc)}, 403)
             else:
                 self.reply({"error": "REQUEST_FAILED"}, 500)
@@ -990,6 +992,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class LocalServer(ThreadingHTTPServer):
+    # A browser can open several loopback connections at once for each tab.
+    request_queue_size = 64
     allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
 
     def server_bind(self):

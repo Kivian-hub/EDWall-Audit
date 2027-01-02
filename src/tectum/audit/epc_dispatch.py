@@ -8,7 +8,7 @@ from hashlib import sha256
 from io import StringIO
 from . import assignments as acl
 from .assignments import dumps, require
-from .epc_intake import checked_files
+from .epc_intake import checked_files, required_files
 
 ROUTES = {
     "09.01": ("R24", "R21"),
@@ -207,6 +207,7 @@ def administrative(ws, db, user, body, pin, notes):
     if op == "list":
         require(set(body) == {"action"})
         return dict(
+            required=required_files(ws.project, ROUTES) if user["role"] == "R03" and not received else [],
             items=metadata(notes) if user["role"] != "R17" else [],
             register=received,
             approve=consent,
@@ -263,7 +264,15 @@ def visible(db, pin, notes, role):
         # Operations receives only a quality notification, never an unaccepted asset or engineering fields.
         if role == "R15":
             note = dict(note, fields=[])
+        # Only show the sender their own prerequisites. No third-party history.
+        pending = []
+        if not issued:
+            pending = [
+                notes[k]["id"] for k in PRIOR.get(code, ())
+                if role in ROUTES[k] and not event(db, pin, k, "receive")
+            ]
         yield dict(
+            pending=pending,
             record=note,
             sha256=checksum(notes[code]),
             issued=issued,

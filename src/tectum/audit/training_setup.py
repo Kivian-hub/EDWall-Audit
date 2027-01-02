@@ -1,5 +1,6 @@
 """Single-use local enrolment for a new named training workspace."""
 from argparse import ArgumentParser
+from html import escape
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -43,6 +44,16 @@ ROLES = (
 ROLE_CODE = {label.casefold(): role for role, pair in zip(ALL_ROLES, ROLES, strict=True) for label in pair}
 
 
+def training_team(project):
+    """Editable identities for an isolated training project. No source grants."""
+    members = [(code, code) for code in ALL_ROLES] + [
+        ("R03-Intake", "R03"), ("R05-Access", "R05"), ("R17-Ops", "R17"),
+        ("R02-independent", "R02"), ("R10B", "R10"), ("R11-A", "R11"), ("R11-B", "R11"),
+    ]
+    return "\n".join(f"{project}-{name} {ROLES[ALL_ROLES.index(role)][0]} {number}"
+                     for number, (name, role) in enumerate(members, 101))
+
+
 def _entry(line):
     parts = line.split()
     if len(parts) < 3:
@@ -83,6 +94,21 @@ def install(target, project, scope, text):
     return credentials
 
 
+def credential_table(logins):
+    instructions = words(
+        "Passwords are shown once. Click a password, press Ctrl+A, then Ctrl+C. "
+        "Give each participant only their own password.",
+        "Пароли показаны один раз. Нажмите на поле пароля, затем Ctrl+A и Ctrl+C. "
+        "Передайте каждому только его пароль.")
+    rows = []
+    for index, (name, value) in enumerate(logins.items()):
+        label = f"account-{index}"
+        rows.append(f'<tr><th scope="row" id="{label}">{escape(name)}</th>'
+                    f'<td><input type="text" readonly autocomplete="off" spellcheck="false" '
+                    f'aria-labelledby="{label}" value="{escape(value)}"></td></tr>')
+    return f"<p>{instructions}</p><table>{''.join(rows)}</table>"
+
+
 class Setup(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -105,14 +131,23 @@ class Setup(BaseHTTPRequestHandler):
         if not self.valid():
             return self.send_error(403)
         names = "".join(f"<li>{words(*pair)}</li>" for pair in ROLES)
-        self.page(f"""<p>{words("Local training profiles. The information manager approves each assignment and the system administrator applies it.", "Учебные профили. Менеджер по управлению данными согласует каждое назначение, системный администратор применяет его.")}</p>
+        team = training_team(self.server.project) if getattr(self.server, "team", False) else ""
+        context = ""
+        if team:
+            context = (f"<p>{words('Inventory checksum', 'Контрольная сумма описи')} · "
+                       f"<code>{self.server.inventory}</code></p><p>" +
+                       words("Check the sample accounts and the inventory checksum before creating profiles. "
+                             "These profiles start without access to any records.",
+                             "Перед созданием профилей сверьте учебные записи и контрольную сумму описи. "
+                             "Доступ к записям выдаётся отдельно.") + "</p>")
+        self.page(f"""{context}<p>{words("Local training profiles. The information manager approves each assignment and the system administrator applies it.", "Учебные профили. Менеджер по управлению данными согласует каждое назначение, системный администратор применяет его.")}</p>
 <form method="post" autocomplete="off"><label>{words("Setup code", "Код из окна установки")}
 <input type="password" name="code" required></label>
 <p>{words("Enter one account per line. Use the same employee number for all duties of one person.", "Укажите каждую учётную запись с новой строки. Для всех должностей одного человека используйте один номер сотрудника.")}</p>
 <details><summary>{words("Available roles", "Доступные должности")}</summary><ul>{names}</ul></details>
 <label>{words("Account, role and employee number separated by spaces", "Учётная запись, должность и номер сотрудника через пробел")}
 <small>{words("Example", "Пример")} · {self.server.project}-Petrov {words(*ROLES[0])} 104</small>
-<textarea name="people" rows="10" required></textarea></label>
+<textarea name="people" rows="10" required>{team}</textarea></label>
 <button>{words("Create accounts","Создать профили")}</button></form>""")
 
     def do_POST(self):
@@ -129,9 +164,7 @@ class Setup(BaseHTTPRequestHandler):
             return self.page("<p role=alert>" + words("Check the setup code, project and employee list.",
                                                          "Проверьте код установки, проект и список сотрудников.") + "</p>", 403)
         self.server.done = True
-        self.page("<p>" + words("Passwords are shown once. Hand each participant only their own password.",
-                                "Пароли показаны один раз. Передайте каждому только его пароль.") + "</p><table>" +
-                  "".join(f"<tr><th>{a}</th><td>{p}</td></tr>" for a,p in logins.items()) + "</table>")
+        self.page(credential_table(logins))
 
 
 def main():
@@ -139,10 +172,14 @@ def main():
     parser.add_argument("--db",type=Path,required=True)
     parser.add_argument("--project",required=True)
     parser.add_argument("--scope",required=True)
+    parser.add_argument("--team-inventory", help="SHA-256 of the selected training inventory")
     args=parser.parse_args()
+    require(not args.team_inventory or re.fullmatch("[a-f0-9]{64}", args.team_inventory))
     require(not args.db.exists() and re.fullmatch("[A-Za-z0-9_.-]{1,48}",args.project))
     with HTTPServer(("127.0.0.1",0),Setup) as server:
         server.host="127.0.0.1:"+str(server.server_port)
+        server.team=bool(args.team_inventory)
+        server.inventory=args.team_inventory
         server.code=secrets.token_urlsafe(24)
         server.target, server.project, server.scope=args.db,args.project,args.scope
         server.expires, server.done, server.timeout=time.monotonic()+300,False,1

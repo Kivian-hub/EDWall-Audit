@@ -36,16 +36,24 @@ function epcIntake(){
         const picker=wfInput("epc-files",wfText("Source files","Исходные файлы"),"file");
         picker.multiple=true;
         const files=new Map();
-        const count=()=>{notice.textContent=wfText("Selected files","Выбрано файлов")+" · "+files.size;};
-        picker.onchange=()=>{for(const f of picker.files)files.set(f.name,f);count();};
-        panel.append(namedNode("p",wfText("Add SHA256SUMS.txt, the EPC registers, fields and referenced PDFs, Supply.xlsx and Control.xlsx. Add one folder at a time.",
-            "Выберите SHA256SUMS.txt, реестры, поля и исходные PDF из EPC, Supply.xlsx и Control.xlsx. Добавляйте файлы из каждой папки по очереди.")),
-            picker,button(wfText("Clear files","Очистить список"),()=>{files.clear();picker.value="";count();}),
-            button(wfText("Register extracts","Зарегистрировать выписки"),async()=>{
-                const payload=Object.create(null);
-                for(const [name,f] of files)payload[name]=await wfReadBase64(f);
-                await call("register",{files:payload});files.clear();picker.value="";await load();
-            }));
+        const selection=regStatus(), tools=namedNode("div","");
+        const submit=button(wfText("Register extracts","Зарегистрировать выписки"),async()=>{
+            const payload=Object.create(null);
+            for(const [name,f] of files)payload[name]=await wfReadBase64(f);
+            await call("register",{files:payload});
+            clearEpcFileError();
+            tools.replaceChildren(choose);selection.textContent="";files.clear();
+            await load();
+        });
+        const choose=button(wfText("Choose sources for extracts","Выбрать исходники для выписок"),async()=>{
+            const data=await call("requirements");
+            if(!panel.isConnected)return;
+            tools.replaceChildren(namedNode("p",wfText("Open Missing files. Add the listed files one folder at a time.",
+                "Откройте список недостающих файлов. Добавьте файлы из каждой папки по очереди.")),
+                ...epcPicker(picker,files,data.required,selection,submit));
+        });
+        tools.append(choose);
+        panel.append(selection,tools);
     }
     panel.append(button(wfText("Refresh extracts","Обновить выписки"),load),notice,rows);
     return panel;

@@ -43,6 +43,7 @@ def main():
         return code
     print(json.dumps({"step": "pytest", "suite": "standalone", "exit": 0}))
     subprocess.run(["node", str(ROOT / "tools" / "check_standard.cjs")], cwd=ROOT, check=True)
+    subprocess.run(["node", str(ROOT / "tools" / "check_exchange.cjs")], cwd=ROOT, check=True)
     subprocess.run(["node", str(ROOT / "tools" / "check_portable.cjs")], cwd=ROOT, check=True)
     print(json.dumps({"elapsedSeconds": round(time.time() - start, 3), "result": "CI_SELF_CHECK_OK"}))
     return 0

@@ -96,6 +96,7 @@ const errorDescriptions = {
         STALE_JOB_REVISION: "This job was updated elsewhere; refresh and try again",
         E16_INVALID_ENVELOPE: "Check the requirements and observation files.",
         E16_INVALID_REVIEW: "Check the selection and the reason for the decision.",
+        EPC_FILES: "Check the project inventory and the selected files. Choose missing or changed originals again.",
         ACCESS_DENIED: "You do not have permission for this action",
         LOGIN_PAUSED: "Too many sign-in attempts. Try again in a minute.",
         INVALID_LOGIN: "Invalid account name or password",
@@ -119,6 +120,7 @@ const errorDescriptions = {
         STALE_JOB_REVISION: "Задание уже обновлено в другом окне; обновите страницу",
         E16_INVALID_ENVELOPE: "Некорректная структура требований или наблюдений",
         E16_INVALID_REVIEW: "Проверьте данные согласования.",
+        EPC_FILES: "Сверьте опись проекта и файлы. Выберите недостающие или изменённые оригиналы заново.",
         ACCESS_DENIED: "Недостаточно прав для этого действия",
         LOGIN_PAUSED: "Слишком много попыток входа. Повторите через минуту.",
         INVALID_LOGIN: "Неверное имя учётной записи или пароль",
@@ -609,6 +611,8 @@ byId("language").value = (linkedLang === "en" || linkedLang === "ru")
     ? linkedLang
     : (savedLang === "ru" ? "ru" : "en");
 applyLanguage();
+byId("workspace-loading").hidden = true;
+byId("login").removeAttribute("inert");
 awaitSession();
 setInterval(() => {
     if (document.hidden) return;

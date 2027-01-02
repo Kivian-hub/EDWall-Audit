@@ -14,18 +14,33 @@ RIGHTS = ["card", "search", "read", "attachment", "export"]
 BOOKS = {"04.12": "11_Roles/Supply/Supply.xlsx", "06.01": "11_Roles/Control/Control.xlsx"}
 
 
+def required_files(project, codes, books=None):
+    """List only attachments needed by the current type of delivery."""
+    books = books or {}
+    paths = ["SHA256SUMS.txt"]
+    for group in sorted({code[:2] for code in codes}):
+        for kind in ("Fields", "Register"):
+            paths.append(f"12_EPC/{group}/{project}-EPC-{group}-{kind}.csv")
+        for code in sorted(c for c in codes if c.startswith(group) and c not in books):
+            paths.append(f"12_EPC/{group}/{project}-EPC-{code.replace('.', '')}-R00.pdf")
+    return paths + [path for code, path in books.items() if code in codes]
+
+
 def checked_files(files, pin):
     manifest = files.get("SHA256SUMS.txt")
-    require(manifest and sha256(manifest).hexdigest() == pin)
+    if not manifest or sha256(manifest).hexdigest() != pin:
+        raise PermissionError("EPC_FILES")
     pins = {}
     for line in manifest.decode("utf-8-sig").splitlines():
         digest, path = line.split(maxsplit=1)
-        require(path not in pins)
+        if path in pins:
+            raise PermissionError("EPC_FILES")
         pins[path] = digest
 
     def read(path):
         data = files.get(path.split("/")[-1])
-        require(data and sha256(data).hexdigest() == pins.get(path))
+        if not data or sha256(data).hexdigest() != pins.get(path):
+            raise PermissionError("EPC_FILES")
         return data
     return read
 
@@ -102,6 +117,12 @@ def intake(ws, user, body):
 def route(ws,user,body):
     pin = getattr(ws,"epc_manifest",None)
     require(pin and user["role"] in ("R03","R05") and isinstance(body,dict))
+    if body == {"action": "requirements"}:
+        require(user["role"] == "R03")
+        with ws.store.db() as db:
+            acl.validate_actor(db, user)
+        codes = {c for group in epc.RECIPIENTS.values() for c in group.split()}
+        return dict(required=required_files(ws.project, codes, BOOKS))
     if body.get("action")=="register":
         return intake(ws,user,body)
     require(body in ({"action":"list"},{"action":"approve","pin":pin}))
